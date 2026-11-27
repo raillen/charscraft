@@ -255,7 +255,12 @@ export class StudioViewportEngine {
     this.evaluatePoseNow();
     this.emitStats();
     this.updateLoopState();
-    this.requestRender();
+    if (!this.continuousRunning && !this.renderBusy) {
+      this.controls.update();
+      this.renderer.render(this.scene, this.activeCamera);
+    } else {
+      this.requestRender();
+    }
   }
 
   public applyViewportSettings(vp: ViewportSettings): void {
@@ -444,6 +449,10 @@ export class StudioViewportEngine {
 
   private evaluatePoseNow(): void {
     const r = this.currentConfig.rig;
+    const botStyle = this.currentConfig.bottom.style;
+    const isSkirt = botStyle === 'skirt_short' || botStyle === 'skirt_long' || botStyle === 'dress_skirt';
+    const hasSatchel = this.currentConfig.accessories.back === 'satchel';
+    const extraArmOutward = (isSkirt ? 0.11 : 0) + (hasSatchel ? 0.05 : 0);
     evaluateRigPose(
       this.character.rig,
       this.character.metrics,
@@ -452,7 +461,8 @@ export class StudioViewportEngine {
       r.isPlaying,
       this.animTime,
       this.currentConfig.body.posture,
-      r.customJoints
+      r.customJoints,
+      extraArmOutward
     );
   }
 

@@ -1,11 +1,27 @@
 import {
   ArtStyleId,
   AssetCategoryId,
+  BackAccessoryId,
+  BeltStyleId,
+  BottomStyleId,
   CharacterConfig,
   CharacterPreset,
   CustomJointOverrides,
+  EarringId,
+  EyebrowStyle,
+  EyeStyle,
+  EyewearId,
+  FabricPatternId,
+  FacewearId,
+  HairStyleId,
+  HandAccessoryId,
+  HeadwearId,
+  MouthStyle,
+  NeckwearId,
   ShaderId,
+  ShoeStyleId,
   ShortcutMap,
+  TopStyleId,
   ViewportSettings,
 } from '../types/character';
 
@@ -256,7 +272,7 @@ export const SHADER_CATALOG: Array<{
   { id: 'outline', label: 'Outline Ink', description: 'Toon estilizado com traço de contorno espesso estilo quadrinhos.', exportCompatible: false },
 ];
 
-export const HAIR_OPTIONS: CatalogOption[] = [
+export const HAIR_OPTIONS: CatalogOption<HairStyleId>[] = [
   { id: 'short_crop', label: 'Curto Moderno' },
   { id: 'side_part', label: 'Divisão Lateral' },
   { id: 'spiky', label: 'Espetado' },
@@ -274,7 +290,7 @@ export const HAIR_OPTIONS: CatalogOption[] = [
   { id: 'bald', label: 'Careca' },
 ];
 
-export const EYE_OPTIONS: CatalogOption[] = [
+export const EYE_OPTIONS: CatalogOption<EyeStyle>[] = [
   { id: 'expressive', label: 'Expressivo' },
   { id: 'large_cartoon', label: 'Cartoon Grande' },
   { id: 'anime', label: 'Anime' },
@@ -285,7 +301,7 @@ export const EYE_OPTIONS: CatalogOption[] = [
   { id: 'button', label: 'Botão' },
 ];
 
-export const EYEBROW_OPTIONS: CatalogOption[] = [
+export const EYEBROW_OPTIONS: CatalogOption<EyebrowStyle>[] = [
   { id: 'natural', label: 'Natural' },
   { id: 'arched', label: 'Arqueada' },
   { id: 'thick', label: 'Espessa' },
@@ -295,7 +311,7 @@ export const EYEBROW_OPTIONS: CatalogOption[] = [
   { id: 'pixel', label: 'Pixel' },
 ];
 
-export const MOUTH_OPTIONS: CatalogOption[] = [
+export const MOUTH_OPTIONS: CatalogOption<MouthStyle>[] = [
   { id: 'smile', label: 'Sorriso' },
   { id: 'grin', label: 'Sorridente' },
   { id: 'neutral', label: 'Neutra' },
@@ -307,7 +323,7 @@ export const MOUTH_OPTIONS: CatalogOption[] = [
   { id: 'comic_o', label: 'Cômica' },
 ];
 
-export const TOP_OPTIONS: CatalogOption[] = [
+export const TOP_OPTIONS: CatalogOption<TopStyleId>[] = [
   { id: 'tshirt', label: 'Camiseta' },
   { id: 'hoodie', label: 'Moletom' },
   { id: 'jacket', label: 'Jaqueta' },
@@ -322,7 +338,7 @@ export const TOP_OPTIONS: CatalogOption[] = [
   { id: 'overall_top', label: 'Macacão' },
 ];
 
-export const BOTTOM_OPTIONS: CatalogOption[] = [
+export const BOTTOM_OPTIONS: CatalogOption<BottomStyleId>[] = [
   { id: 'pants', label: 'Calça Clássica' },
   { id: 'jeans', label: 'Jeans' },
   { id: 'shorts', label: 'Shorts' },
@@ -334,7 +350,7 @@ export const BOTTOM_OPTIONS: CatalogOption[] = [
   { id: 'overalls', label: 'Calça Macacão' },
 ];
 
-export const SHOE_OPTIONS: CatalogOption[] = [
+export const SHOE_OPTIONS: CatalogOption<ShoeStyleId>[] = [
   { id: 'sneakers', label: 'Tênis Casual' },
   { id: 'boots', label: 'Botas' },
   { id: 'high_tops', label: 'Cano Alto' },
@@ -344,7 +360,7 @@ export const SHOE_OPTIONS: CatalogOption[] = [
   { id: 'barefoot', label: 'Descalço' },
 ];
 
-export const PATTERN_OPTIONS: CatalogOption[] = [
+export const PATTERN_OPTIONS: CatalogOption<FabricPatternId>[] = [
   { id: 'solid', label: 'Liso' },
   { id: 'stripes_h', label: 'Listras Horiz.' },
   { id: 'stripes_v', label: 'Listras Vert.' },
@@ -358,7 +374,7 @@ export const PATTERN_OPTIONS: CatalogOption[] = [
   { id: 'handpainted', label: 'Pintado à Mão' },
 ];
 
-export const HEADWEAR_OPTIONS: CatalogOption[] = [
+export const HEADWEAR_OPTIONS: CatalogOption<HeadwearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'cap', label: 'Boné' },
   { id: 'beanie', label: 'Gorro' },
@@ -370,7 +386,7 @@ export const HEADWEAR_OPTIONS: CatalogOption[] = [
   { id: 'headband', label: 'Faixa' },
 ];
 
-export const EYEWEAR_OPTIONS: CatalogOption[] = [
+export const EYEWEAR_OPTIONS: CatalogOption<EyewearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'round_glasses', label: 'Óculos Redondo' },
   { id: 'square_glasses', label: 'Óculos Quadrado' },
@@ -380,7 +396,7 @@ export const EYEWEAR_OPTIONS: CatalogOption[] = [
   { id: 'monocle', label: 'Monóculo' },
 ];
 
-export const NECKWEAR_OPTIONS: CatalogOption[] = [
+export const NECKWEAR_OPTIONS: CatalogOption<NeckwearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'scarf', label: 'Cachecol' },
   { id: 'necklace', label: 'Colar' },
@@ -389,7 +405,7 @@ export const NECKWEAR_OPTIONS: CatalogOption[] = [
   { id: 'choker', label: 'Gargantilha' },
 ];
 
-export const BACK_ACCESSORY_OPTIONS: CatalogOption[] = [
+export const BACK_ACCESSORY_OPTIONS: CatalogOption<BackAccessoryId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'backpack', label: 'Mochila' },
   { id: 'cape', label: 'Capa' },
@@ -399,7 +415,7 @@ export const BACK_ACCESSORY_OPTIONS: CatalogOption[] = [
   { id: 'wings_mini', label: 'Asas Estilizadas' },
 ];
 
-export const HAND_ACCESSORY_OPTIONS: CatalogOption[] = [
+export const HAND_ACCESSORY_OPTIONS: CatalogOption<HandAccessoryId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'gloves', label: 'Luvas' },
   { id: 'fingerless', label: 'Luvas Curtas' },
@@ -407,21 +423,21 @@ export const HAND_ACCESSORY_OPTIONS: CatalogOption[] = [
   { id: 'bracelets', label: 'Pulseiras' },
 ];
 
-export const FACEWEAR_OPTIONS: CatalogOption[] = [
+export const FACEWEAR_OPTIONS: CatalogOption<FacewearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'mask_surgical', label: 'Máscara Urbana' },
   { id: 'bandana_mask', label: 'Bandana Facial' },
   { id: 'cyber_mask', label: 'Máscara Tech' },
 ];
 
-export const EARRING_OPTIONS: CatalogOption[] = [
+export const EARRING_OPTIONS: CatalogOption<EarringId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'studs', label: 'Pontos' },
   { id: 'hoops', label: 'Argolas' },
   { id: 'drops', label: 'Pendentes' },
 ];
 
-export const BELT_OPTIONS: CatalogOption[] = [
+export const BELT_OPTIONS: CatalogOption<BeltStyleId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'classic', label: 'Cinto Clássico' },
   { id: 'utility', label: 'Cinto Utilitário' },

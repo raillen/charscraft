@@ -761,22 +761,22 @@ export function createFabricTexture(params: {
   });
 
   return getOrCreateTexture(`fabric:${key}`, size, filter, true, (ctx, s) => {
-    // Rich painterly vertical base gradient (slightly sunlit top -> grounded darker hem)
+    // Subtle vertical tonal shift (gentle enough that connected thigh/shin & sleeve joints match seamlessly!)
     const baseGrad = ctx.createLinearGradient(0, 0, 0, s);
-    baseGrad.addColorStop(0, adjustHex(primaryColor, 0.06 * (0.4 + handPainted)));
-    baseGrad.addColorStop(0.55, primaryColor);
-    baseGrad.addColorStop(1, adjustHex(primaryColor, -0.09 * (0.4 + handPainted)));
+    baseGrad.addColorStop(0, adjustHex(primaryColor, 0.024 * (0.4 + handPainted)));
+    baseGrad.addColorStop(0.5, primaryColor);
+    baseGrad.addColorStop(1, adjustHex(primaryColor, -0.028 * (0.4 + handPainted)));
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, s, s);
 
     // Subtle woven cotton micro-grain for tactile realism
     if (artStyle !== 'voxel') {
       const weaveStep = Math.max(2, s / 64);
-      ctx.fillStyle = 'rgba(255,255,255,0.025)';
+      ctx.fillStyle = 'rgba(255,255,255,0.02)';
       for (let y = 0; y < s; y += weaveStep * 2) {
         ctx.fillRect(0, y, s, weaveStep);
       }
-      ctx.fillStyle = 'rgba(0,0,0,0.025)';
+      ctx.fillStyle = 'rgba(0,0,0,0.02)';
       for (let x = 0; x < s; x += weaveStep * 2) {
         ctx.fillRect(x, 0, weaveStep, s);
       }
@@ -821,9 +821,9 @@ export function createFabricTexture(params: {
         }
       }
     } else if (pattern === 'denim') {
-      // Subtle authentic woven indigo/twill grain (no harsh zebra stripes!)
-      ctx.globalAlpha = 0.08;
-      ctx.strokeStyle = adjustHex(primaryColor, 0.16);
+      // Soft woven indigo/twill grain (subtle, tactile, zero zebra striping)
+      ctx.globalAlpha = 0.055;
+      ctx.strokeStyle = adjustHex(primaryColor, 0.14);
       ctx.lineWidth = Math.max(1, s / 96);
       const step = Math.max(4, s / 28);
       for (let i = -s; i < s * 2; i += step) {
@@ -832,17 +832,16 @@ export function createFabricTexture(params: {
         ctx.lineTo(i + s * 0.45, s);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.06;
-      ctx.fillStyle = adjustHex(primaryColor, -0.14);
+      ctx.globalAlpha = 0.045;
+      ctx.fillStyle = adjustHex(primaryColor, -0.12);
       for (let x = 0; x < s; x += Math.max(3, s / 42)) {
         ctx.fillRect(x, 0, Math.max(1, s / 128), s);
       }
       ctx.globalAlpha = 1;
     } else if (pattern === 'knit') {
-      // Cozy soft rib-knit sweater vertical wales + subtle chevron stitches
       const step = Math.max(5, s / 20);
-      ctx.globalAlpha = 0.16;
-      ctx.strokeStyle = adjustHex(primaryColor, 0.14);
+      ctx.globalAlpha = 0.13;
+      ctx.strokeStyle = adjustHex(primaryColor, 0.12);
       ctx.lineWidth = Math.max(1, step * 0.18);
       for (let y = 0; y < s; y += step) {
         for (let x = 0; x < s; x += step) {
@@ -853,8 +852,8 @@ export function createFabricTexture(params: {
           ctx.stroke();
         }
       }
-      ctx.globalAlpha = 0.1;
-      ctx.strokeStyle = adjustHex(primaryColor, -0.14);
+      ctx.globalAlpha = 0.08;
+      ctx.strokeStyle = adjustHex(primaryColor, -0.12);
       for (let x = 0; x < s; x += step) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -863,20 +862,19 @@ export function createFabricTexture(params: {
       }
       ctx.globalAlpha = 1;
     } else if (pattern === 'leather') {
-      // Smooth brushed stylized leather with gentle specular sheen (no spotted dots!)
       const grad = ctx.createLinearGradient(0, 0, s, s);
-      grad.addColorStop(0, 'rgba(255,255,255,0.06)');
+      grad.addColorStop(0, 'rgba(255,255,255,0.05)');
       grad.addColorStop(0.5, 'rgba(0,0,0,0.0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.08)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.06)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, s, s);
-      ctx.globalAlpha = 0.05;
-      for (let i = 0; i < 18; i++) {
-        const x = ((i * 53) % 100) * 0.01 * s;
-        const y = ((i * 37) % 100) * 0.01 * s;
+      ctx.globalAlpha = 0.035;
+      for (let i = 0; i < 14; i++) {
+        const x = ((i * 53 + 11) % 100) * 0.01 * s;
+        const y = ((i * 37 + 19) % 100) * 0.01 * s;
         ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#000000';
         ctx.beginPath();
-        ctx.ellipse(x, y, s * 0.18, s * 0.045, 0.35 * (i % 3 - 1), 0, Math.PI * 2);
+        ctx.ellipse(x, y, s * 0.14, s * 0.09, 0.65 * (i % 4), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -906,14 +904,15 @@ export function createFabricTexture(params: {
       ctx.closePath();
       ctx.fill();
     } else if (pattern === 'handpainted' || handPainted > 0.2) {
-      // Soft painterly cloth shading brushstrokes (subtle & organic, never stripey!)
-      ctx.globalAlpha = 0.04 + handPainted * 0.045;
-      for (let i = 0; i < 16; i++) {
-        const y = ((i * 47 + 12) % 90) * 0.01 * s;
-        const x = ((i * 31 + 10) % 90) * 0.01 * s;
-        ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#181422';
+      // Soft omnidirectional painterly dabs (organic stylized warmth, ZERO horizontal streaking!)
+      ctx.globalAlpha = 0.025 + handPainted * 0.028;
+      for (let i = 0; i < 18; i++) {
+        const y = ((i * 47 + 13) % 92) * 0.01 * s;
+        const x = ((i * 31 + 17) % 92) * 0.01 * s;
+        const rad = s * (0.1 + (i % 3) * 0.04);
+        ctx.fillStyle = i % 2 === 0 ? '#FFF8EE' : '#1A1C2C';
         ctx.beginPath();
-        ctx.ellipse(x, y, s * 0.2, Math.max(3, s * 0.035), 0.18 * (i % 3 - 1), 0, Math.PI * 2);
+        ctx.ellipse(x, y, rad, rad * 0.72, (i * 0.85) % Math.PI, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;

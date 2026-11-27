@@ -322,25 +322,33 @@ export function createTorsoGeometry(params: {
       bustSplit: isFem ? bustAmt * 0.58 : 0,
       backIndent: isClothing ? 0.002 : 0.005,
     },
-    // Upper clavicle & shoulder slope (broad enough to smoothly house upper arm deltoid!)
+    // Upper clavicle & rounded shoulder yoke (smoothly embraces upper-arm deltoid!)
     {
-      y: height * 0.86,
-      rx: chestW * (isMasc ? 1.02 : 0.95) * shapeMul.chest,
-      rz: depth * 0.86,
-      zOffset: 0.004,
-      squareness: sq * 0.82,
+      y: height * 0.85,
+      rx: chestW * (isMasc ? 1.03 : 0.96) * shapeMul.chest,
+      rz: depth * 0.88,
+      zOffset: 0.005,
+      squareness: sq * 0.72,
+    },
+    // Rounded deltoid-to-trapezius shoulder crest
+    {
+      y: height * 0.925,
+      rx: chestW * (isMasc ? 0.86 : 0.8) * shapeMul.chest,
+      rz: depth * 0.76,
+      zOffset: 0.002,
+      squareness: sq * 0.42,
     },
     // Sloping trapezius ramp
     {
-      y: height * 0.955,
-      rx: THREE.MathUtils.lerp(chestW * 0.68, neckCollarRx, 0.58),
-      rz: THREE.MathUtils.lerp(depth * 0.7, neckCollarRz, 0.54),
+      y: height * 0.97,
+      rx: THREE.MathUtils.lerp(chestW * 0.56, neckCollarRx, 0.62),
+      rz: THREE.MathUtils.lerp(depth * 0.62, neckCollarRz, 0.58),
       zOffset: 0.0,
-      squareness: 0.12,
+      squareness: 0.1,
     },
     // Neck base collar seamlessly meeting the neck loft
     {
-      y: height * (isClothing ? 0.992 : 1.035),
+      y: height * (isClothing ? 1.005 : 1.04),
       rx: neckCollarRx,
       rz: neckCollarRz,
       zOffset: -0.002,
@@ -422,14 +430,16 @@ export function createLimbSegmentGeometry(params: {
   }
 
   const rings: LoftRing[] = [];
-  const botCapR = bottomRadius * 0.92;
+  const botCapR = bottomRadius * 0.86;
 
-  // Integrated smooth rounded bottom joint cap
+  // Tucked inner joint dome at bottom: stays flush with shaft wall at y=-length
+  // and curves smoothly inside the mating shin/forearm so ZERO black horizontal seam band appears!
   if (capBottomHemisphere) {
     rings.push(
-      { y: -length - botCapR * 0.72, rx: botCapR * 0.34, rz: botCapR * 0.34, squareness: 0 },
-      { y: -length - botCapR * 0.36, rx: botCapR * 0.78, rz: botCapR * 0.78, squareness: squareness * 0.4 },
-      { y: -length, rx: bottomRadius * 0.96, rz: bottomRadius * 0.96, squareness: squareness * 0.7 }
+      { y: -length - botCapR * 0.52, rx: botCapR * 0.36, rz: botCapR * 0.36, squareness: 0 },
+      { y: -length - botCapR * 0.26, rx: bottomRadius * 0.82, rz: bottomRadius * 0.82, squareness: squareness * 0.35 },
+      { y: -length - 0.004, rx: bottomRadius * 0.985, rz: bottomRadius * 0.985, squareness: squareness * 0.8 },
+      { y: -length + 0.012, rx: bottomRadius, rz: bottomRadius, squareness }
     );
   } else {
     rings.push({ y: -length, rx: bottomRadius, rz: bottomRadius, squareness });
@@ -437,42 +447,41 @@ export function createLimbSegmentGeometry(params: {
 
   // Sculpted anatomical muscle profile along shaft
   if (muscleProfile === 'shin') {
-    // Calf muscle fullness higher up on back (-Z), slender ankle near bottom
     rings.push(
-      { y: -length * 0.78, rx: bottomRadius * 1.06, rz: bottomRadius * 1.1, zOffset: -bottomRadius * 0.04, squareness },
-      { y: -length * 0.46, rx: midRadius * 1.02, rz: midRadius * 1.12, zOffset: -midRadius * 0.12, squareness },
-      { y: -length * 0.2, rx: topRadius * 0.98, rz: topRadius * 1.03, zOffset: 0.004, squareness }
+      { y: -length * 0.78, rx: bottomRadius * 1.05, rz: bottomRadius * 1.08, zOffset: -bottomRadius * 0.04, squareness },
+      { y: -length * 0.46, rx: midRadius * 1.02, rz: midRadius * 1.1, zOffset: -midRadius * 0.1, squareness },
+      { y: -length * 0.16, rx: topRadius * 0.99, rz: topRadius * 1.02, zOffset: 0.003, squareness }
     );
   } else if (muscleProfile === 'thigh') {
-    // Quad fullness slightly forward (+Z), hip swell at top
     rings.push(
-      { y: -length * 0.76, rx: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.36), rz: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.4), zOffset: 0.004, squareness },
-      { y: -length * 0.42, rx: midRadius * 1.04, rz: midRadius * 1.08, zOffset: midRadius * 0.06, squareness },
-      { y: -length * 0.14, rx: topRadius * 1.02, rz: topRadius * 1.06, zOffset: 0.002, squareness }
+      { y: -length * 0.76, rx: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.35), rz: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.38), zOffset: 0.003, squareness },
+      { y: -length * 0.42, rx: midRadius * 1.03, rz: midRadius * 1.06, zOffset: midRadius * 0.045, squareness },
+      { y: -length * 0.12, rx: topRadius * 1.01, rz: topRadius * 1.04, zOffset: 0.002, squareness }
     );
   } else if (muscleProfile === 'forearm') {
-    // Brachioradialis fullness near elbow tapering gracefully to oval wrist
     rings.push(
       { y: -length * 0.76, rx: bottomRadius * 1.08, rz: bottomRadius * 0.95, squareness },
-      { y: -length * 0.38, rx: midRadius * 1.04, rz: midRadius * 1.0, zOffset: midRadius * 0.04, squareness },
-      { y: -length * 0.14, rx: topRadius * 0.98, rz: topRadius * 0.98, squareness }
+      { y: -length * 0.38, rx: midRadius * 1.03, rz: midRadius * 1.0, zOffset: midRadius * 0.03, squareness },
+      { y: -length * 0.12, rx: topRadius * 0.99, rz: topRadius * 0.99, squareness }
     );
   } else {
-    // Upper arm / sleeve with subtle deltoid & bicep curve
+    // Upper arm / sleeve with organic deltoid fullness
     rings.push(
-      { y: -length * 0.72, rx: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.42), rz: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.45), squareness },
-      { y: -length * 0.36, rx: midRadius * 1.02, rz: midRadius * 1.06, zOffset: midRadius * 0.04, squareness },
-      { y: -length * 0.12, rx: topRadius * 1.02, rz: topRadius * 1.04, squareness }
+      { y: -length * 0.74, rx: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.38), rz: THREE.MathUtils.lerp(bottomRadius, midRadius, 0.42), squareness },
+      { y: -length * 0.38, rx: midRadius * 1.02, rz: midRadius * 1.04, zOffset: midRadius * 0.03, squareness },
+      { y: -length * 0.1, rx: topRadius * 1.01, rz: topRadius * 1.03, squareness }
     );
   }
 
-  // Integrated smooth low-profile top joint cap (blends flush into shoulder/hip without sticking up!)
+  // Smooth flush top joint cap: matches mating joint wall cleanly at y=0 and tucks inside parent bone!
   if (capTopHemisphere) {
-    const topCapR = topRadius * 0.88;
+    const isKneeOrElbowChild = muscleProfile === 'shin' || muscleProfile === 'forearm';
+    const topCapR = topRadius * (isKneeOrElbowChild ? 0.84 : 0.82);
     rings.push(
-      { y: 0, rx: topRadius, rz: topRadius, squareness: squareness * 0.5 },
-      { y: topCapR * 0.32, rx: topCapR * 0.82, rz: topCapR * 0.82, squareness: squareness * 0.25 },
-      { y: topCapR * 0.54, rx: topCapR * 0.44, rz: topCapR * 0.44, squareness: 0 }
+      { y: -0.008, rx: topRadius, rz: topRadius, squareness: squareness * 0.7 },
+      { y: 0.006, rx: topRadius * 0.98, rz: topRadius * 0.98, squareness: squareness * 0.5 },
+      { y: topCapR * 0.28, rx: topCapR * 0.84, rz: topCapR * 0.84, squareness: squareness * 0.25 },
+      { y: topCapR * 0.5, rx: topCapR * 0.42, rz: topCapR * 0.42, squareness: 0 }
     );
   } else {
     rings.push({ y: 0, rx: topRadius, rz: topRadius, squareness });
@@ -483,9 +492,10 @@ export function createLimbSegmentGeometry(params: {
 }
 
 /**
- * Builds a solid sculpted cranial hair cap with a natural curved forehead hairline,
- * gentle temple sweeps framing the ears, full rounded back down to the nape,
- * and a smoothly tucked-in lower edge (eliminates floating razor-thin bowl lines!).
+ * Builds a monotonically parameterized, 100% fold-free sculpted cranial hair dome!
+ * Each latitude row maps smoothly to an azimuth-dependent hairline (high across forehead,
+ * dipping behind the ears, full down to the nape), with its lower margin curving smoothly
+ * back INTO the skull so there is ZERO z-fighting and ZERO floating paper edge at temples!
  */
 export function createSculptedHairCapGeometry(params: {
   radius: number;
@@ -496,50 +506,156 @@ export function createSculptedHairCapGeometry(params: {
   sidePart: number;
 }): THREE.BufferGeometry {
   const { radius, faceWidth, volume, hatScale, segments, sidePart } = params;
-  const r = radius * 1.055 * THREE.MathUtils.lerp(1.0, volume, 0.45) * hatScale;
-  const widthSegs = Math.max(20, segments);
-  const heightSegs = Math.max(14, Math.round(segments * 0.8));
+  const r = radius * 1.065 * THREE.MathUtils.lerp(1.0, volume, 0.42) * hatScale;
+  const widthSegs = Math.max(24, segments);
+  const heightSegs = Math.max(16, Math.round(segments * 0.85));
 
-  const geo = new THREE.SphereGeometry(r, widthSegs, heightSegs, 0, Math.PI * 2, 0, Math.PI * 0.78);
-  const pos = geo.attributes.position;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
 
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
+  for (let row = 0; row <= heightSegs; row++) {
+    const phiNorm = row / heightSegs; // 0 = top crown, 1 = hairline tucked into skull
 
-    const len3 = Math.hypot(x, y, z) || 1;
-    const nx = x / len3;
-    const ny = y / len3;
-    const nz = z / len3;
+    for (let col = 0; col <= widthSegs; col++) {
+      const u = col / widthSegs;
+      const theta = u * Math.PI * 2; // 0 = +Z front? Let's use sin(theta) for X, cos(theta) for Z -> theta=0 is +Z front!
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
 
-    // Natural hairline elevation: high across forehead (+Z), lower over temples, lowest at nape (-Z)
-    const frontFactor = Math.max(0, nz); // 1 at forehead center, 0 at ears/back
-    const partArch = Math.exp(-Math.pow((nx - sidePart * 0.45) * 2.6, 2)) * frontFactor * 0.1;
-    // Target minimum ny for this azimuth
-    const minNy = THREE.MathUtils.lerp(-0.46, 0.48 + partArch, Math.pow(frontFactor, 1.35));
+      // Frontness: 1 at center forehead (+Z), 0 at sides/ears, negative at back (-Z)
+      const frontMask = Math.max(0, cosT);
+      const backMask = Math.max(0, -cosT);
+      // Slight gentle part lift near sidePart on forehead
+      const partArch = Math.exp(-Math.pow((sinT - sidePart * 0.42) * 2.5, 2)) * frontMask * 0.06;
 
-    if (ny < minNy) {
-      // Smoothly clamp vertices upward along the natural hairline AND tuck the rim slightly inward
-      // so the hairline hugs the skull softly with zero floating paper edge!
-      const excess = minNy - ny;
-      const newNy = minNy + Math.min(0.06, excess * 0.14);
-      const horizScale = Math.sqrt(Math.max(0.05, 1 - newNy * newNy)) / Math.max(0.05, Math.sqrt(nx * nx + nz * nz));
-      const tuck = 0.945;
-      x = nx * horizScale * r * tuck;
-      y = newNy * r * tuck;
-      z = nz * horizScale * r * tuck;
+      // Target max polar angle phi from crown (+Y):
+      // Forehead (+Z): ~0.34*PI (clean natural hairline above eyebrows)
+      // Temples (±X): ~0.52*PI (curves right above/behind ear)
+      // Nape (-Z): ~0.74*PI (covers back of cranium cleanly to neck)
+      const maxPhi =
+        Math.PI * (0.52 - Math.pow(frontMask, 1.35) * (0.18 + partArch) + Math.pow(backMask, 1.1) * 0.22);
+
+      // Strictly monotonic polar angle -> ZERO folded or self-intersecting triangles!
+      const phi = phiNorm * maxPhi;
+
+      // Smoothly round the bottom hairline rim inward into the skull (volumetric cushion!)
+      let rScale = 1.0;
+      if (phiNorm > 0.82) {
+        const t = (phiNorm - 0.82) / 0.18;
+        rScale = THREE.MathUtils.lerp(1.0, 0.905, t * t);
+      } else {
+        // Gentle stylized fullness around the crown/temples
+        rScale = 1.0 + Math.sin(phiNorm * Math.PI) * 0.032;
+      }
+
+      const sinP = Math.sin(phi);
+      const cosP = Math.cos(phi);
+
+      let x = sinP * sinT * r * rScale * faceWidth * 1.01;
+      let y = cosP * r * rScale * 1.045;
+      let z = sinP * cosT * r * rScale * (cosT < 0 ? 1.06 : 1.01);
+
+      positions.push(x, y + radius * 0.96, z - radius * 0.015);
+      uvs.push(u, 1 - phiNorm);
     }
-
-    // Apply faceWidth & subtle crown fullness
-    x *= faceWidth * 1.02;
-    y *= 1.04;
-    if (nz < 0) z *= 1.05;
-
-    pos.setXYZ(i, x, y + radius * 0.97, z - radius * 0.02);
   }
 
-  pos.needsUpdate = true;
+  const stride = widthSegs + 1;
+  for (let row = 0; row < heightSegs; row++) {
+    for (let col = 0; col < widthSegs; col++) {
+      const a = row * stride + col;
+      const b = a + 1;
+      const c = (row + 1) * stride + col;
+      const d = c + 1;
+      indices.push(a, c, b);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a cohesive, lush sculpted bob / shoulder-length hair curtain shell wrapping
+ * smoothly around the back and cheeks with a natural inward chin tuck (zero vertical slat gaps!).
+ */
+export function createSculptedBobShellGeometry(params: {
+  radius: number;
+  faceWidth: number;
+  volume: number;
+  drop: number;
+  hatScale: number;
+  segments: number;
+  tuckTip: boolean;
+}): THREE.BufferGeometry {
+  const { radius, faceWidth, volume, drop, hatScale, segments, tuckTip } = params;
+  const cols = Math.max(18, segments);
+  const rows = 9;
+  const cy = radius * 0.96;
+  const baseR = radius * 1.09 * THREE.MathUtils.lerp(1.0, volume, 0.42) * hatScale;
+
+  // Sweep from right temple (+0.34*PI from +Z) around back (PI) to left temple (-0.34*PI)
+  const startTheta = Math.PI * 0.34;
+  const endTheta = Math.PI * 1.66;
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let rIdx = 0; rIdx <= rows; rIdx++) {
+    const t = rIdx / rows; // 0 = crown blend, 1 = bottom tips
+    const y = THREE.MathUtils.lerp(cy + radius * 0.54 * hatScale, cy - drop, t);
+
+    // Outer hair silhouette flare & gentle inward bob curl at bottom
+    const midSwell = Math.sin(t * Math.PI) * 0.14;
+    const tipCurve = tuckTip ? -Math.pow(t, 2.2) * 0.15 : Math.pow(t, 1.5) * 0.08;
+    const rFactor = 1.0 + midSwell + tipCurve;
+
+    for (let cIdx = 0; cIdx <= cols; cIdx++) {
+      const u = cIdx / cols;
+      const theta = THREE.MathUtils.lerp(startTheta, endTheta, u);
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+
+      // Gently taper front face-framing edges inward into the temple so there's no harsh raw vertical wall
+      const edgeT = Math.min(u, 1 - u);
+      const edgeBlend = edgeT < 0.1 ? edgeT / 0.1 : 1.0;
+      const edgeTuck = THREE.MathUtils.lerp(0.92, 1.0, edgeBlend);
+
+      // Subtle scalloped lock waves along the bottom hem for painterly stylized richness
+      const wave = Math.sin(u * Math.PI * 8) * radius * 0.03 * t;
+      const hemScallop = Math.abs(Math.sin(u * Math.PI * 6)) * radius * 0.06 * t;
+
+      const x = sinT * baseR * rFactor * edgeTuck * faceWidth + sinT * wave;
+      const z = cosT * baseR * rFactor * edgeTuck * (cosT < 0 ? 1.06 : 1.0) - radius * 0.02 + cosT * wave;
+
+      positions.push(x, y + hemScallop, z);
+      uvs.push(u, 1 - t);
+    }
+  }
+
+  const stride = cols + 1;
+  for (let rIdx = 0; rIdx < rows; rIdx++) {
+    for (let cIdx = 0; cIdx < cols; cIdx++) {
+      const a = rIdx * stride + cIdx;
+      const b = a + 1;
+      const c = (rIdx + 1) * stride + cIdx;
+      const d = c + 1;
+      indices.push(a, c, b);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
@@ -624,18 +740,18 @@ export function createSculptedHeadGeometry(params: {
         x += Math.sign(x) * radius * 0.032 * corner;
       }
     } else {
-      // Appealing stylized upper cranium (slightly domed & friendly)
-      const crownScale = head.headShape === 'heart' ? 1.05 : head.headShape === 'square' ? 1.01 : 1.03;
-      x *= THREE.MathUtils.lerp(1.0, crownScale, Math.sin(ny * Math.PI * 0.5) * 0.55);
-      y *= 1.03;
+      // Appealing stylized upper cranium (balanced friendly dome)
+      const crownScale = head.headShape === 'heart' ? 1.06 : head.headShape === 'square' ? 1.02 : 1.045;
+      x *= THREE.MathUtils.lerp(1.0, crownScale, Math.sin(ny * Math.PI * 0.5) * 0.58);
+      y *= 1.04;
     }
 
-    // Soft cheekbone apple contour (gives life in 3/4 view!)
-    if (nz > 0.05 && ny > -0.36 && ny < 0.14) {
-      const cheekY = Math.max(0, 1 - Math.abs(ny + 0.11) / 0.28);
+    // Soft cheekbone apple contour (subtle & appealing, never bottom-heavy!)
+    if (nz > 0.08 && ny > -0.32 && ny < 0.14) {
+      const cheekY = Math.max(0, 1 - Math.abs(ny + 0.09) / 0.25);
       const cheekX = Math.max(0, Math.sin(Math.min(1, Math.abs(nx) * 1.15) * Math.PI));
-      const puff = cheekY * cheekX * (0.55 + head.cheekFullness * 0.95) * radius * 0.075;
-      x += Math.sign(x) * puff * 0.65;
+      const puff = cheekY * cheekX * (0.45 + head.cheekFullness * 0.72) * radius * 0.048;
+      x += Math.sign(x) * puff * 0.55;
       z += puff * 0.55;
     }
 
@@ -864,6 +980,9 @@ export function createHandGroup(
   thumbMesh.castShadow = true;
   thumbGroup.add(thumbMesh);
   group.add(thumbGroup);
+
+  // Rotate hand into natural anatomical rest orientation (palms facing medially toward thighs, thumbs forward!)
+  group.rotation.y = side * Math.PI * 0.42;
 
   return group;
 }

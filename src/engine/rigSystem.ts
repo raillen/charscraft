@@ -174,8 +174,8 @@ export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.neck.position.set(0, m.torsoHeight * 0.24, 0);
   rig.head.position.set(0, m.neckHeight, 0);
 
-  // Shoulders embed flush inside the upper chest/deltoid slope (world Y ~ 0.848 * torsoHeight)
-  const armAttachY = m.torsoHeight * 0.088;
+  // Shoulders embed flush inside the rounded clavicle/deltoid slope
+  const armAttachY = m.torsoHeight * 0.076;
   rig.shoulderL.position.set(m.shoulderX, armAttachY, 0);
   rig.upperArmL.position.set(0, 0, 0);
   rig.forearmL.position.set(0, -m.upperArmLen, 0);
@@ -187,11 +187,11 @@ export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.handR.position.set(0, -m.forearmLen, 0);
 
   // Hip sockets sit cleanly inside the pelvis saddle so thighs blend smoothly with hips
-  rig.thighL.position.set(m.hipOffsetX, 0.005, 0);
+  rig.thighL.position.set(m.hipOffsetX, -0.01, 0);
   rig.shinL.position.set(0, -m.thighLen, 0);
   rig.footL.position.set(0, -m.shinLen, 0);
 
-  rig.thighR.position.set(-m.hipOffsetX, 0.005, 0);
+  rig.thighR.position.set(-m.hipOffsetX, -0.01, 0);
   rig.shinR.position.set(0, -m.thighLen, 0);
   rig.footR.position.set(0, -m.shinLen, 0);
 }
@@ -228,7 +228,8 @@ export function evaluateRigPose(
   isPlaying: boolean,
   time: number,
   posture: PostureType,
-  customJoints: CustomJointOverrides
+  customJoints: CustomJointOverrides,
+  extraArmOutward = 0
 ): void {
   resetBoneRotations(rig);
   rig.hips.position.set(0, metrics.hipY, 0);
@@ -246,8 +247,8 @@ export function evaluateRigPose(
       rig.head.rotation.y = Math.sin(t * 0.75) * 0.09;
       rig.head.rotation.x += Math.sin(t * 1.4) * 0.03;
 
-      rig.upperArmL.rotation.z = 0.16 + breath * 0.03;
-      rig.upperArmR.rotation.z = -0.16 - breath * 0.03;
+      rig.upperArmL.rotation.z = 0.17 + extraArmOutward + breath * 0.03;
+      rig.upperArmR.rotation.z = -0.17 - extraArmOutward - breath * 0.03;
       rig.upperArmL.rotation.x = 0.05 + sway * 0.04;
       rig.upperArmR.rotation.x = 0.05 - sway * 0.04;
       rig.forearmL.rotation.x = -0.18;
@@ -353,14 +354,14 @@ export function evaluateRigPose(
   applyPostureOffset(rig, posture);
 
   if (pose === 'neutral') {
-    rig.upperArmL.rotation.z = 0.13;
-    rig.upperArmR.rotation.z = -0.13;
+    rig.upperArmL.rotation.z = 0.16 + extraArmOutward;
+    rig.upperArmR.rotation.z = -0.16 - extraArmOutward;
     rig.upperArmL.rotation.x = 0.04;
     rig.upperArmR.rotation.x = 0.04;
-    rig.forearmL.rotation.x = -0.12;
-    rig.forearmR.rotation.x = -0.12;
-    rig.thighL.rotation.z = 0.025;
-    rig.thighR.rotation.z = -0.025;
+    rig.forearmL.rotation.x = -0.14;
+    rig.forearmR.rotation.x = -0.14;
+    rig.thighL.rotation.z = 0.02;
+    rig.thighR.rotation.z = -0.02;
   } else if (pose === 'heroic') {
     rig.hips.rotation.y = 0.14;
     rig.spine.rotation.y = -0.1;
