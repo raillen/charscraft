@@ -1,0 +1,502 @@
+import {
+  AgeGroup,
+  ArtStyleId,
+  BackAccessoryId,
+  BangsStyle,
+  BeltStyleId,
+  BottomStyleId,
+  CharacterConfig,
+  EarringId,
+  EarStyle,
+  EyebrowStyle,
+  EyeStyle,
+  EyewearId,
+  FaceExpression,
+  FacewearId,
+  FabricPatternId,
+  FacialHairStyle,
+  GenderPresentation,
+  HairStyleId,
+  HairTextureType,
+  HandAccessoryId,
+  HeadShape,
+  HeadwearId,
+  LockableSection,
+  LocksMap,
+  MakeupStyle,
+  MouthStyle,
+  NeckwearId,
+  NoseStyle,
+  PostureType,
+  ScarStyle,
+  ShoeStyleId,
+  TopStyleId,
+  TorsoShape,
+} from '../types/character';
+import { ART_STYLES, COLOR_PALETTES, GENDER_ITEM_POOLS, SKIN_TONES } from './catalog';
+
+/**
+ * Deterministic FNV-1a 32-bit string hash -> unsigned integer seed.
+ */
+export function hashSeed(seedStr: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministic Mulberry32 PRNG.
+ */
+export class SeededRandom {
+  private state: number;
+
+  constructor(seed: string | number) {
+    this.state = typeof seed === 'number' ? seed >>> 0 : hashSeed(seed);
+    if (this.state === 0) this.state = 0x6d2b79f5;
+  }
+
+  next(): number {
+    let t = (this.state += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  range(min: number, max: number): number {
+    return min + this.next() * (max - min);
+  }
+
+  int(min: number, maxInclusive: number): number {
+    return Math.floor(this.range(min, maxInclusive + 1));
+  }
+
+  pick<T>(items: readonly T[]): T {
+    return items[Math.floor(this.next() * items.length)];
+  }
+
+  chance(probability: number): boolean {
+    return this.next() < probability;
+  }
+}
+
+export function generateSeedCode(rng?: SeededRandom): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const r = rng ?? new SeededRandom(Date.now() ^ Math.floor(Math.random() * 0xffffffff));
+  let part1 = '';
+  let part2 = '';
+  for (let i = 0; i < 4; i++) {
+    part1 += chars[r.int(0, chars.length - 1)];
+    part2 += chars[r.int(0, chars.length - 1)];
+  }
+  return `PF-${part1}-${part2}`;
+}
+
+const HAIR_COLORS = [
+  '#1C1B1A',
+  '#3B2314',
+  '#5A3522',
+  '#8C5A34',
+  '#C4924B',
+  '#A63A2B',
+  '#D9D5CE',
+  '#4B5563',
+  '#2E3B6E',
+  '#5E3A6B',
+  '#2F6659',
+];
+
+const EYE_COLORS = ['#2E6F95', '#3B2820', '#4A7C59', '#6B4E71', '#C98A2E', '#253237', '#3A86FF'];
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+function isLocked(locks: LocksMap, key: string, section: LockableSection): boolean {
+  return Boolean(locks[section] || locks[`${section}.${key}`]);
+}
+
+function pickOrKeep<T>(locks: LocksMap, section: LockableSection, key: string, current: T, nextVal: T): T {
+  return isLocked(locks, key, section) ? current : nextVal;
+}
+
+/**
+ * Adapts a character's anatomy, hairstyle, clothing, makeup, facial hair, and accessories
+ * to match the chosen gender presentation while preserving colors and unlocked details.
+ */
+export function adaptCharacterToGender(
+  config: CharacterConfig,
+  gender: GenderPresentation
+): CharacterConfig {
+  const next = structuredClone(config);
+  next.body.gender = gender;
+  const pool = GENDER_ITEM_POOLS[gender];
+  const rng = new SeededRandom(`${config.seed}:gender:${gender}`);
+
+  if (gender === 'feminine') {
+    next.body.shoulderWidth = round2(Math.min(next.body.shoulderWidth, 0.96));
+    next.body.hipWidth = round2(Math.max(next.body.hipWidth, 1.05));
+    next.body.musculature = round2(Math.min(next.body.musculature, 0.3));
+    if (next.body.torsoShape === 'broad') next.body.torsoShape = 'pear';
+    next.head.jawWidth = round2(Math.min(next.head.jawWidth, 0.9));
+    next.face.facialHair = 'none';
+    if (next.face.makeup === 'none' || next.face.makeup === 'warrior_paint') {
+      next.face.makeup = 'blush';
+    }
+    if (next.eyes.eyebrowStyle === 'thick' || next.eyes.eyebrowStyle === 'angry') {
+      next.eyes.eyebrowStyle = 'arched';
+    }
+    if (!(pool.hair as readonly string[]).includes(next.hair.style)) {
+      next.hair.style = rng.pick(pool.hair) as HairStyleId;
+    }
+    if (!(pool.top as readonly string[]).includes(next.top.style)) {
+      next.top.style = rng.pick(pool.top) as TopStyleId;
+    }
+    if (!(pool.bottom as readonly string[]).includes(next.bottom.style)) {
+      next.bottom.style = rng.pick(['skirt_short', 'skirt_long', 'dress_skirt', 'jeans'] as const);
+    }
+    if (!(pool.footwear as readonly string[]).includes(next.footwear.style)) {
+      next.footwear.style = rng.pick(pool.footwear) as ShoeStyleId;
+    }
+    if (!(pool.headwear as readonly string[]).includes(next.accessories.headwear)) {
+      next.accessories.headwear = next.accessories.headwear === 'none' ? 'none' : 'beret';
+    }
+    if (!(pool.eyewear as readonly string[]).includes(next.accessories.eyewear)) {
+      next.accessories.eyewear = next.accessories.eyewear === 'none' ? 'none' : 'round_glasses';
+    }
+    if (!(pool.neckwear as readonly string[]).includes(next.accessories.neckwear)) {
+      next.accessories.neckwear = 'necklace';
+    }
+    if (!(pool.back as readonly string[]).includes(next.accessories.back)) {
+      next.accessories.back = 'satchel';
+    }
+    if (!(pool.hands as readonly string[]).includes(next.accessories.hands)) {
+      next.accessories.hands = 'bracelets';
+    }
+    if (next.accessories.earrings === 'none') {
+      next.accessories.earrings = rng.pick(['studs', 'hoops', 'drops'] as const);
+    }
+    if (!(pool.belt as readonly string[]).includes(next.accessories.belt)) {
+      next.accessories.belt = 'sash';
+    }
+  } else if (gender === 'masculine') {
+    next.body.shoulderWidth = round2(Math.max(next.body.shoulderWidth, 1.04));
+    next.body.hipWidth = round2(Math.min(next.body.hipWidth, 1.0));
+    next.body.musculature = round2(Math.max(next.body.musculature, 0.35));
+    if (next.body.torsoShape === 'pear') next.body.torsoShape = 'athletic';
+    next.head.jawWidth = round2(Math.max(next.head.jawWidth, 0.94));
+    if (['blush', 'eyeliner', 'lipstick', 'star_cheek'].includes(next.face.makeup)) {
+      next.face.makeup = 'none';
+    }
+    if (!(pool.hair as readonly string[]).includes(next.hair.style)) {
+      next.hair.style = rng.pick(pool.hair) as HairStyleId;
+    }
+    if (!(pool.top as readonly string[]).includes(next.top.style)) {
+      next.top.style = rng.pick(pool.top) as TopStyleId;
+    }
+    if (!(pool.bottom as readonly string[]).includes(next.bottom.style)) {
+      next.bottom.style = rng.pick(pool.bottom) as BottomStyleId;
+    }
+    if (!(pool.footwear as readonly string[]).includes(next.footwear.style)) {
+      next.footwear.style = rng.pick(pool.footwear) as ShoeStyleId;
+    }
+    if (!(pool.headwear as readonly string[]).includes(next.accessories.headwear)) {
+      next.accessories.headwear = next.accessories.headwear === 'none' ? 'none' : 'cap';
+    }
+    if (!(pool.eyewear as readonly string[]).includes(next.accessories.eyewear)) {
+      next.accessories.eyewear = next.accessories.eyewear === 'none' ? 'none' : 'square_glasses';
+    }
+    if (!(pool.neckwear as readonly string[]).includes(next.accessories.neckwear)) {
+      next.accessories.neckwear = next.accessories.neckwear === 'none' ? 'none' : 'scarf';
+    }
+    if (!(pool.back as readonly string[]).includes(next.accessories.back)) {
+      next.accessories.back = next.accessories.back === 'none' ? 'none' : 'backpack';
+    }
+    if (!(pool.hands as readonly string[]).includes(next.accessories.hands)) {
+      next.accessories.hands = next.accessories.hands === 'none' ? 'none' : 'watch';
+    }
+    if (next.accessories.earrings === 'drops' || next.accessories.earrings === 'hoops') {
+      next.accessories.earrings = 'none';
+    }
+    if (!(pool.belt as readonly string[]).includes(next.accessories.belt)) {
+      next.accessories.belt = 'classic';
+    }
+  }
+
+  return enforceCompatibility(next);
+}
+
+/**
+ * Generates a deterministic character configuration from a seed while honoring
+ * locked sections/fields and strictly aligning clothing/hair/accessories with gender.
+ */
+export function randomizeCharacter(
+  current: CharacterConfig,
+  seed: string,
+  locks: LocksMap = {},
+  onlySection?: LockableSection
+): CharacterConfig {
+  const rng = new SeededRandom(`${seed}:${onlySection ?? 'all'}`);
+  const palette = rng.pick(COLOR_PALETTES);
+
+  const shouldUpdate = (section: LockableSection) =>
+    (!onlySection || onlySection === section) && !locks[section];
+
+  const next: CharacterConfig = structuredClone(current);
+  if (!onlySection) {
+    next.seed = seed;
+  }
+
+  // 1. Art style
+  if (shouldUpdate('artStyle') && onlySection === 'artStyle') {
+    const style = rng.pick(ART_STYLES);
+    next.artStyle = style.id;
+  }
+
+  // 2. Body
+  if (shouldUpdate('body')) {
+    const gender = rng.pick<GenderPresentation>(['feminine', 'masculine', 'feminine', 'masculine', 'neutral']);
+    const age = rng.pick<AgeGroup>(['child', 'teen', 'adult', 'adult', 'elder']);
+    const ageHeightBase = age === 'child' ? 0.78 : age === 'teen' ? 0.93 : age === 'elder' ? 0.96 : 1.02;
+    const ageHeadBase = age === 'child' ? 1.24 : age === 'teen' ? 1.1 : 1.03;
+
+    const effectiveGender = pickOrKeep(locks, 'body', 'gender', current.body.gender, gender);
+    next.body.gender = effectiveGender;
+    next.body.age = pickOrKeep(locks, 'body', 'age', current.body.age, age);
+    next.body.height = pickOrKeep(locks, 'body', 'height', current.body.height, round2(ageHeightBase + rng.range(-0.06, 0.12)));
+    next.body.weight = pickOrKeep(locks, 'body', 'weight', current.body.weight, round2(effectiveGender === 'feminine' ? rng.range(0.84, 1.08) : rng.range(0.88, 1.18)));
+    next.body.musculature = pickOrKeep(locks, 'body', 'musculature', current.body.musculature, round2(effectiveGender === 'masculine' ? rng.range(0.35, 0.85) : effectiveGender === 'feminine' ? rng.range(0.1, 0.32) : rng.range(0.2, 0.5)));
+    next.body.build = pickOrKeep(locks, 'body', 'build', current.body.build, round2(rng.range(0.28, 0.72)));
+    next.body.headRatio = pickOrKeep(locks, 'body', 'headRatio', current.body.headRatio, round2(ageHeadBase + rng.range(-0.06, 0.1)));
+    next.body.armLength = pickOrKeep(locks, 'body', 'armLength', current.body.armLength, round2(rng.range(0.94, 1.06)));
+    next.body.legLength = pickOrKeep(locks, 'body', 'legLength', current.body.legLength, round2(rng.range(0.94, 1.1)));
+    next.body.shoulderWidth = pickOrKeep(locks, 'body', 'shoulderWidth', current.body.shoulderWidth, round2(effectiveGender === 'masculine' ? rng.range(1.04, 1.22) : effectiveGender === 'feminine' ? rng.range(0.84, 0.96) : rng.range(0.94, 1.08)));
+    next.body.hipWidth = pickOrKeep(locks, 'body', 'hipWidth', current.body.hipWidth, round2(effectiveGender === 'feminine' ? rng.range(1.04, 1.18) : effectiveGender === 'masculine' ? rng.range(0.88, 1.0) : rng.range(0.94, 1.06)));
+    next.body.handSize = pickOrKeep(locks, 'body', 'handSize', current.body.handSize, round2(effectiveGender === 'feminine' ? rng.range(0.88, 1.0) : rng.range(0.94, 1.12)));
+    next.body.footSize = pickOrKeep(locks, 'body', 'footSize', current.body.footSize, round2(effectiveGender === 'feminine' ? rng.range(0.88, 1.0) : rng.range(0.96, 1.12)));
+    const torsoPool: TorsoShape[] =
+      effectiveGender === 'feminine'
+        ? ['balanced', 'pear', 'compact']
+        : effectiveGender === 'masculine'
+        ? ['athletic', 'broad', 'balanced']
+        : ['balanced', 'athletic', 'compact'];
+    next.body.torsoShape = pickOrKeep(locks, 'body', 'torsoShape', current.body.torsoShape, rng.pick(torsoPool));
+    next.body.posture = pickOrKeep(locks, 'body', 'posture', current.body.posture, rng.pick<PostureType>(['upright', 'heroic', 'relaxed', 'upright']));
+    next.body.skinColor = pickOrKeep(locks, 'body', 'skinColor', current.body.skinColor, rng.pick(SKIN_TONES));
+  }
+
+  const genderPool = GENDER_ITEM_POOLS[next.body.gender];
+
+  // 3. Head
+  if (shouldUpdate('head')) {
+    const shapes: HeadShape[] =
+      next.artStyle === 'voxel'
+        ? ['blocky', 'square']
+        : next.body.gender === 'feminine'
+        ? ['oval', 'heart', 'round']
+        : next.body.gender === 'masculine'
+        ? ['oval', 'square', 'diamond']
+        : ['oval', 'round', 'square', 'diamond', 'heart'];
+    next.head.headShape = pickOrKeep(locks, 'head', 'headShape', current.head.headShape, rng.pick(shapes));
+    next.head.faceWidth = pickOrKeep(locks, 'head', 'faceWidth', current.head.faceWidth, round2(rng.range(0.92, 1.08)));
+    next.head.jawWidth = pickOrKeep(locks, 'head', 'jawWidth', current.head.jawWidth, round2(next.body.gender === 'feminine' ? rng.range(0.8, 0.92) : rng.range(0.92, 1.12)));
+    next.head.chinLength = pickOrKeep(locks, 'head', 'chinLength', current.head.chinLength, round2(rng.range(0.9, 1.08)));
+    next.head.cheekFullness = pickOrKeep(locks, 'head', 'cheekFullness', current.head.cheekFullness, round2(next.body.gender === 'feminine' ? rng.range(0.38, 0.7) : rng.range(0.2, 0.55)));
+    next.head.noseStyle = pickOrKeep(locks, 'head', 'noseStyle', current.head.noseStyle, rng.pick<NoseStyle>(next.body.gender === 'feminine' ? ['button', 'straight'] : ['straight', 'pointed', 'wide', 'button']));
+    next.head.noseSize = pickOrKeep(locks, 'head', 'noseSize', current.head.noseSize, round2(next.body.gender === 'feminine' ? rng.range(0.78, 1.0) : rng.range(0.9, 1.16)));
+    next.head.earStyle = pickOrKeep(locks, 'head', 'earStyle', current.head.earStyle, rng.pick<EarStyle>(['normal', 'round', 'pointed', 'minimal']));
+    next.head.earSize = pickOrKeep(locks, 'head', 'earSize', current.head.earSize, round2(rng.range(0.85, 1.12)));
+  }
+
+  const chosenHairColor = next.body.age === 'elder' ? '#D6D8DE' : rng.pick(HAIR_COLORS);
+
+  // 4. Face Details
+  if (shouldUpdate('face')) {
+    const canHaveBeard = next.body.age !== 'child' && next.body.gender === 'masculine';
+    const facialHair: FacialHairStyle = canHaveBeard
+      ? (rng.pick(genderPool.facialHair) as FacialHairStyle)
+      : 'none';
+    const makeup = rng.pick(genderPool.makeup) as MakeupStyle;
+    next.face.freckles = pickOrKeep(locks, 'face', 'freckles', current.face.freckles, rng.chance(0.32) ? round2(rng.range(0.2, 0.7)) : 0);
+    next.face.scar = pickOrKeep(locks, 'face', 'scar', current.face.scar, next.body.gender === 'masculine' && rng.chance(0.22) ? rng.pick<ScarStyle>(['eye_slash', 'cheek_cross', 'nose_bridge', 'chin_nick']) : 'none');
+    next.face.makeup = pickOrKeep(locks, 'face', 'makeup', current.face.makeup, makeup);
+    next.face.makeupColor = pickOrKeep(locks, 'face', 'makeupColor', current.face.makeupColor, rng.pick(['#E58A7E', '#C95D63', '#8B3A62', '#B84A58', '#D97706']));
+    next.face.facialHair = pickOrKeep(locks, 'face', 'facialHair', current.face.facialHair, facialHair);
+    next.face.facialHairColor = pickOrKeep(locks, 'face', 'facialHairColor', current.face.facialHairColor, chosenHairColor);
+  }
+
+  // 5. Eyes & Expressions
+  if (shouldUpdate('eyes')) {
+    const eyePool: EyeStyle[] =
+      next.artStyle === 'voxel'
+        ? ['pixel', 'minimal', 'expressive']
+        : next.body.gender === 'feminine'
+        ? ['expressive', 'anime', 'large_cartoon']
+        : ['expressive', 'determined', 'minimal', 'half_closed', 'large_cartoon'];
+    const browPool: EyebrowStyle[] =
+      next.artStyle === 'voxel'
+        ? ['pixel']
+        : next.body.gender === 'feminine'
+        ? ['arched', 'natural', 'thin']
+        : ['natural', 'thick', 'angry', 'arched'];
+    next.eyes.eyeStyle = pickOrKeep(locks, 'eyes', 'eyeStyle', current.eyes.eyeStyle, rng.pick(eyePool));
+    next.eyes.eyeColor = pickOrKeep(locks, 'eyes', 'eyeColor', current.eyes.eyeColor, rng.pick(EYE_COLORS));
+    next.eyes.eyeScale = pickOrKeep(locks, 'eyes', 'eyeScale', current.eyes.eyeScale, round2(next.body.gender === 'feminine' ? rng.range(1.0, 1.2) : rng.range(0.9, 1.12)));
+    next.eyes.eyeSpacing = pickOrKeep(locks, 'eyes', 'eyeSpacing', current.eyes.eyeSpacing, round2(rng.range(0.92, 1.08)));
+    next.eyes.eyeHeight = pickOrKeep(locks, 'eyes', 'eyeHeight', current.eyes.eyeHeight, round2(rng.range(-0.04, 0.05)));
+    next.eyes.eyeRotation = pickOrKeep(locks, 'eyes', 'eyeRotation', current.eyes.eyeRotation, Math.round(rng.range(-5, 5)));
+    next.eyes.eyebrowStyle = pickOrKeep(locks, 'eyes', 'eyebrowStyle', current.eyes.eyebrowStyle, rng.pick(browPool));
+    next.eyes.eyebrowColor = pickOrKeep(locks, 'eyes', 'eyebrowColor', current.eyes.eyebrowColor, chosenHairColor);
+    next.eyes.eyebrowThickness = pickOrKeep(locks, 'eyes', 'eyebrowThickness', current.eyes.eyebrowThickness, round2(next.body.gender === 'feminine' ? rng.range(0.75, 1.05) : rng.range(0.95, 1.3)));
+    next.eyes.mouthStyle = pickOrKeep(locks, 'eyes', 'mouthStyle', current.eyes.mouthStyle, rng.pick<MouthStyle>(['smile', 'grin', 'neutral', 'smirk', 'open_happy']));
+    next.eyes.mouthScale = pickOrKeep(locks, 'eyes', 'mouthScale', current.eyes.mouthScale, round2(rng.range(0.88, 1.12)));
+    next.eyes.mouthHeight = pickOrKeep(locks, 'eyes', 'mouthHeight', current.eyes.mouthHeight, round2(rng.range(-0.03, 0.04)));
+    next.eyes.expression = pickOrKeep(locks, 'eyes', 'expression', current.eyes.expression, rng.pick<FaceExpression>(['neutral', 'happy', 'confident', 'playful']));
+  }
+
+  // 6. Hair (gender-aligned!)
+  if (shouldUpdate('hair')) {
+    next.hair.style = pickOrKeep(locks, 'hair', 'style', current.hair.style, rng.pick(genderPool.hair) as HairStyleId);
+    next.hair.texture = pickOrKeep(locks, 'hair', 'texture', current.hair.texture, rng.pick<HairTextureType>(['straight', 'wavy', 'curly', 'coily']));
+    next.hair.bangs = pickOrKeep(locks, 'hair', 'bangs', current.hair.bangs, rng.pick(genderPool.bangs) as BangsStyle);
+    next.hair.sidePart = pickOrKeep(locks, 'hair', 'sidePart', current.hair.sidePart, round2(rng.range(-0.65, 0.65)));
+    next.hair.length = pickOrKeep(locks, 'hair', 'length', current.hair.length, round2(rng.range(0.88, 1.2)));
+    next.hair.volume = pickOrKeep(locks, 'hair', 'volume', current.hair.volume, round2(rng.range(0.92, 1.15)));
+    next.hair.primaryColor = pickOrKeep(locks, 'hair', 'primaryColor', current.hair.primaryColor, chosenHairColor);
+    next.hair.secondaryColor = pickOrKeep(locks, 'hair', 'secondaryColor', current.hair.secondaryColor, palette.colors.hairSecondary);
+    next.hair.highlights = pickOrKeep(locks, 'hair', 'highlights', current.hair.highlights, round2(rng.chance(0.5) ? rng.range(0.28, 0.65) : 0));
+  }
+
+  // 7. Top Clothing (gender-aligned!)
+  if (shouldUpdate('top')) {
+    next.top.style = pickOrKeep(locks, 'top', 'style', current.top.style, rng.pick(genderPool.top) as TopStyleId);
+    next.top.primaryColor = pickOrKeep(locks, 'top', 'primaryColor', current.top.primaryColor, palette.colors.topPrimary);
+    next.top.secondaryColor = pickOrKeep(locks, 'top', 'secondaryColor', current.top.secondaryColor, palette.colors.topSecondary);
+    next.top.accentColor = pickOrKeep(locks, 'top', 'accentColor', current.top.accentColor, palette.colors.topAccent);
+    next.top.pattern = pickOrKeep(locks, 'top', 'pattern', current.top.pattern, rng.pick<FabricPatternId>(['solid', 'stripes_h', 'plaid', 'denim', 'knit', 'emblem', 'handpainted']));
+    next.top.sleeveLength = pickOrKeep(locks, 'top', 'sleeveLength', current.top.sleeveLength, round2(rng.range(0.3, 1.0)));
+    next.top.fit = pickOrKeep(locks, 'top', 'fit', current.top.fit, round2(next.body.gender === 'feminine' ? rng.range(0.18, 0.5) : rng.range(0.28, 0.68)));
+    next.top.collarDetail = pickOrKeep(locks, 'top', 'collarDetail', current.top.collarDetail, rng.chance(0.7));
+    next.top.pocketDetail = pickOrKeep(locks, 'top', 'pocketDetail', current.top.pocketDetail, rng.chance(0.55));
+  }
+
+  // 8. Bottom Clothing (strictly gender-aligned + outfit compatibility!)
+  if (shouldUpdate('bottom')) {
+    let bottomPool: readonly BottomStyleId[] = genderPool.bottom;
+    if (next.top.style === 'overall_top') {
+      bottomPool = ['overalls'];
+    } else if (next.top.style === 'armor_chest') {
+      bottomPool = ['pants', 'cargo_pants'];
+    }
+    next.bottom.style = pickOrKeep(locks, 'bottom', 'style', current.bottom.style, rng.pick(bottomPool));
+    next.bottom.primaryColor = pickOrKeep(locks, 'bottom', 'primaryColor', current.bottom.primaryColor, palette.colors.bottomPrimary);
+    next.bottom.secondaryColor = pickOrKeep(locks, 'bottom', 'secondaryColor', current.bottom.secondaryColor, palette.colors.topAccent);
+    next.bottom.pattern = pickOrKeep(locks, 'bottom', 'pattern', current.bottom.pattern, rng.pick<FabricPatternId>(['solid', 'denim', 'plaid', 'stripes_v', 'handpainted']));
+    next.bottom.length = pickOrKeep(locks, 'bottom', 'length', current.bottom.length, round2(rng.range(0.8, 1.0)));
+    next.bottom.volume = pickOrKeep(locks, 'bottom', 'volume', current.bottom.volume, round2(rng.range(0.95, 1.15)));
+    next.bottom.cuffDetail = pickOrKeep(locks, 'bottom', 'cuffDetail', current.bottom.cuffDetail, rng.chance(0.6));
+  }
+
+  // 9. Footwear (gender-aligned!)
+  if (shouldUpdate('footwear')) {
+    next.footwear.style = pickOrKeep(locks, 'footwear', 'style', current.footwear.style, rng.pick(genderPool.footwear) as ShoeStyleId);
+    next.footwear.primaryColor = pickOrKeep(locks, 'footwear', 'primaryColor', current.footwear.primaryColor, palette.colors.shoePrimary);
+    next.footwear.secondaryColor = pickOrKeep(locks, 'footwear', 'secondaryColor', current.footwear.secondaryColor, palette.colors.topSecondary);
+    next.footwear.soleColor = pickOrKeep(locks, 'footwear', 'soleColor', current.footwear.soleColor, rng.pick(['#23252A', '#E8EAEE', '#47362A']));
+    next.footwear.soleHeight = pickOrKeep(locks, 'footwear', 'soleHeight', current.footwear.soleHeight, round2(rng.range(0.9, 1.18)));
+    next.footwear.laces = pickOrKeep(locks, 'footwear', 'laces', current.footwear.laces, rng.chance(0.7));
+  }
+
+  // 10. Accessories (strictly gender-aligned + clipping-avoidance constraints!)
+  if (shouldUpdate('accessories')) {
+    const tallHair = ['high_bun', 'twin_buns', 'mohawk', 'curly_afro', 'pompadour'].includes(next.hair.style);
+    const headwearCandidates = tallHair
+      ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown')
+      : genderPool.headwear;
+    const headwearPool: readonly HeadwearId[] = headwearCandidates.length > 0 ? headwearCandidates : ['none'];
+
+    next.accessories.headwear = pickOrKeep(locks, 'accessories', 'headwear', current.accessories.headwear, rng.pick(headwearPool));
+    next.accessories.headwearColor = pickOrKeep(locks, 'accessories', 'headwearColor', current.accessories.headwearColor, palette.colors.accessory);
+
+    next.accessories.eyewear = pickOrKeep(locks, 'accessories', 'eyewear', current.accessories.eyewear, rng.chance(0.38) ? (rng.pick(genderPool.eyewear) as EyewearId) : 'none');
+    next.accessories.eyewearColor = pickOrKeep(locks, 'accessories', 'eyewearColor', current.accessories.eyewearColor, rng.pick(['#1F242D', '#D4A373', '#8C3141', '#2563EB']));
+
+    next.accessories.neckwear = pickOrKeep(locks, 'accessories', 'neckwear', current.accessories.neckwear, rng.chance(0.55) ? (rng.pick(genderPool.neckwear) as NeckwearId) : 'none');
+    next.accessories.neckwearColor = pickOrKeep(locks, 'accessories', 'neckwearColor', current.accessories.neckwearColor, palette.colors.topAccent);
+
+    next.accessories.back = pickOrKeep(locks, 'accessories', 'back', current.accessories.back, rng.chance(0.5) ? (rng.pick(genderPool.back) as BackAccessoryId) : 'none');
+    next.accessories.backColor = pickOrKeep(locks, 'accessories', 'backColor', current.accessories.backColor, palette.colors.shoePrimary);
+
+    next.accessories.hands = pickOrKeep(locks, 'accessories', 'hands', current.accessories.hands, rng.chance(0.48) ? (rng.pick(genderPool.hands) as HandAccessoryId) : 'none');
+    next.accessories.handsColor = pickOrKeep(locks, 'accessories', 'handsColor', current.accessories.handsColor, next.body.gender === 'feminine' ? '#E9C46A' : palette.colors.bottomPrimary);
+
+    next.accessories.facewear = pickOrKeep(locks, 'accessories', 'facewear', current.accessories.facewear, rng.chance(0.1) ? rng.pick<FacewearId>(['mask_surgical', 'bandana_mask', 'cyber_mask']) : 'none');
+    next.accessories.facewearColor = pickOrKeep(locks, 'accessories', 'facewearColor', current.accessories.facewearColor, palette.colors.bottomPrimary);
+
+    next.accessories.earrings = pickOrKeep(locks, 'accessories', 'earrings', current.accessories.earrings, rng.pick(genderPool.earrings) as EarringId);
+    next.accessories.earringsColor = pickOrKeep(locks, 'accessories', 'earringsColor', current.accessories.earringsColor, '#E9C46A');
+
+    next.accessories.belt = pickOrKeep(locks, 'accessories', 'belt', current.accessories.belt, rng.pick(genderPool.belt) as BeltStyleId);
+    next.accessories.beltColor = pickOrKeep(locks, 'accessories', 'beltColor', current.accessories.beltColor, '#4A3123');
+  }
+
+  return enforceCompatibility(next);
+}
+
+/**
+ * Applies art-style identity defaults cleanly when switching between High Quality Low Poly and Voxel.
+ */
+export function applyArtStyleIdentity(config: CharacterConfig, styleId: ArtStyleId): CharacterConfig {
+  const next = structuredClone(config);
+  next.artStyle = styleId;
+
+  if (styleId === 'voxel') {
+    next.materials.textureResolution = 64;
+    next.materials.textureFilter = 'nearest';
+    next.materials.polyDensity = 0.85;
+    next.shader.activeShader = 'standard';
+    next.shader.ps1VertexSnap = 0;
+    next.shader.ps1AffineWarp = 0;
+    next.shader.dithering = 0;
+    next.shader.posterize = 0;
+    next.shader.outlineEnabled = false;
+    next.eyes.eyeStyle = 'pixel';
+    next.eyes.eyebrowStyle = 'pixel';
+  } else {
+    next.materials.textureResolution = 512;
+    next.materials.textureFilter = 'linear';
+    next.materials.polyDensity = 1.25;
+    next.materials.handPaintedShading = 0.62;
+    if (next.shader.activeShader === 'standard' && config.artStyle === 'voxel') {
+      next.shader.activeShader = 'hand_painted';
+    }
+    next.shader.aoStrength = 0.48;
+    if (next.eyes.eyeStyle === 'pixel') next.eyes.eyeStyle = 'expressive';
+    if (next.eyes.eyebrowStyle === 'pixel') next.eyes.eyebrowStyle = 'natural';
+  }
+
+  return enforceCompatibility(next);
+}
+
+/**
+ * Ensures component combinations remain visually clean (clamps numeric ranges, reconciles
+ * overalls/dress conflicts, suppresses beard on feminine presentation).
+ */
+export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
+  const out = structuredClone(config);
+  out.body.height = Math.min(1.25, Math.max(0.72, out.body.height));
+  out.body.weight = Math.min(1.35, Math.max(0.7, out.body.weight));
+  out.body.headRatio = Math.min(1.45, Math.max(0.75, out.body.headRatio));
+  out.body.shoulderWidth = Math.min(1.35, Math.max(0.75, out.body.shoulderWidth));
+  out.body.hipWidth = Math.min(1.35, Math.max(0.75, out.body.hipWidth));
+
+  if (out.top.style === 'overall_top' && out.bottom.style === 'dress_skirt') {
+    out.bottom.style = 'overalls';
+  }
+  if (out.body.gender === 'feminine') {
+    out.face.facialHair = 'none';
+  }
+  return out;
+}

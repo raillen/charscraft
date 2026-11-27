@@ -1,0 +1,405 @@
+export type AssetCategoryId =
+  | 'human'
+  | 'creature'
+  | 'animal'
+  | 'vegetation'
+  | 'vehicle'
+  | 'building'
+  | 'weapon'
+  | 'prop';
+
+export type ArtStyleId = 'highpoly' | 'voxel';
+
+export type GenderPresentation = 'feminine' | 'neutral' | 'masculine';
+export type AgeGroup = 'child' | 'teen' | 'adult' | 'elder';
+export type TorsoShape = 'balanced' | 'athletic' | 'pear' | 'broad' | 'compact';
+export type PostureType = 'upright' | 'heroic' | 'relaxed' | 'slouched';
+
+export type HeadShape = 'oval' | 'round' | 'square' | 'diamond' | 'heart' | 'blocky';
+export type NoseStyle = 'button' | 'straight' | 'pointed' | 'wide' | 'flat' | 'none';
+export type EarStyle = 'normal' | 'round' | 'pointed' | 'large' | 'minimal';
+export type FacialHairStyle = 'none' | 'stubble' | 'mustache' | 'goatee' | 'full_beard' | 'long_beard' | 'handlebar';
+export type MakeupStyle = 'none' | 'blush' | 'eyeliner' | 'lipstick' | 'warrior_paint' | 'cyber_lines' | 'star_cheek';
+export type ScarStyle = 'none' | 'eye_slash' | 'cheek_cross' | 'nose_bridge' | 'chin_nick';
+
+export type EyeStyle = 'expressive' | 'minimal' | 'large_cartoon' | 'anime' | 'pixel' | 'half_closed' | 'button' | 'determined';
+export type EyebrowStyle = 'natural' | 'arched' | 'thick' | 'thin' | 'angry' | 'worried' | 'pixel';
+export type MouthStyle = 'smile' | 'grin' | 'neutral' | 'sad' | 'angry' | 'open_happy' | 'smirk' | 'surprised' | 'comic_o';
+export type FaceExpression = 'neutral' | 'happy' | 'confident' | 'surprised' | 'angry' | 'sad' | 'playful';
+export type FaceTechnique = 'auto' | 'texture' | 'decal' | 'geometry' | 'hybrid';
+
+export type HairStyleId =
+  | 'bald'
+  | 'short_crop'
+  | 'spiky'
+  | 'side_part'
+  | 'bob'
+  | 'long_straight'
+  | 'wavy_shoulder'
+  | 'curly_afro'
+  | 'ponytail'
+  | 'twin_buns'
+  | 'high_bun'
+  | 'braids'
+  | 'mohawk'
+  | 'pompadour'
+  | 'undercut';
+
+export type HairTextureType = 'straight' | 'wavy' | 'curly' | 'coily';
+export type BangsStyle = 'none' | 'straight' | 'side_swept' | 'curtain' | 'spiky';
+
+export type TopStyleId =
+  | 'tshirt'
+  | 'shirt'
+  | 'tank'
+  | 'hoodie'
+  | 'jacket'
+  | 'coat'
+  | 'vest'
+  | 'sweater'
+  | 'sport_jersey'
+  | 'tunic'
+  | 'armor_chest'
+  | 'overall_top';
+
+export type BottomStyleId =
+  | 'pants'
+  | 'jeans'
+  | 'shorts'
+  | 'skirt_short'
+  | 'skirt_long'
+  | 'dress_skirt'
+  | 'joggers'
+  | 'cargo_pants'
+  | 'overalls';
+
+export type ShoeStyleId =
+  | 'sneakers'
+  | 'boots'
+  | 'loafers'
+  | 'sandals'
+  | 'high_tops'
+  | 'combat_boots'
+  | 'barefoot';
+
+export type FabricPatternId =
+  | 'solid'
+  | 'stripes_h'
+  | 'stripes_v'
+  | 'plaid'
+  | 'dots'
+  | 'camo'
+  | 'denim'
+  | 'knit'
+  | 'leather'
+  | 'emblem'
+  | 'handpainted';
+
+export type HeadwearId = 'none' | 'cap' | 'beanie' | 'fedora' | 'wizard_hat' | 'helmet' | 'crown' | 'headband' | 'beret';
+export type EyewearId = 'none' | 'round_glasses' | 'square_glasses' | 'sunglasses' | 'visor' | 'goggles' | 'monocle';
+export type NeckwearId = 'none' | 'scarf' | 'necklace' | 'tie' | 'choker' | 'bandana';
+export type BackAccessoryId = 'none' | 'backpack' | 'cape' | 'satchel' | 'quiver' | 'jetpack' | 'wings_mini';
+export type HandAccessoryId = 'none' | 'gloves' | 'fingerless' | 'watch' | 'bracelets';
+export type FacewearId = 'none' | 'mask_surgical' | 'bandana_mask' | 'cyber_mask';
+export type EarringId = 'none' | 'studs' | 'hoops' | 'drops';
+export type BeltStyleId = 'none' | 'classic' | 'utility' | 'sash';
+
+export type ShaderId =
+  | 'standard'
+  | 'toon'
+  | 'cel'
+  | 'flat'
+  | 'unlit'
+  | 'pixelart'
+  | 'retro_ps1'
+  | 'retro_n64'
+  | 'hand_painted'
+  | 'clay'
+  | 'matcap'
+  | 'wireframe'
+  | 'outline';
+
+export type PoseId = 'neutral' | 'tpose' | 'apose' | 'heroic' | 'relaxed' | 'wave' | 'custom';
+export type AnimationId = 'none' | 'idle' | 'walk' | 'run' | 'wave' | 'jump';
+
+export type CameraPresetId = 'threeQuarter' | 'front' | 'side' | 'back' | 'top' | 'face';
+export type LightingPresetId = 'studio' | 'warm' | 'cool' | 'dramatic' | 'flat';
+
+export interface JointRotation {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface CustomJointOverrides {
+  hips: JointRotation;
+  spine: JointRotation;
+  head: JointRotation;
+  upperArmL: JointRotation;
+  upperArmR: JointRotation;
+  forearmL: JointRotation;
+  forearmR: JointRotation;
+  thighL: JointRotation;
+  thighR: JointRotation;
+  shinL: JointRotation;
+  shinR: JointRotation;
+}
+
+export interface BodyParams {
+  gender: GenderPresentation;
+  age: AgeGroup;
+  height: number; // 0.72 - 1.25
+  weight: number; // 0.7 - 1.35
+  musculature: number; // 0 - 1
+  build: number; // 0 - 1 (slim to sturdy)
+  headRatio: number; // 0.75 - 1.45
+  armLength: number; // 0.8 - 1.2
+  legLength: number; // 0.8 - 1.25
+  shoulderWidth: number; // 0.75 - 1.35
+  hipWidth: number; // 0.75 - 1.35
+  handSize: number; // 0.75 - 1.35
+  footSize: number; // 0.8 - 1.3
+  torsoShape: TorsoShape;
+  posture: PostureType;
+  skinColor: string;
+}
+
+export interface HeadParams {
+  headShape: HeadShape;
+  faceWidth: number; // 0.8 - 1.2
+  jawWidth: number; // 0.7 - 1.25
+  chinLength: number; // 0.75 - 1.25
+  cheekFullness: number; // 0 - 1
+  noseStyle: NoseStyle;
+  noseSize: number; // 0.6 - 1.4
+  earStyle: EarStyle;
+  earSize: number; // 0.6 - 1.4
+}
+
+export interface FaceDetailsParams {
+  freckles: number; // 0 - 1
+  scar: ScarStyle;
+  makeup: MakeupStyle;
+  makeupColor: string;
+  facialHair: FacialHairStyle;
+  facialHairColor: string;
+  technique: FaceTechnique;
+}
+
+export interface EyesAndExpressionParams {
+  eyeStyle: EyeStyle;
+  eyeColor: string;
+  eyeScale: number; // 0.65 - 1.4
+  eyeSpacing: number; // 0.75 - 1.3
+  eyeHeight: number; // -0.15 - 0.15
+  eyeRotation: number; // -20 - 20 deg
+  eyebrowStyle: EyebrowStyle;
+  eyebrowColor: string;
+  eyebrowThickness: number; // 0.6 - 1.5
+  mouthStyle: MouthStyle;
+  mouthScale: number; // 0.65 - 1.4
+  mouthHeight: number; // -0.15 - 0.15
+  lipColor: string;
+  expression: FaceExpression;
+}
+
+export interface HairParams {
+  style: HairStyleId;
+  texture: HairTextureType;
+  bangs: BangsStyle;
+  sidePart: number; // -1 to 1
+  length: number; // 0.6 - 1.4
+  volume: number; // 0.7 - 1.4
+  primaryColor: string;
+  secondaryColor: string;
+  highlights: number; // 0 - 1
+}
+
+export interface TopClothingParams {
+  style: TopStyleId;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  pattern: FabricPatternId;
+  sleeveLength: number; // 0 - 1
+  fit: number; // 0 - 1 (slim to oversized)
+  collarDetail: boolean;
+  pocketDetail: boolean;
+  materialRoughness: number; // 0.1 - 1
+  materialMetalness: number; // 0 - 1
+}
+
+export interface BottomClothingParams {
+  style: BottomStyleId;
+  primaryColor: string;
+  secondaryColor: string;
+  pattern: FabricPatternId;
+  length: number; // 0.3 - 1
+  volume: number; // 0.8 - 1.35
+  cuffDetail: boolean;
+  materialRoughness: number;
+}
+
+export interface FootwearParams {
+  style: ShoeStyleId;
+  primaryColor: string;
+  secondaryColor: string;
+  soleColor: string;
+  soleHeight: number; // 0.7 - 1.4
+  laces: boolean;
+}
+
+export interface AccessoriesParams {
+  headwear: HeadwearId;
+  headwearColor: string;
+  eyewear: EyewearId;
+  eyewearColor: string;
+  neckwear: NeckwearId;
+  neckwearColor: string;
+  back: BackAccessoryId;
+  backColor: string;
+  hands: HandAccessoryId;
+  handsColor: string;
+  facewear: FacewearId;
+  facewearColor: string;
+  earrings: EarringId;
+  earringsColor: string;
+  belt: BeltStyleId;
+  beltColor: string;
+}
+
+export interface MaterialSettings {
+  polyDensity: number; // 0.5 - 1.5
+  textureResolution: 64 | 128 | 256 | 512;
+  textureFilter: 'nearest' | 'linear';
+  skinRoughness: number;
+  clothDetailStrength: number;
+  seamDetail: boolean;
+  handPaintedShading: number; // 0 - 1
+}
+
+export interface ShaderParams {
+  activeShader: ShaderId;
+  lightIntensity: number; // 0.3 - 2.2
+  shadowSteps: number; // 2 - 6
+  outlineEnabled: boolean;
+  outlineThickness: number; // 0.005 - 0.045
+  outlineColor: string;
+  saturation: number; // 0 - 2
+  contrast: number; // 0.5 - 1.8
+  dithering: number; // 0 - 1
+  grain: number; // 0 - 1
+  posterize: number; // 0 - 16 (0 = off)
+  specularStrength: number; // 0 - 1
+  virtualResolution: number; // 64 - 512
+  aoStrength: number; // 0 - 1
+  ps1VertexSnap: number; // 0 - 1
+  ps1AffineWarp: number; // 0 - 1
+  ps1Jitter: number; // 0 - 1
+}
+
+export interface RigParams {
+  pose: PoseId;
+  animation: AnimationId;
+  animationSpeed: number; // 0.25 - 2.5
+  isPlaying: boolean;
+  showSkeleton: boolean;
+  customJoints: CustomJointOverrides;
+}
+
+export interface CharacterConfig {
+  assetCategory: AssetCategoryId;
+  artStyle: ArtStyleId;
+  seed: string;
+  body: BodyParams;
+  head: HeadParams;
+  face: FaceDetailsParams;
+  eyes: EyesAndExpressionParams;
+  hair: HairParams;
+  top: TopClothingParams;
+  bottom: BottomClothingParams;
+  footwear: FootwearParams;
+  accessories: AccessoriesParams;
+  materials: MaterialSettings;
+  shader: ShaderParams;
+  rig: RigParams;
+}
+
+export interface ViewportSettings {
+  projection: 'perspective' | 'orthographic';
+  showGrid: boolean;
+  gridSize: number;
+  showAxes: boolean;
+  backgroundColor: string;
+  transparentBg: boolean;
+  autoRotate: boolean;
+  wireframe: boolean;
+  lightingPreset: LightingPresetId;
+  keyLightIntensity: number;
+  ambientIntensity: number;
+  environmentIntensity: number;
+  shadowsEnabled: boolean;
+}
+
+export interface ModelStats {
+  triangles: number;
+  vertices: number;
+  materials: number;
+  meshes: number;
+  drawCalls: number;
+}
+
+export type LockableSection =
+  | 'artStyle'
+  | 'body'
+  | 'head'
+  | 'face'
+  | 'eyes'
+  | 'hair'
+  | 'top'
+  | 'bottom'
+  | 'footwear'
+  | 'accessories'
+  | 'materials'
+  | 'shader';
+
+export type LocksMap = Record<string, boolean>;
+
+export interface CharacterPreset {
+  id: string;
+  name: string;
+  description: string;
+  artStyle: ArtStyleId;
+  isCustom?: boolean;
+  createdAt?: number;
+  config: CharacterConfig;
+}
+
+export interface ShortcutMap {
+  frame: string;
+  randomize: string;
+  wireframe: string;
+  grid: string;
+  toggleUi: string;
+  savePreset: string;
+  exportAsset: string;
+}
+
+export type ExportFormat = 'glb' | 'gltf' | 'obj' | 'json' | 'png' | 'atlas';
+export type TargetEngine = 'generic' | 'blender' | 'unity' | 'unreal' | 'godot';
+
+export interface ExportOptions {
+  format: ExportFormat;
+  targetEngine: TargetEngine;
+  includeRig: boolean;
+  includeAnimations: boolean;
+  includeTextures: boolean;
+  mergeMeshes: boolean;
+  consolidateMaterials: boolean;
+  scale: number;
+  lodLevel: 'high' | 'medium' | 'low';
+  optimizeGeometry: boolean;
+  pngTransparent: boolean;
+  pngResolution: 1024 | 2048;
+  fileName: string;
+}
