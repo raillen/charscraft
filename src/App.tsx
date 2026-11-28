@@ -5,6 +5,11 @@ import { ShortcutsModal } from './components/ShortcutsModal';
 import { TopToolbar } from './components/TopToolbar';
 import { ViewportOverlay } from './components/ViewportOverlay';
 import {
+  BUILTIN_PRESETS,
+  DEFAULT_CHARACTER_CONFIG,
+  DEFAULT_CUSTOM_JOINTS,
+} from './core/catalog';
+import {
   canRedo,
   canUndo,
   createHistory,
@@ -137,6 +142,115 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.applyViewportSettings(viewport);
   }, [viewport]);
+
+  // Phase 0 Deterministic Visual & Metrics Browser Test Harness
+  useEffect(() => {
+    const getLiveConfig = () => engineRef.current?.getCurrentConfig() ?? config;
+    const api = {
+      getConfig: () => getLiveConfig(),
+      getViewport: () => viewport,
+      getRendererInfo: () => engineRef.current?.getRendererInfo() ?? null,
+      loadConfig: (nextConfig: CharacterConfig, camPreset: CameraPresetId = 'threeQuarter') => {
+        const clean = enforceCompatibility(structuredClone(nextConfig));
+        const eng = engineRef.current;
+        if (!eng) return null;
+        const bench = eng.benchmarkBuildAndRender(clean);
+        eng.setCameraPresetImmediate(camPreset);
+        setHistory((prev) => pushHistory(prev, clean));
+        return {
+          seed: clean.seed,
+          artStyle: clean.artStyle,
+          shader: clean.shader.activeShader,
+          camera: camPreset,
+          pose: clean.rig.pose,
+          renderer: eng.getRendererInfo(),
+          ...bench,
+          config: clean,
+        };
+      },
+      loadSeed: (seed: string, camPreset: CameraPresetId = 'threeQuarter') => {
+        const generated = randomizeCharacter(structuredClone(DEFAULT_CHARACTER_CONFIG), seed, {});
+        return api.loadConfig(generated, camPreset);
+      },
+      loadPreset: (presetId: string, camPreset: CameraPresetId = 'threeQuarter') => {
+        const found = BUILTIN_PRESETS.find((p) => p.id === presetId || p.name === presetId);
+        if (!found) return null;
+        return api.loadConfig(found.config, camPreset);
+      },
+      setView: (camPreset: CameraPresetId) => {
+        engineRef.current?.setCameraPresetImmediate(camPreset);
+        return camPreset;
+      },
+      setShader: (
+        shaderId: ShaderId,
+        shaderOverrides: Partial<CharacterConfig['shader']> = {},
+        materialOverrides: Partial<CharacterConfig['materials']> = {}
+      ) => {
+        const live = getLiveConfig();
+        const next: CharacterConfig = {
+          ...live,
+          materials: {
+            ...live.materials,
+            ...materialOverrides,
+          },
+          shader: {
+            ...live.shader,
+            activeShader: shaderId,
+            ...shaderOverrides,
+          },
+        };
+        const eng = engineRef.current;
+        if (!eng) return null;
+        const res = eng.benchmarkBuildAndRender(next);
+        setHistory((prev) => pushHistory(prev, next));
+        return res;
+      },
+      setPoseCase: (caseId: 'neutral' | 'walk' | 'run' | 'elbow_flex' | 'knee_flex') => {
+        const next = structuredClone(getLiveConfig());
+        next.rig.customJoints = structuredClone(DEFAULT_CUSTOM_JOINTS);
+        let animTime = 0;
+        if (caseId === 'neutral') {
+          next.rig.pose = 'neutral';
+          next.rig.animation = 'none';
+          next.rig.isPlaying = false;
+        } else if (caseId === 'walk') {
+          next.rig.pose = 'neutral';
+          next.rig.animation = 'walk';
+          next.rig.isPlaying = true;
+          animTime = 0.25;
+        } else if (caseId === 'run') {
+          next.rig.pose = 'neutral';
+          next.rig.animation = 'run';
+          next.rig.isPlaying = true;
+          animTime = 0.18;
+        } else if (caseId === 'elbow_flex') {
+          next.rig.pose = 'custom';
+          next.rig.animation = 'none';
+          next.rig.isPlaying = false;
+          next.rig.customJoints.upperArmL = { x: -18, y: 0, z: 14 };
+          next.rig.customJoints.upperArmR = { x: -18, y: 0, z: -14 };
+          next.rig.customJoints.forearmL = { x: -82, y: 0, z: 0 };
+          next.rig.customJoints.forearmR = { x: -82, y: 0, z: 0 };
+        } else if (caseId === 'knee_flex') {
+          next.rig.pose = 'custom';
+          next.rig.animation = 'none';
+          next.rig.isPlaying = false;
+          next.rig.customJoints.thighL = { x: -32, y: 0, z: 2 };
+          next.rig.customJoints.thighR = { x: 18, y: 0, z: -2 };
+          next.rig.customJoints.shinL = { x: 78, y: 0, z: 0 };
+          next.rig.customJoints.shinR = { x: 52, y: 0, z: 0 };
+        }
+        const eng = engineRef.current;
+        if (eng) {
+          eng.updateCharacter(next);
+          eng.setAnimTimeImmediate(animTime);
+        }
+        setHistory((prev) => pushHistory(prev, next));
+        return { caseId, animTime };
+      },
+    };
+    (window as unknown as Record<string, unknown>).__POLYFORGE_TEST__ = api;
+  }, [config, viewport]);
 
   // Persist state cleanly with debounce
   useEffect(() => {
@@ -319,8 +433,8 @@ export default function App() {
           ...prev.shader,
           activeShader: shader,
           outlineEnabled: shader === 'outline' ? true : shader === 'retro_ps1' || shader === 'retro_n64' ? false : prev.shader.outlineEnabled,
-          ps1VertexSnap: shader === 'retro_ps1' ? Math.max(0.45, prev.shader.ps1VertexSnap) : 0,
-          ps1AffineWarp: shader === 'retro_ps1' ? Math.max(0.32, prev.shader.ps1AffineWarp) : 0,
+          ps1VertexSnap: shader === 'retro_ps1' ? Math.max(0.45, prev.shader.ps1VertexSnap) : prev.shader.ps1VertexSnap,
+          ps1AffineWarp: shader === 'retro_ps1' ? Math.max(0.32, prev.shader.ps1AffineWarp) : prev.shader.ps1AffineWarp,
           dithering: shader === 'retro_ps1' ? Math.max(0.5, prev.shader.dithering) : shader === 'pixelart' ? Math.max(0.35, prev.shader.dithering) : 0,
           posterize: shader === 'retro_ps1' ? (prev.shader.posterize > 0 ? prev.shader.posterize : 12) : 0,
         },

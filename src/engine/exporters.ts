@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CharacterConfig, ExportOptions } from '../types/character';
 import { BodyMetrics, HumanoidRig, buildExportAnimationClips } from './rigSystem';
 import { MaterialSpec } from './shaderSystem';
@@ -21,14 +22,35 @@ function triggerDownload(blob: Blob, filename: string): void {
 /**
  * Clones the character scene into an export-safe standard PBR representation,
  * stripping viewport-only outlines and helpers, converting custom GLSL ShaderMaterials
- * into compatible MeshStandardMaterials (preserving textures/colors), and applying
- * scale / mesh merging / material consolidation as requested.
+ * into compatible MeshStandardMaterials (preserving textures/colors), preserving SkinnedMesh
+ * bindings via SkeletonUtils.clone, and applying scale / mesh merging / material consolidation.
  */
-function prepareExportScene(
+export function prepareExportScene(
   root: THREE.Group,
   options: ExportOptions
 ): { scene: THREE.Group; convertedCustomShaders: boolean } {
-  const clone = root.clone(true);
+  root.updateMatrixWorld(true);
+
+  // THREE.SkeletonHelper cannot be cloned via Object3D.clone() (new this.constructor() passes undefined).
+  // Temporarily detach any SkeletonHelpers before SkeletonUtils.clone() and re-attach immediately after.
+  const detachedHelpers: Array<{ helper: THREE.Object3D; parent: THREE.Object3D }> = [];
+  root.traverse((obj) => {
+    if (obj instanceof THREE.SkeletonHelper && obj.parent) {
+      detachedHelpers.push({ helper: obj, parent: obj.parent });
+    }
+  });
+  for (const item of detachedHelpers) {
+    item.parent.remove(item.helper);
+  }
+
+  let clone: THREE.Group;
+  try {
+    clone = SkeletonUtils.clone(root) as THREE.Group;
+  } finally {
+    for (const item of detachedHelpers) {
+      item.parent.add(item.helper);
+    }
+  }
   clone.updateMatrixWorld(true);
 
   let convertedCustomShaders = false;
@@ -52,8 +74,11 @@ function prepareExportScene(
         const roughness = spec?.roughness ?? 0.68;
         const metalness = spec?.metalness ?? 0.05;
 
+        const vertexColors = Boolean(spec?.vertexColors);
+        const side = spec?.side ?? THREE.FrontSide;
+
         if (options.consolidateMaterials) {
-          const key = `${colorHex}|${map ? map.uuid : 'nomap'}|${roughness}|${metalness}`;
+          const key = `${colorHex}|${map ? map.uuid : 'nomap'}|${roughness}|${metalness}|${vertexColors ? 'vc' : 'novc'}|${side}`;
           const cached = consolidatedMaterialCache.get(key);
           if (cached) return cached;
           const std = new THREE.MeshStandardMaterial({
@@ -61,6 +86,8 @@ function prepareExportScene(
             map,
             roughness,
             metalness,
+            vertexColors,
+            side,
             transparent: Boolean(spec?.transparent || spec?.isGlass),
             opacity: spec?.opacity ?? 1.0,
           });
@@ -74,6 +101,8 @@ function prepareExportScene(
             map,
             roughness,
             metalness,
+            vertexColors,
+            side,
             transparent: Boolean(spec?.transparent || spec?.isGlass),
             opacity: spec?.opacity ?? 1.0,
           });
@@ -87,8 +116,9 @@ function prepareExportScene(
         obj.material = convertMat(obj.material);
       }
 
-      // Optional LOD vertex quantization / simplification for low/medium LOD exports
-      if (options.optimizeGeometry && options.lodLevel !== 'high') {
+      // Optional LOD vertex quantization / simplification for static low/medium LOD exports
+      // Preserve skinIndex/skinWeight intact on SkinnedMesh exports
+      if (options.optimizeGeometry && options.lodLevel !== 'high' && !(obj instanceof THREE.SkinnedMesh)) {
         const tolerance = options.lodLevel === 'low' ? 0.012 : 0.004;
         const nonIdx = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
         const welded = BufferGeometryUtils.mergeVertices(nonIdx, tolerance);
@@ -113,9 +143,22 @@ function prepareExportScene(
   if (options.mergeMeshes && !options.includeRig) {
     const geos: THREE.BufferGeometry[] = [];
     const mats: THREE.Material[] = [];
+    const vTmp = new THREE.Vector3();
+
     clone.traverse((obj) => {
       if (obj instanceof THREE.Mesh && !Array.isArray(obj.material)) {
         const g = obj.geometry.clone();
+        if (obj instanceof THREE.SkinnedMesh) {
+          obj.skeleton.update();
+          const pos = g.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            vTmp.fromBufferAttribute(pos, i);
+            obj.applyBoneTransform(i, vTmp);
+            pos.setXYZ(i, vTmp.x, vTmp.y, vTmp.z);
+          }
+          pos.needsUpdate = true;
+          g.computeVertexNormals();
+        }
         g.applyMatrix4(obj.matrixWorld);
         const nonIndexed = g.index ? g.toNonIndexed() : g;
         if (!nonIndexed.attributes.uv) {
@@ -142,6 +185,26 @@ function prepareExportScene(
         return { scene: container, convertedCustomShaders };
       }
     }
+  }
+
+  // OBJ has no skeleton support: bake any remaining SkinnedMesh into its posed geometry
+  if (options.format === 'obj') {
+    const vTmp = new THREE.Vector3();
+    clone.traverse((obj) => {
+      if (obj instanceof THREE.SkinnedMesh) {
+        obj.skeleton.update();
+        const g = obj.geometry.clone();
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          vTmp.fromBufferAttribute(pos, i);
+          obj.applyBoneTransform(i, vTmp);
+          pos.setXYZ(i, vTmp.x, vTmp.y, vTmp.z);
+        }
+        pos.needsUpdate = true;
+        g.computeVertexNormals();
+        obj.geometry = g;
+      }
+    });
   }
 
   return { scene: clone, convertedCustomShaders };

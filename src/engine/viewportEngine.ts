@@ -263,6 +263,108 @@ export class StudioViewportEngine {
     }
   }
 
+  public getCurrentConfig(): CharacterConfig {
+    return this.currentConfig;
+  }
+
+  public getRendererInfo(): {
+    isSoftwareGl: boolean;
+    unmaskedRenderer: string;
+    pixelRatio: number;
+    width: number;
+    height: number;
+  } {
+    const gl = this.renderer.getContext();
+    let unmaskedRenderer = 'WebGL';
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+      unmaskedRenderer = String(gl.getParameter(param) || 'WebGL');
+    } catch {
+      unmaskedRenderer = 'WebGL';
+    }
+    return {
+      isSoftwareGl: this.isSoftwareGl,
+      unmaskedRenderer,
+      pixelRatio: this.renderer.getPixelRatio(),
+      width: this.lastW,
+      height: this.lastH,
+    };
+  }
+
+  public setCameraPresetImmediate(preset: CameraPresetId): void {
+    this.setCameraPreset(preset);
+    this.activeCamera.position.copy(this.camTargetPos);
+    this.controls.target.copy(this.camTargetLook);
+    this.controls.update();
+    this.camTransitionActive = false;
+    this.renderer.render(this.scene, this.activeCamera);
+  }
+
+  public setAnimTimeImmediate(timeSec: number): void {
+    this.animTime = timeSec;
+    this.evaluatePoseNow();
+    updateShaderUniformsOnTree(
+      this.character.rig.root,
+      this.currentConfig.shader,
+      this.animTime,
+      this.lightState
+    );
+    this.controls.update();
+    this.renderer.render(this.scene, this.activeCamera);
+  }
+
+  public benchmarkBuildAndRender(config: CharacterConfig): {
+    buildTimeMs: number;
+    renderTimeMs: number;
+    stats: ModelStats;
+  } {
+    this.currentConfig = config;
+    const t0 = performance.now();
+    this.character.rebuildAll(config, this.currentViewport.wireframe);
+    this.evaluatePoseNow();
+    const t1 = performance.now();
+    this.controls.update();
+    this.renderer.render(this.scene, this.activeCamera);
+    const gl = this.renderer.getContext();
+    gl.finish?.();
+    const t2 = performance.now();
+
+    let triangles = 0;
+    let vertices = 0;
+    let meshes = 0;
+    const materialIds = new Set<string>();
+    this.character.rig.root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && !obj.userData.isOutline) {
+        meshes++;
+        const g = obj.geometry;
+        if (g.index) {
+          triangles += Math.floor(g.index.count / 3);
+        } else if (g.attributes.position) {
+          triangles += Math.floor(g.attributes.position.count / 3);
+        }
+        if (g.attributes.position) {
+          vertices += g.attributes.position.count;
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) materialIds.add(mat.uuid);
+      }
+    });
+    const stats: ModelStats = {
+      triangles,
+      vertices,
+      materials: materialIds.size,
+      meshes,
+      drawCalls: meshes + (config.shader.outlineEnabled ? meshes : 0),
+    };
+    this.onStatsCallback(stats);
+    return {
+      buildTimeMs: Math.round((t1 - t0) * 100) / 100,
+      renderTimeMs: Math.round((t2 - t1) * 100) / 100,
+      stats,
+    };
+  }
+
   public applyViewportSettings(vp: ViewportSettings): void {
     const prevWireframe = this.currentViewport.wireframe;
     const prevGridSize = this.currentViewport.gridSize;

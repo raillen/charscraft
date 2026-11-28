@@ -1,29 +1,9 @@
 import * as THREE from 'three';
 import { AnimationId, CustomJointOverrides, PoseId, PostureType } from '../types/character';
+import type { BodyMetrics } from './anatomy/bodyMetrics';
 
-export interface BodyMetrics {
-  totalHeight: number;
-  hipY: number;
-  torsoHeight: number;
-  neckHeight: number;
-  headRadius: number;
-  chestW: number;
-  waistW: number;
-  hipW: number;
-  torsoDepth: number;
-  shoulderX: number;
-  shoulderY: number;
-  upperArmLen: number;
-  forearmLen: number;
-  armRadius: number;
-  hipOffsetX: number;
-  thighLen: number;
-  shinLen: number;
-  legRadius: number;
-  footHeight: number;
-  handSize: number;
-  footSize: number;
-}
+export type { BodyMetrics, BodyLandmarks } from './anatomy/bodyMetrics';
+export { computeBodyMetrics, computeBodyLandmarks } from './anatomy/bodyMetrics';
 
 export interface HumanoidRig {
   root: THREE.Group;
@@ -47,7 +27,13 @@ export interface HumanoidRig {
   shinR: THREE.Bone;
   footR: THREE.Bone;
   allBones: THREE.Bone[];
+  skeleton: THREE.Skeleton;
   skeletonHelper: THREE.SkeletonHelper;
+}
+
+export interface RigPoseSnapshot {
+  hipsPosition: THREE.Vector3;
+  rotations: THREE.Euler[];
 }
 
 const DEG = Math.PI / 180;
@@ -132,6 +118,8 @@ export function createHumanoidRig(): HumanoidRig {
     footR,
   ];
 
+  const skeleton = new THREE.Skeleton(allBones);
+
   const skeletonHelper = new THREE.SkeletonHelper(hips);
   skeletonHelper.visible = false;
   root.add(skeletonHelper);
@@ -158,13 +146,14 @@ export function createHumanoidRig(): HumanoidRig {
     shinR,
     footR,
     allBones,
+    skeleton,
     skeletonHelper,
   };
 }
 
 /**
  * Updates bone rest offsets to match the current procedural body metrics so that
- * all attached meshes (body, clothes, hair, accessories) pivot at true anatomical joints.
+ * all attached meshes (body, clothes, hair, accessories) and SkinnedMeshes pivot at true anatomical joints.
  */
 export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.hips.position.set(0, m.hipY, 0);
@@ -174,8 +163,8 @@ export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.neck.position.set(0, m.torsoHeight * 0.24, 0);
   rig.head.position.set(0, m.neckHeight, 0);
 
-  // Shoulders embed flush inside the rounded clavicle/deltoid slope
-  const armAttachY = m.torsoHeight * 0.076;
+  // Shoulders embed flush inside the rounded clavicle/deltoid slope (0.26 + 0.50 + 0.065 = 0.825 * torsoHeight)
+  const armAttachY = m.torsoHeight * 0.065;
   rig.shoulderL.position.set(m.shoulderX, armAttachY, 0);
   rig.upperArmL.position.set(0, 0, 0);
   rig.forearmL.position.set(0, -m.upperArmLen, 0);
@@ -194,6 +183,32 @@ export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.thighR.position.set(-m.hipOffsetX, -0.01, 0);
   rig.shinR.position.set(0, -m.thighLen, 0);
   rig.footR.position.set(0, -m.shinLen, 0);
+}
+
+export function captureRigPose(rig: HumanoidRig): RigPoseSnapshot {
+  return {
+    hipsPosition: rig.hips.position.clone(),
+    rotations: rig.allBones.map((b) => b.rotation.clone()),
+  };
+}
+
+export function resetRigToRestPose(rig: HumanoidRig, m: BodyMetrics): void {
+  for (const b of rig.allBones) {
+    b.rotation.set(0, 0, 0);
+  }
+  updateRigProportions(rig, m);
+  rig.root.updateMatrixWorld(true);
+  rig.skeleton.calculateInverses();
+}
+
+export function restoreRigPose(rig: HumanoidRig, snapshot: RigPoseSnapshot): void {
+  rig.hips.position.copy(snapshot.hipsPosition);
+  for (let i = 0; i < rig.allBones.length; i++) {
+    if (snapshot.rotations[i]) {
+      rig.allBones[i].rotation.copy(snapshot.rotations[i]);
+    }
+  }
+  rig.root.updateMatrixWorld(true);
 }
 
 function resetBoneRotations(rig: HumanoidRig): void {

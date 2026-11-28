@@ -16,6 +16,7 @@ export interface MaterialSpec {
   isGlass?: boolean;
   isSkin?: boolean;
   isHair?: boolean;
+  vertexColors?: boolean;
 }
 
 export interface SceneLightState {
@@ -47,6 +48,7 @@ const WHITE_PIXEL_TEX = (() => {
 })();
 
 const CUSTOM_VERTEX_SHADER = /* glsl */ `
+  #include <skinning_pars_vertex>
   uniform float uVertexSnap;
   uniform float uAffineWarp;
   uniform float uJitter;
@@ -65,14 +67,26 @@ const CUSTOM_VERTEX_SHADER = /* glsl */ `
   varying float vClipW;
   varying vec3 vWorldPos;
   varying vec3 vVertexLight;
+  varying vec3 vVertColor;
 
   void main() {
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    #ifdef USE_COLOR
+      vVertColor = color;
+    #else
+      vVertColor = vec3(1.0);
+    #endif
+    vec3 objectNormal = vec3(normal);
+    vec3 transformed = vec3(position);
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <skinning_vertex>
+
+    vec4 worldPos = modelMatrix * vec4(transformed, 1.0);
     vWorldPos = worldPos.xyz;
     vec4 mvPos = viewMatrix * worldPos;
     vViewPos = -mvPos.xyz;
-    vNormalView = normalize(normalMatrix * normal);
-    vNormalWorld = normalize(mat3(modelMatrix) * normal);
+    vNormalView = normalize(normalMatrix * objectNormal);
+    vNormalWorld = normalize(mat3(modelMatrix) * objectNormal);
 
     // Authentic per-vertex Gouraud illumination (used by Retro PS1 & Retro N64)
     vec3 L = normalize(uLightDir);
@@ -109,6 +123,9 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
   uniform sampler2D uMap;
   uniform float uHasMap;
+  uniform sampler2D uBumpMap;
+  uniform float uHasBump;
+  uniform float uBumpScale;
   uniform sampler2D uMatCap;
   uniform vec3 uLightDir;
   uniform vec3 uKeyColor;
@@ -140,6 +157,7 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   varying float vClipW;
   varying vec3 vWorldPos;
   varying vec3 vVertexLight;
+  varying vec3 vVertColor;
 
   float bayer4(vec2 pos) {
     vec2 p = mod(floor(pos), 4.0);
@@ -168,6 +186,18 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     return fract((p3.x + p3.y) * p3.z);
   }
 
+  // Smooth bilinear 2D value noise (continuous across UV space, zero rectangular cell steps)
+  float valueNoise2D(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  }
+
   vec3 acesToneMap(vec3 x) {
     const float a = 2.51;
     const float b = 0.03;
@@ -192,7 +222,7 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 sampleUv = vUv;
-    if (uAffineWarp > 0.001) {
+    if (uMode == 5 && uAffineWarp > 0.001) {
       sampleUv = mix(vUv, vAffineUv / vClipW, clamp(uAffineWarp, 0.0, 1.0));
     }
     if (uMode == 4) {
@@ -202,10 +232,23 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
 
     vec4 tex = texture2D(uMap, sampleUv);
     // In WebGL2 with SRGBColorSpace, both uColor and tex.rgb are linear RGB!
-    vec3 albedo = mix(uColor, uColor * tex.rgb, uHasMap);
+    vec3 albedo = mix(uColor, uColor * tex.rgb, uHasMap) * vVertColor;
 
     vec3 N = normalize(vNormalWorld);
     vec3 Nv = normalize(vNormalView);
+
+    // Subtle procedural bump relief for non-skin cloth/leather in custom shaders
+    // Uses UV-offset bilinear sampling instead of dFdx(hCenter) to avoid 2x2 pixel quad stepping
+    if (uHasBump > 0.5 && uIsSkin < 0.5 && uMode != 3 && uMode != 4 && uMode != 5) {
+      const float eps = 1.0 / 256.0;
+      float hCenter = texture2D(uBumpMap, sampleUv).r;
+      float dHdU = texture2D(uBumpMap, sampleUv + vec2(eps, 0.0)).r - hCenter;
+      float dHdV = texture2D(uBumpMap, sampleUv + vec2(0.0, eps)).r - hCenter;
+      vec3 tangentU = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-4, 0.0, 0.0));
+      vec3 tangentV = normalize(cross(N, tangentU));
+      N = normalize(N - (tangentU * dHdU + tangentV * dHdV) * (uBumpScale * 18.0));
+    }
+
     vec3 L = normalize(uLightDir);
     vec3 V = normalize(vViewPos);
     vec3 Vw = normalize(cameraPosition - vWorldPos);
@@ -237,7 +280,7 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       float scaled = clamp(halfLambert * steps, 0.0, steps - 0.001);
       float bandIdx = floor(scaled);
       float bandFrac = fract(scaled);
-      float edgeW = uMode == 1 ? 0.24 : max(0.04, fwidth(scaled) * 1.35);
+      float edgeW = uMode == 1 ? 0.24 : 0.095;
       float band = (bandIdx + smoothstep(1.0 - edgeW, 1.0, bandFrac)) / (steps - 1.0);
 
       // Rich chroma-shifted shadow (warm skin shadows, cool blue-violet cloth shadows)
@@ -248,12 +291,13 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       // Crisp graphic specular highlight (and stylized hair sheen band)
       float specThresh = uIsHair > 0.5 ? 0.42 : 0.62;
       float specSoft = uMode == 1 ? 0.12 : 0.04;
-      float specMask = smoothstep(specThresh - specSoft, specThresh + specSoft, specRaw) * uSpecular * metalBoost * (1.0 - uRoughness * 0.55);
+      float specAtten = uIsSkin > 0.5 ? 0.45 : 1.0;
+      float specMask = smoothstep(specThresh - specSoft, specThresh + specSoft, specRaw) * uSpecular * metalBoost * (1.0 - uRoughness * 0.55) * specAtten;
       vec3 specCol = mix(uKeyColor, albedo * 1.4 + vec3(0.35), uMetalness) * specMask * 0.65;
 
       // Clean key-gated rim light
       float rimGate = smoothstep(-0.2, 0.6, ndlRaw + 0.35);
-      vec3 rimCol = uRimColor * smoothstep(0.42, 0.72, fresnel) * rimGate * 0.24;
+      vec3 rimCol = uRimColor * smoothstep(0.42, 0.72, fresnel) * rimGate * (uIsSkin > 0.5 ? 0.16 : 0.22);
 
       linearCol = mix(shadowCol, litCol, clamp(band, 0.0, 1.0)) * ao + specCol + rimCol;
     } else if (uMode == 4) {
@@ -276,13 +320,19 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       vec3 gouraud = albedo * mix(vVertexLight, vec3(0.95) * uLightIntensity, 0.14) * ao;
       linearCol = gouraud * vec3(1.03, 1.01, 0.98);
     } else if (uMode == 7) {
-      // Hand Painted Indie Shader (wrapped diffuse + warm SSS terminator + directional brush grain + rim)
+      // Hand Painted Indie Shader (wrapped diffuse + warm SSS terminator + continuous filtered brushstroke + rim)
       float wrapDiff = clamp((ndlRaw + 0.38) / 1.38, 0.0, 1.0);
       float smoothDiff = smoothstep(0.06, 0.94, wrapDiff);
 
-      // Subtle painterly brushstroke variation along UV/world contours
-      float stroke = (hash12(floor(vec2(vUv.x * 64.0, vUv.y * 160.0))) - 0.5) * 0.045;
-      float t = clamp(smoothDiff + stroke, 0.0, 1.0);
+      // Continuous bilinear painterly brush variation, filtered by screen-space UV derivatives (zero blocky cells!)
+      vec2 brushCoord = vec2(vUv.x * 22.0, vUv.y * 34.0);
+      float fw = max(fwidth(brushCoord.x), fwidth(brushCoord.y));
+      float filterFade = 1.0 - smoothstep(0.25, 1.1, fw);
+      float n1 = valueNoise2D(brushCoord);
+      float n2 = valueNoise2D(brushCoord * 2.1 + vec2(5.7, 3.1));
+      float brushVal = ((n1 * 0.68 + n2 * 0.32) - 0.5) * filterFade;
+      float strokeAmp = uIsSkin > 0.5 ? 0.008 : (uIsHair > 0.5 ? 0.024 : 0.018 * clamp(uRoughness, 0.25, 1.0));
+      float t = clamp(smoothDiff + brushVal * strokeAmp, 0.0, 1.0);
 
       // Warm subsurface glow along shadow terminator (brings skin and cloth alive!)
       float sssBand = exp(-pow((ndlRaw - 0.08) * 3.8, 2.0));
@@ -292,9 +342,11 @@ const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       vec3 coolShadow = albedo * mix(vec3(0.42, 0.46, 0.62), vec3(0.62, 0.42, 0.40), uIsSkin) * (0.7 + hemiEnv * 0.5);
       vec3 warmLight = albedo * uKeyColor * (0.92 + 0.26 * uLightIntensity);
 
-      // Soft painterly specular (stronger on metals & hair)
-      float softSpec = pow(max(dot(N, H), 0.0), mix(36.0, 8.0, uRoughness)) * uSpecular * metalBoost * (1.0 - uRoughness * 0.62) * 0.55;
-      vec3 rimCol = uRimColor * fresnel * (0.14 + 0.12 * clamp(ndlRaw * 0.5 + 0.5, 0.0, 1.0));
+      // Category-tuned painterly specular & rim (soft matte skin/cotton, richer sheen on hair & metals)
+      float catSpecScale = uIsSkin > 0.5 ? 0.28 : (uIsHair > 0.5 ? 0.72 : mix(0.42, 0.85, uMetalness));
+      float softSpec = pow(max(dot(N, H), 0.0), mix(36.0, 10.0, uRoughness)) * uSpecular * metalBoost * (1.0 - uRoughness * 0.65) * catSpecScale;
+      float catRimScale = uIsSkin > 0.5 ? 0.68 : 1.0;
+      vec3 rimCol = uRimColor * fresnel * (0.12 + 0.11 * clamp(ndlRaw * 0.5 + 0.5, 0.0, 1.0)) * catRimScale;
 
       linearCol = mix(coolShadow, warmLight, t) * ao + sssCol + uKeyColor * softSpec + rimCol;
     } else if (uMode == 8) {
@@ -404,6 +456,7 @@ export function createStyledMaterial(
       transparent: Boolean(spec.transparent),
       opacity: spec.opacity ?? 1.0,
       side: spec.side ?? THREE.FrontSide,
+      vertexColors: Boolean(spec.vertexColors),
       wireframe,
     });
     mat.userData.spec = spec;
@@ -412,12 +465,17 @@ export function createStyledMaterial(
 
   const mode = shaderIdToMode(active);
   const hasMap = Boolean(spec.map);
+  const hasBump = Boolean(spec.bumpMap);
+  const isRetroPs1 = active === 'retro_ps1';
 
   const uniforms: Record<string, THREE.IUniform> = {
     uMode: { value: mode },
     uColor: { value: hasMap ? new THREE.Color('#ffffff') : new THREE.Color(spec.color) },
     uMap: { value: spec.map ?? WHITE_PIXEL_TEX },
     uHasMap: { value: hasMap ? 1.0 : 0.0 },
+    uBumpMap: { value: spec.bumpMap ?? WHITE_PIXEL_TEX },
+    uHasBump: { value: hasBump ? 1.0 : 0.0 },
+    uBumpScale: { value: spec.bumpScale ?? 0.012 },
     uMatCap: { value: createMatCapTexture() },
     uLightDir: { value: lightState.keyDir.clone() },
     uKeyColor: { value: lightState.keyColor.clone() },
@@ -438,9 +496,9 @@ export function createStyledMaterial(
     uIsHair: { value: spec.isHair ? 1.0 : 0.0 },
     uVirtualRes: { value: shader.virtualResolution },
     uAoStrength: { value: shader.aoStrength },
-    uVertexSnap: { value: active === 'retro_ps1' ? Math.max(0.25, shader.ps1VertexSnap) : shader.ps1VertexSnap },
-    uAffineWarp: { value: active === 'retro_ps1' ? shader.ps1AffineWarp : 0.0 },
-    uJitter: { value: active === 'retro_ps1' ? shader.ps1Jitter : 0.0 },
+    uVertexSnap: { value: isRetroPs1 ? Math.max(0.25, shader.ps1VertexSnap) : 0.0 },
+    uAffineWarp: { value: isRetroPs1 ? shader.ps1AffineWarp : 0.0 },
+    uJitter: { value: isRetroPs1 ? shader.ps1Jitter : 0.0 },
     uTime: { value: 0 },
     uOpacity: { value: spec.opacity ?? 1.0 },
   };
@@ -451,6 +509,7 @@ export function createStyledMaterial(
     fragmentShader: CUSTOM_FRAGMENT_SHADER,
     transparent: Boolean(spec.transparent),
     side: spec.side ?? THREE.FrontSide,
+    vertexColors: Boolean(spec.vertexColors),
     wireframe,
   });
 
@@ -469,6 +528,7 @@ export function updateShaderUniformsOnTree(
   lightState?: SceneLightState
 ): void {
   const mode = shaderIdToMode(shader.activeShader);
+  const isRetroPs1 = shader.activeShader === 'retro_ps1';
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -486,12 +546,9 @@ export function updateShaderUniformsOnTree(
         u.uSpecular.value = shader.specularStrength;
         u.uVirtualRes.value = shader.virtualResolution;
         u.uAoStrength.value = shader.aoStrength;
-        u.uVertexSnap.value =
-          shader.activeShader === 'retro_ps1'
-            ? Math.max(0.25, shader.ps1VertexSnap)
-            : shader.ps1VertexSnap;
-        u.uAffineWarp.value = shader.activeShader === 'retro_ps1' ? shader.ps1AffineWarp : 0;
-        u.uJitter.value = shader.activeShader === 'retro_ps1' ? shader.ps1Jitter : 0;
+        u.uVertexSnap.value = isRetroPs1 ? Math.max(0.25, shader.ps1VertexSnap) : 0.0;
+        u.uAffineWarp.value = isRetroPs1 ? shader.ps1AffineWarp : 0.0;
+        u.uJitter.value = isRetroPs1 ? shader.ps1Jitter : 0.0;
         u.uTime.value = elapsedSeconds;
         if (lightState) {
           (u.uLightDir.value as THREE.Vector3).copy(lightState.keyDir);
@@ -553,13 +610,20 @@ export function createOutlineMaterial(thickness: number, colorHex: string): THRE
       uColor: { value: new THREE.Color(colorHex) },
     },
     vertexShader: /* glsl */ `
+      #include <skinning_pars_vertex>
       attribute vec3 aSmoothNormal;
       uniform float uThickness;
       void main() {
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vec3 objectNormal = length(aSmoothNormal) > 0.01 ? aSmoothNormal : normal;
+        vec3 transformed = vec3(position);
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <skinning_vertex>
+
+        vec4 mvPos = modelViewMatrix * vec4(transformed, 1.0);
         float distScale = clamp(length(mvPos.xyz) * 0.28, 0.55, 1.35);
-        vec3 n = length(aSmoothNormal) > 0.01 ? aSmoothNormal : normal;
-        vec3 pos = position + n * (uThickness * distScale);
+        vec3 n = normalize(objectNormal);
+        vec3 pos = transformed + n * (uThickness * distScale);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
       }
     `,
@@ -572,5 +636,8 @@ export function createOutlineMaterial(thickness: number, colorHex: string): THRE
     `,
     side: THREE.BackSide,
     depthWrite: true,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
   });
 }

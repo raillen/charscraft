@@ -7,6 +7,11 @@ import {
   FabricPatternId,
   MouthStyle,
 } from '../types/character';
+import {
+  computeExpressionRigState,
+  computeFaceLandmarks,
+  resolveFaceRenderPlan,
+} from './anatomy/landmarks';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 const MAX_CACHE_SIZE = 72;
@@ -28,6 +33,14 @@ function getOrCreateTexture(
       textureCache.get(oldestKey)?.dispose();
       textureCache.delete(oldestKey);
     }
+  }
+
+  if (typeof document === 'undefined') {
+    const fallback = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat) as unknown as THREE.CanvasTexture;
+    fallback.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    fallback.needsUpdate = true;
+    textureCache.set(fullKey, fallback);
+    return fallback;
   }
 
   const canvas = document.createElement('canvas');
@@ -462,21 +475,31 @@ export function drawMouthFeature(
  * facial features, gender lash/lip polish, makeup, freckles, scars, and expression settings.
  */
 export function createFaceTexture(config: CharacterConfig): THREE.CanvasTexture {
-  const { artStyle, body, face, eyes, materials, shader } = config;
+  const { artStyle, body, head, face, eyes, materials, shader } = config;
   const isRetroShader = shader.activeShader === 'retro_ps1' || shader.activeShader === 'retro_n64';
   const pixelMode = artStyle === 'voxel' || materials.textureResolution === 64;
-  const size = artStyle === 'voxel' ? 64 : isRetroShader ? Math.min(128, materials.textureResolution) : materials.textureResolution;
+  const size =
+    artStyle === 'voxel'
+      ? 64
+      : isRetroShader
+      ? Math.min(128, materials.textureResolution)
+      : materials.textureResolution;
   const filter = artStyle === 'voxel' ? 'nearest' : materials.textureFilter;
-  const drawFeaturesOnTex = face.technique !== 'geometry';
+  const renderPlan = resolveFaceRenderPlan(config);
+  const exprState = computeExpressionRigState(eyes);
+  const landmarks = computeFaceLandmarks(config, 1.0);
 
   const key = JSON.stringify({
     artStyle,
     gender: body.gender,
     skin: body.skinColor,
+    headShape: head.headShape,
+    faceWidth: head.faceWidth,
+    noseStyle: head.noseStyle,
     face,
     eyes,
     hp: materials.handPaintedShading,
-    drawFeaturesOnTex,
+    renderPlan,
     isRetroShader,
   });
 
@@ -485,17 +508,90 @@ export function createFaceTexture(config: CharacterConfig): THREE.CanvasTexture 
     ctx.fillStyle = body.skinColor;
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle painterly facial warmth (soft rosy midface + cool chin/hairline AO)
-    if (artStyle === 'highpoly') {
-      const midWarm = ctx.createRadialGradient(s * 0.5, s * 0.52, s * 0.04, s * 0.5, s * 0.52, s * 0.24);
+    // Map a FaceLandmark UV (u, v) to canvas pixel coords (flipY = true in Three.js CanvasTexture)
+    const uvToPx = (uv: THREE.Vector2): [number, number] => [uv.x * s, (1 - uv.y) * s];
+
+    const isVoxel = artStyle === 'voxel';
+    const faceWidthSpan = isVoxel ? s * 0.84 : s * 0.42;
+    const faceHeightSpan = isVoxel ? s * 0.84 : s * 0.5;
+
+    // Landmark-anchored pixel coordinates (HQ uses exact spherical UVs; Voxel uses crisp front-face layout)
+    const [leftEyeX, leftEyeY] = isVoxel
+      ? [s * 0.5 + faceWidthSpan * 0.195 * eyes.eyeSpacing, s * 0.51 - faceHeightSpan * (0.07 + eyes.eyeHeight)]
+      : uvToPx(landmarks.leftEye.uv);
+    const [rightEyeX, rightEyeY] = isVoxel
+      ? [s * 0.5 - faceWidthSpan * 0.195 * eyes.eyeSpacing, s * 0.51 - faceHeightSpan * (0.07 + eyes.eyeHeight)]
+      : uvToPx(landmarks.rightEye.uv);
+    const [leftBrowX, leftBrowY] = isVoxel
+      ? [leftEyeX, leftEyeY - faceWidthSpan * 0.086 * eyes.eyeScale * 1.48]
+      : uvToPx(landmarks.leftBrow.uv);
+    const [rightBrowX, rightBrowY] = isVoxel
+      ? [rightEyeX, rightEyeY - faceWidthSpan * 0.086 * eyes.eyeScale * 1.48]
+      : uvToPx(landmarks.rightBrow.uv);
+    const [mouthX, mouthY] = isVoxel
+      ? [s * 0.5, s * 0.51 + faceHeightSpan * (0.195 - eyes.mouthHeight)]
+      : uvToPx(landmarks.mouthCenter.uv);
+    const [noseBridgeX, noseBridgeY] = isVoxel
+      ? [s * 0.5, s * 0.51 - faceHeightSpan * 0.02]
+      : uvToPx(landmarks.noseBridge.uv);
+    const [noseTipX, noseTipY] = isVoxel
+      ? [s * 0.5, s * 0.51 + faceHeightSpan * 0.06]
+      : uvToPx(landmarks.noseTip.uv);
+    const [chinX, chinY] = isVoxel
+      ? [s * 0.5, s * 0.51 + faceHeightSpan * 0.31]
+      : uvToPx(landmarks.chinTip.uv);
+
+    const cx = mouthX;
+    const eyeMidY = (leftEyeY + rightEyeY) * 0.5;
+    const eyeSpanPx = Math.max(s * 0.05, Math.abs(leftEyeX - rightEyeX));
+    const eyeR = isVoxel
+      ? faceWidthSpan * 0.086 * eyes.eyeScale
+      : Math.min(eyeSpanPx * 0.27, faceWidthSpan * 0.095) * eyes.eyeScale;
+
+    // Subtle painterly facial warmth (soft rosy midface, soft orbital socket AO, chin/hairline AO)
+    if (!isVoxel) {
+      const midWarm = ctx.createRadialGradient(noseTipX, noseTipY, s * 0.02, noseTipX, noseTipY, s * 0.2);
       midWarm.addColorStop(0, 'rgba(235, 118, 96, 0.11)');
       midWarm.addColorStop(1, 'rgba(235, 118, 96, 0.0)');
       ctx.fillStyle = midWarm;
       ctx.fillRect(0, 0, s, s);
 
+      // Soft ambient orbital shadow inside eye sockets (enhances both 3D & 2D eyes without duplicating features)
+      for (const [ex, ey] of [
+        [rightEyeX, rightEyeY],
+        [leftEyeX, leftEyeY],
+      ]) {
+        const sockGrad = ctx.createRadialGradient(ex, ey, eyeR * 0.2, ex, ey, eyeR * 1.48);
+        sockGrad.addColorStop(0, 'rgba(72, 34, 26, 0.17)');
+        sockGrad.addColorStop(0.65, 'rgba(72, 34, 26, 0.07)');
+        sockGrad.addColorStop(1, 'rgba(72, 34, 26, 0.0)');
+        ctx.fillStyle = sockGrad;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, eyeR * 1.48, eyeR * 1.24, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft warm shadow directly under nose tip & upper philtrum integration
+      if (head.noseStyle !== 'none') {
+        const noseShadow = ctx.createRadialGradient(
+          noseTipX,
+          noseTipY + eyeR * 0.25,
+          1,
+          noseTipX,
+          noseTipY + eyeR * 0.25,
+          eyeR * 0.9
+        );
+        noseShadow.addColorStop(0, 'rgba(76, 36, 26, 0.16)');
+        noseShadow.addColorStop(1, 'rgba(76, 36, 26, 0.0)');
+        ctx.fillStyle = noseShadow;
+        ctx.beginPath();
+        ctx.ellipse(noseTipX, noseTipY + eyeR * 0.22, eyeR * 0.82, eyeR * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Soft ambient darkening under chin/jaw & at very top hairline
       const vertGrad = ctx.createLinearGradient(0, 0, 0, s);
-      vertGrad.addColorStop(0, 'rgba(30, 22, 34, 0.12)');
+      vertGrad.addColorStop(0, 'rgba(30, 22, 34, 0.11)');
       vertGrad.addColorStop(0.22, 'rgba(0, 0, 0, 0)');
       vertGrad.addColorStop(0.76, 'rgba(0, 0, 0, 0)');
       vertGrad.addColorStop(1, 'rgba(42, 24, 20, 0.14)');
@@ -514,25 +610,22 @@ export function createFaceTexture(config: CharacterConfig): THREE.CanvasTexture 
       }
     }
 
-    const faceWidthSpan = artStyle === 'voxel' ? s * 0.84 : s * 0.42;
-    const faceHeightSpan = artStyle === 'voxel' ? s * 0.84 : s * 0.5;
-    const cx = s * 0.5;
-    const cy = s * 0.51;
+    const cheekY = isVoxel ? s * 0.51 + faceHeightSpan * 0.07 : THREE.MathUtils.lerp(eyeMidY, mouthY, 0.46);
+    const cheekOffsetX = isVoxel ? faceWidthSpan * 0.28 : eyeSpanPx * 0.64;
 
     // Blush / makeup
     if (face.makeup === 'blush' || body.gender === 'feminine') {
       ctx.save();
-      ctx.globalAlpha = face.makeup === 'blush' ? 0.34 : 0.16;
-      ctx.fillStyle = face.makeup === 'blush' ? face.makeupColor : '#E58A7E';
-      const bx = faceWidthSpan * 0.28;
-      const by = cy + faceHeightSpan * 0.07;
+      ctx.globalAlpha = face.makeup === 'blush' ? 0.34 : 0.15;
+      const blushColor = face.makeup === 'blush' ? face.makeupColor : '#E58A7E';
       for (const side of [-1, 1] as const) {
-        const g = ctx.createRadialGradient(cx + side * bx, by, 1, cx + side * bx, by, faceWidthSpan * 0.12);
-        g.addColorStop(0, face.makeup === 'blush' ? face.makeupColor : '#E58A7E');
+        const bx = cx + side * cheekOffsetX;
+        const g = ctx.createRadialGradient(bx, cheekY, 1, bx, cheekY, cheekOffsetX * 0.48);
+        g.addColorStop(0, blushColor);
         g.addColorStop(1, 'rgba(229, 138, 126, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.ellipse(cx + side * bx, by, faceWidthSpan * 0.13, faceHeightSpan * 0.065, 0, 0, Math.PI * 2);
+        ctx.ellipse(bx, cheekY, cheekOffsetX * 0.48, cheekOffsetX * 0.28, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -540,126 +633,155 @@ export function createFaceTexture(config: CharacterConfig): THREE.CanvasTexture 
 
     if (face.makeup === 'warrior_paint') {
       ctx.fillStyle = face.makeupColor;
-      const bw = faceWidthSpan * 0.17;
-      const bh = faceHeightSpan * 0.042;
-      ctx.fillRect(cx - faceWidthSpan * 0.34, cy + faceHeightSpan * 0.06, bw, bh);
-      ctx.fillRect(cx + faceWidthSpan * 0.17, cy + faceHeightSpan * 0.06, bw, bh);
-      ctx.fillRect(cx - faceWidthSpan * 0.31, cy + faceHeightSpan * 0.12, bw * 0.78, bh * 0.68);
-      ctx.fillRect(cx + faceWidthSpan * 0.19, cy + faceHeightSpan * 0.12, bw * 0.78, bh * 0.68);
+      const bw = cheekOffsetX * 0.62;
+      const bh = Math.max(2, s * 0.018);
+      ctx.fillRect(cx - cheekOffsetX - bw * 0.35, cheekY - bh * 0.6, bw, bh);
+      ctx.fillRect(cx + cheekOffsetX - bw * 0.65, cheekY - bh * 0.6, bw, bh);
+      ctx.fillRect(cx - cheekOffsetX - bw * 0.25, cheekY + bh * 0.9, bw * 0.78, bh * 0.68);
+      ctx.fillRect(cx + cheekOffsetX - bw * 0.52, cheekY + bh * 0.9, bw * 0.78, bh * 0.68);
     } else if (face.makeup === 'cyber_lines') {
       ctx.strokeStyle = face.makeupColor;
       ctx.lineWidth = Math.max(1.5, s * 0.006);
       ctx.beginPath();
-      ctx.moveTo(cx - faceWidthSpan * 0.34, cy + faceHeightSpan * 0.05);
-      ctx.lineTo(cx - faceWidthSpan * 0.18, cy + faceHeightSpan * 0.18);
-      ctx.moveTo(cx + faceWidthSpan * 0.34, cy + faceHeightSpan * 0.05);
-      ctx.lineTo(cx + faceWidthSpan * 0.18, cy + faceHeightSpan * 0.18);
+      ctx.moveTo(cx - cheekOffsetX * 1.15, cheekY - s * 0.01);
+      ctx.lineTo(cx - cheekOffsetX * 0.62, cheekY + s * 0.04);
+      ctx.moveTo(cx + cheekOffsetX * 1.15, cheekY - s * 0.01);
+      ctx.lineTo(cx + cheekOffsetX * 0.62, cheekY + s * 0.04);
       ctx.stroke();
     } else if (face.makeup === 'star_cheek') {
       ctx.fillStyle = face.makeupColor;
       ctx.beginPath();
-      ctx.arc(cx + faceWidthSpan * 0.26, cy + faceHeightSpan * 0.09, faceWidthSpan * 0.042, 0, Math.PI * 2);
+      ctx.arc(cx + cheekOffsetX * 0.92, cheekY + s * 0.01, Math.max(2, s * 0.015), 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Freckles
+    // Freckles anchored across cheek & nasal bridge landmarks
     if (face.freckles > 0.05) {
       ctx.save();
       ctx.fillStyle = adjustHex(body.skinColor, -0.26);
       ctx.globalAlpha = 0.24 + face.freckles * 0.48;
-      const dotR = Math.max(1, s * 0.005);
+      const dotR = Math.max(1, s * 0.0048);
       const offsets = [
-        [-0.22, 0.05], [-0.17, 0.09], [-0.26, 0.1], [-0.13, 0.04],
-        [0.22, 0.05], [0.17, 0.09], [0.26, 0.1], [0.13, 0.04],
+        [-0.85, -0.02],
+        [-0.64, 0.012],
+        [-0.98, 0.018],
+        [-0.48, -0.012],
+        [0.85, -0.02],
+        [0.64, 0.012],
+        [0.98, 0.018],
+        [0.48, -0.012],
       ];
       for (const [ox, oy] of offsets) {
         ctx.beginPath();
-        ctx.arc(cx + ox * faceWidthSpan, cy + oy * faceHeightSpan, dotR, 0, Math.PI * 2);
+        ctx.arc(cx + ox * cheekOffsetX, cheekY + oy * s, dotR, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Stubble shading
+    // Stubble shading anchored around mouth & chin landmarks
     if (face.facialHair === 'stubble') {
       ctx.save();
       ctx.fillStyle = face.facialHairColor;
       ctx.globalAlpha = 0.22;
+      const stubbleY = THREE.MathUtils.lerp(mouthY, chinY, 0.28);
       ctx.beginPath();
-      ctx.ellipse(cx, cy + faceHeightSpan * 0.25, faceWidthSpan * 0.28, faceHeightSpan * 0.16, 0, 0, Math.PI * 2);
+      ctx.ellipse(
+        cx,
+        stubbleY,
+        cheekOffsetX * 1.04,
+        Math.max(s * 0.055, Math.abs(chinY - mouthY) * 0.72),
+        0,
+        0,
+        Math.PI * 2
+      );
       ctx.fill();
       ctx.restore();
     }
 
-    // Scars
+    // Scars anchored to eye / cheek / noseBridge / chin landmarks
     if (face.scar !== 'none') {
       ctx.save();
       ctx.strokeStyle = adjustHex(body.skinColor, -0.26);
-      ctx.lineWidth = Math.max(1.5, s * 0.0075);
+      ctx.lineWidth = Math.max(1.5, s * 0.007);
       ctx.lineCap = 'round';
       ctx.beginPath();
       if (face.scar === 'eye_slash') {
-        ctx.moveTo(cx + faceWidthSpan * 0.16, cy - faceHeightSpan * 0.22);
-        ctx.lineTo(cx + faceWidthSpan * 0.24, cy + faceHeightSpan * 0.11);
+        ctx.moveTo(leftEyeX - eyeR * 0.35, leftBrowY - eyeR * 0.45);
+        ctx.lineTo(leftEyeX + eyeR * 0.45, cheekY + eyeR * 0.55);
       } else if (face.scar === 'cheek_cross') {
-        ctx.moveTo(cx - faceWidthSpan * 0.28, cy + faceHeightSpan * 0.03);
-        ctx.lineTo(cx - faceWidthSpan * 0.14, cy + faceHeightSpan * 0.15);
-        ctx.moveTo(cx - faceWidthSpan * 0.14, cy + faceHeightSpan * 0.03);
-        ctx.lineTo(cx - faceWidthSpan * 0.28, cy + faceHeightSpan * 0.15);
+        const sx = cx - cheekOffsetX * 0.85;
+        ctx.moveTo(sx - eyeR * 0.55, cheekY - eyeR * 0.4);
+        ctx.lineTo(sx + eyeR * 0.55, cheekY + eyeR * 0.45);
+        ctx.moveTo(sx + eyeR * 0.55, cheekY - eyeR * 0.4);
+        ctx.lineTo(sx - eyeR * 0.55, cheekY + eyeR * 0.45);
       } else if (face.scar === 'nose_bridge') {
-        ctx.moveTo(cx - faceWidthSpan * 0.08, cy - faceHeightSpan * 0.02);
-        ctx.lineTo(cx + faceWidthSpan * 0.09, cy + faceHeightSpan * 0.03);
+        ctx.moveTo(noseBridgeX - eyeR * 0.65, noseBridgeY - eyeR * 0.18);
+        ctx.lineTo(noseBridgeX + eyeR * 0.68, noseBridgeY + eyeR * 0.22);
       } else if (face.scar === 'chin_nick') {
-        ctx.moveTo(cx - faceWidthSpan * 0.05, cy + faceHeightSpan * 0.28);
-        ctx.lineTo(cx + faceWidthSpan * 0.06, cy + faceHeightSpan * 0.34);
+        ctx.moveTo(chinX - eyeR * 0.42, chinY - eyeR * 0.55);
+        ctx.lineTo(chinX + eyeR * 0.46, chinY - eyeR * 0.15);
       }
       ctx.stroke();
       ctx.restore();
     }
 
-    if (drawFeaturesOnTex) {
-      const eyeOffsetX = faceWidthSpan * 0.195 * eyes.eyeSpacing;
-      const eyeY = cy - faceHeightSpan * (0.07 + eyes.eyeHeight);
-      const eyeR = faceWidthSpan * 0.086 * eyes.eyeScale;
-      const rotRad = (eyes.eyeRotation * Math.PI) / 180;
-      const feminineLashes = body.gender === 'feminine' || face.makeup === 'eyeliner';
+    const rotRad = (eyes.eyeRotation * Math.PI) / 180;
+    const feminineLashes = body.gender === 'feminine' || face.makeup === 'eyeliner';
 
-      for (const side of [-1, 1] as const) {
+    // Eyes on texture ONLY when renderPlan enables them (zero duplication with 3D eyes!)
+    if (renderPlan.drawEyesOnTexture) {
+      const eyePairs: Array<[-1 | 1, number, number]> = [
+        [-1, rightEyeX, rightEyeY],
+        [1, leftEyeX, leftEyeY],
+      ];
+      for (const [side, ex, ey] of eyePairs) {
         ctx.save();
-        ctx.translate(cx + side * eyeOffsetX, eyeY);
+        ctx.translate(ex, ey);
         ctx.rotate(side * rotRad);
         drawEyeFeature(ctx, eyes.eyeStyle, 0, 0, eyeR, eyes.eyeColor, side, pixelMode, feminineLashes);
         ctx.restore();
+      }
+    }
 
-        const browY = eyeY - eyeR * 1.48;
+    // Eyebrows on texture ONLY when renderPlan enables them (zero duplication with 3D brows!)
+    if (renderPlan.drawBrowsOnTexture) {
+      const browPairs: Array<[-1 | 1, number, number, number, number]> = [
+        [-1, rightBrowX, rightBrowY, exprState.rightBrowTilt, exprState.browLiftR],
+        [1, leftBrowX, leftBrowY, exprState.leftBrowTilt, exprState.browLiftL],
+      ];
+      for (const [side, bx, by, tilt, lift] of browPairs) {
+        ctx.save();
+        ctx.translate(bx, by - lift * s * 0.22);
+        // Apply subtle expression tilt around the brow's local pivot
+        ctx.rotate(-tilt * 0.45);
         drawEyebrowFeature(
           ctx,
           eyes.eyebrowStyle,
-          cx + side * eyeOffsetX,
-          browY,
+          0,
+          0,
           eyeR * 1.92,
           eyes.eyebrowThickness,
           eyes.eyebrowColor,
           side,
           pixelMode
         );
+        ctx.restore();
       }
+    }
 
-      const mouthY = cy + faceHeightSpan * (0.195 - eyes.mouthHeight);
-      const mouthW = faceWidthSpan * 0.215 * eyes.mouthScale;
-      const effectiveMouth: MouthStyle =
-        eyes.expression === 'angry' && eyes.mouthStyle === 'smile'
-          ? 'angry'
-          : eyes.expression === 'sad' && eyes.mouthStyle === 'smile'
-          ? 'sad'
-          : eyes.expression === 'surprised' && eyes.mouthStyle === 'smile'
-          ? 'surprised'
-          : eyes.mouthStyle;
+    // Mouth on texture ONLY when renderPlan enables it (zero duplication with 3D mouth!)
+    if (renderPlan.drawMouthOnTexture) {
+      const [lmx] = isVoxel ? [mouthX + faceWidthSpan * 0.11 * eyes.mouthScale] : uvToPx(landmarks.leftMouthCorner.uv);
+      const [rmx] = isVoxel ? [mouthX - faceWidthSpan * 0.11 * eyes.mouthScale] : uvToPx(landmarks.rightMouthCorner.uv);
+      const mouthW = isVoxel
+        ? faceWidthSpan * 0.215 * eyes.mouthScale
+        : Math.max(s * 0.045, Math.abs(lmx - rmx) * 1.05);
 
       drawMouthFeature(
         ctx,
-        effectiveMouth,
-        cx,
+        exprState.effectiveMouthStyle,
+        mouthX,
         mouthY,
         mouthW,
         face.makeup === 'lipstick' ? face.makeupColor : eyes.lipColor,
@@ -769,18 +891,8 @@ export function createFabricTexture(params: {
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle woven cotton micro-grain for tactile realism
-    if (artStyle !== 'voxel') {
-      const weaveStep = Math.max(2, s / 64);
-      ctx.fillStyle = 'rgba(255,255,255,0.02)';
-      for (let y = 0; y < s; y += weaveStep * 2) {
-        ctx.fillRect(0, y, s, weaveStep);
-      }
-      ctx.fillStyle = 'rgba(0,0,0,0.02)';
-      for (let x = 0; x < s; x += weaveStep * 2) {
-        ctx.fillRect(x, 0, weaveStep, s);
-      }
-    }
+    // Note: automatic horizontal/vertical weave grid was removed in Phase 1 (5.1)
+    // so solid, handpainted, emblem, camo, dots, and leather garments stay free of grid rings/stripes.
 
     if (pattern === 'stripes_h') {
       ctx.fillStyle = secondaryColor;
@@ -821,27 +933,22 @@ export function createFabricTexture(params: {
         }
       }
     } else if (pattern === 'denim') {
-      // Soft woven indigo/twill grain (subtle, tactile, zero zebra striping)
-      ctx.globalAlpha = 0.055;
-      ctx.strokeStyle = adjustHex(primaryColor, 0.14);
-      ctx.lineWidth = Math.max(1, s / 96);
-      const step = Math.max(4, s / 28);
+      // Soft woven indigo/twill diagonal grain (subtle, tactile, zero vertical zebra striping)
+      ctx.globalAlpha = 0.045;
+      ctx.strokeStyle = adjustHex(primaryColor, 0.12);
+      ctx.lineWidth = Math.max(1, s / 112);
+      const step = Math.max(4, s / 32);
       for (let i = -s; i < s * 2; i += step) {
         ctx.beginPath();
         ctx.moveTo(i, 0);
         ctx.lineTo(i + s * 0.45, s);
         ctx.stroke();
       }
-      ctx.globalAlpha = 0.045;
-      ctx.fillStyle = adjustHex(primaryColor, -0.12);
-      for (let x = 0; x < s; x += Math.max(3, s / 42)) {
-        ctx.fillRect(x, 0, Math.max(1, s / 128), s);
-      }
       ctx.globalAlpha = 1;
     } else if (pattern === 'knit') {
-      const step = Math.max(5, s / 20);
-      ctx.globalAlpha = 0.13;
-      ctx.strokeStyle = adjustHex(primaryColor, 0.12);
+      const step = Math.max(6, s / 18);
+      ctx.globalAlpha = 0.11;
+      ctx.strokeStyle = adjustHex(primaryColor, 0.11);
       ctx.lineWidth = Math.max(1, step * 0.18);
       for (let y = 0; y < s; y += step) {
         for (let x = 0; x < s; x += step) {
@@ -852,8 +959,8 @@ export function createFabricTexture(params: {
           ctx.stroke();
         }
       }
-      ctx.globalAlpha = 0.08;
-      ctx.strokeStyle = adjustHex(primaryColor, -0.12);
+      ctx.globalAlpha = 0.045;
+      ctx.strokeStyle = adjustHex(primaryColor, -0.1);
       for (let x = 0; x < s; x += step) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -945,18 +1052,58 @@ export function createFabricTexture(params: {
 }
 
 /**
- * Generates a procedural grayscale micro-bump map for cloth weave / knit / leather.
+ * Generates a smooth, non-grid procedural grayscale micro-bump map for cloth weave / knit / leather.
+ * Avoids bordered square tiles (which caused 32x32 square checkerboard artifacts in Standard PBR).
  */
 export function createClothBumpTexture(pattern: FabricPatternId): THREE.CanvasTexture {
-  return getOrCreateTexture(`bump:${pattern}`, 128, 'linear', false, (ctx, s) => {
+  return getOrCreateTexture(`bump:v2:${pattern}`, 256, 'linear', false, (ctx, s) => {
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, s, s);
-    const step = pattern === 'knit' ? 8 : pattern === 'leather' ? 10 : 4;
-    for (let y = 0; y < s; y += step) {
-      for (let x = 0; x < s; x += step) {
-        const v = 114 + (((x * 19 + y * 31) % 7) - 3) * 9;
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, step - 1, step - 1);
+
+    if (pattern === 'knit') {
+      // Soft knit stitch waves without sharp tile borders
+      const step = 12;
+      ctx.strokeStyle = '#8A8A8A';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      for (let y = 0; y < s; y += step) {
+        for (let x = 0; x < s; x += step) {
+          ctx.beginPath();
+          ctx.moveTo(x + step * 0.22, y + step * 0.25);
+          ctx.lineTo(x + step * 0.5, y + step * 0.75);
+          ctx.lineTo(x + step * 0.78, y + step * 0.25);
+          ctx.stroke();
+        }
+      }
+    } else if (pattern === 'denim') {
+      // Subtle diagonal twill micro-ridges
+      ctx.strokeStyle = '#868686';
+      ctx.lineWidth = 1.5;
+      for (let i = -s; i < s * 2; i += 6) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + s * 0.5, s);
+        ctx.stroke();
+      }
+    } else if (pattern === 'leather') {
+      // Organic soft pebble ellipses
+      for (let i = 0; i < 48; i++) {
+        const x = ((i * 53 + 17) % 97) * 0.01 * s;
+        const y = ((i * 41 + 29) % 97) * 0.01 * s;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(136,136,136,0.35)' : 'rgba(120,120,120,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(x, y, s * 0.05, s * 0.035, (i * 0.7) % Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Soft painterly cotton micro-dabs (zero rectangular grid lines!)
+      for (let i = 0; i < 36; i++) {
+        const x = ((i * 61 + 13) % 96) * 0.01 * s;
+        const y = ((i * 37 + 23) % 96) * 0.01 * s;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(133,133,133,0.28)' : 'rgba(123,123,123,0.28)';
+        ctx.beginPath();
+        ctx.arc(x, y, s * 0.06, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   });

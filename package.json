@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test src/core/prng.test.ts src/core/history.test.ts src/engine/geometryHelpers.test.ts src/engine/shaderSystem.test.ts src/engine/anatomy/bodyMetrics.test.ts src/engine/anatomy/skinWeights.test.ts src/engine/anatomy/faceSurface.test.ts src/engine/hair/hair.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

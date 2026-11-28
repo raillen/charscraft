@@ -595,7 +595,7 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     saturation: 1.06,
     contrast: 1.04,
     dithering: 0.0,
-    grain: 0.03,
+    grain: 0.0,
     posterize: 0,
     specularStrength: 0.32,
     virtualResolution: 256,
