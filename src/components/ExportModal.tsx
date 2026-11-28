@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { DownloadSimple, Info, X } from '@phosphor-icons/react';
 import { SHADER_CATALOG } from '../core/catalog';
+import { createDefaultExportOptions } from '../core/exportDefaults';
 import { ExportFormat, ExportOptions, ShaderId, TargetEngine } from '../types/character';
 import { SwitchField } from './InspectorControls';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -36,26 +38,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   activeShader,
   onConfirmExport,
 }) => {
-  const [options, setOptions] = useState<ExportOptions>({
-    format: 'glb',
-    targetEngine: 'blender',
-    includeRig: true,
-    includeAnimations: true,
-    includeTextures: true,
-    mergeMeshes: false,
-    consolidateMaterials: true,
-    scale: 1,
-    lodLevel: 'high',
-    optimizeGeometry: true,
-    pngTransparent: true,
-    pngResolution: 1024,
-    fileName: defaultFileName,
-  });
+  const [options, setOptions] = useState<ExportOptions>(() =>
+    createDefaultExportOptions(defaultFileName)
+  );
   const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const dialogRef = useFocusTrap<HTMLDivElement>(isOpen);
 
   React.useEffect(() => {
     setOptions((prev) => ({ ...prev, fileName: defaultFileName }));
   }, [defaultFileName]);
+
+  const updateOptions = (patch: Partial<ExportOptions>) => {
+    setOptions((prev) => ({ ...prev, ...patch }));
+  };
 
   if (!isOpen) return null;
 
@@ -66,9 +62,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setErrorMessage(null);
     try {
       await onConfirmExport(options);
       onClose();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Falha inesperada durante a exportação.'
+      );
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
-      <div className="w-full max-w-lg rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white dark:bg-[#171A21] shadow-xl overflow-hidden">
+      <div ref={dialogRef} tabIndex={-1} className="w-full max-w-lg rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white dark:bg-[#171A21] shadow-xl overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E5EA] dark:border-[#262B35]">
           <h2 id="export-modal-title" className="text-[14px] font-bold text-[#181A1F] dark:text-[#F1F3F5]">
             Exportar Asset 3D
@@ -106,7 +107,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               id="export-filename"
               type="text"
               value={options.fileName}
-              onChange={(e) => setOptions({ ...options, fileName: e.target.value })}
+              onChange={(e) => updateOptions({ fileName: e.target.value })}
               className="w-full px-2.5 py-1.5 font-mono-num text-[12px] bg-[#F4F5F7] dark:bg-[#1E222A] border border-[#E2E5EA] dark:border-[#2C323F] rounded text-[#181A1F] dark:text-[#F1F3F5]"
             />
           </div>
@@ -123,7 +124,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() => setOptions({ ...options, format: f.id })}
+                    onClick={() => updateOptions({ format: f.id })}
                     className={`p-2 rounded border text-left transition-colors ${
                       active
                         ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
@@ -153,7 +154,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       key={eng.id}
                       type="button"
                       onClick={() =>
-                        setOptions({ ...options, targetEngine: eng.id, scale: eng.scale })
+                        updateOptions({ targetEngine: eng.id, scale: eng.scale })
                       }
                       className={`px-2.5 py-1 text-[11px] font-medium rounded border transition-colors ${
                         options.targetEngine === eng.id
@@ -179,7 +180,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     min={0.01}
                     max={500}
                     value={options.scale}
-                    onChange={(e) => setOptions({ ...options, scale: Math.max(0.01, parseFloat(e.target.value) || 1) })}
+                    onChange={(e) => updateOptions({ scale: Math.max(0.01, parseFloat(e.target.value) || 1) })}
                     className="w-full px-2 py-1 font-mono-num text-[11.5px] bg-[#F4F5F7] dark:bg-[#1E222A] border border-[#E2E5EA] dark:border-[#2C323F] rounded text-[#181A1F] dark:text-[#F1F3F5]"
                   />
                 </div>
@@ -190,7 +191,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <select
                     id="export-lod"
                     value={options.lodLevel}
-                    onChange={(e) => setOptions({ ...options, lodLevel: e.target.value as ExportOptions['lodLevel'] })}
+                    onChange={(e) => updateOptions({ lodLevel: e.target.value as ExportOptions['lodLevel'] })}
                     className="w-full px-2 py-1 text-[11.5px] bg-[#F4F5F7] dark:bg-[#1E222A] border border-[#E2E5EA] dark:border-[#2C323F] rounded text-[#181A1F] dark:text-[#F1F3F5]"
                   >
                     <option value="high">LOD 0 — Alto (Original)</option>
@@ -206,17 +207,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     label="Incluir esqueleto (Rig humanoide)"
                     checked={options.includeRig}
                     onChange={(includeRig) =>
-                      setOptions({
-                        ...options,
+                      setOptions((prev) => ({
+                        ...prev,
                         includeRig,
-                        mergeMeshes: includeRig ? false : options.mergeMeshes,
-                      })
+                        mergeMeshes: includeRig ? false : prev.mergeMeshes,
+                      }))
                     }
                   />
                   <SwitchField
                     label="Incluir animações (Idle, Walk, Run)"
                     checked={options.includeAnimations && options.includeRig}
-                    onChange={(includeAnimations) => setOptions({ ...options, includeAnimations })}
+                    onChange={(includeAnimations) => updateOptions({ includeAnimations })}
                   />
                 </>
               )}
@@ -224,20 +225,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <SwitchField
                 label="Incluir texturas procedurais"
                 checked={options.includeTextures}
-                onChange={(includeTextures) => setOptions({ ...options, includeTextures })}
+                onChange={(includeTextures) => updateOptions({ includeTextures })}
               />
               <SwitchField
                 label="Combinar malhas (static mesh única)"
                 description="Disponível quando o rig está desativado"
                 checked={options.mergeMeshes}
                 onChange={(mergeMeshes) =>
-                  setOptions({ ...options, mergeMeshes, includeRig: mergeMeshes ? false : options.includeRig })
+                  setOptions((prev) => ({
+                    ...prev,
+                    mergeMeshes,
+                    includeRig: mergeMeshes ? false : prev.includeRig,
+                  }))
                 }
               />
               <SwitchField
                 label="Consolidar materiais duplicados"
                 checked={options.consolidateMaterials}
-                onChange={(consolidateMaterials) => setOptions({ ...options, consolidateMaterials })}
+                onChange={(consolidateMaterials) => updateOptions({ consolidateMaterials })}
               />
             </div>
           )}
@@ -247,7 +252,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <SwitchField
                 label="Fundo transparente (Alpha)"
                 checked={options.pngTransparent}
-                onChange={(pngTransparent) => setOptions({ ...options, pngTransparent })}
+                onChange={(pngTransparent) => updateOptions({ pngTransparent })}
               />
               <div className="flex items-center justify-between">
                 <span className="text-[11.5px] font-medium text-[#475569] dark:text-[#CBD5E1]">Resolução vertical</span>
@@ -256,7 +261,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <button
                       key={res}
                       type="button"
-                      onClick={() => setOptions({ ...options, pngResolution: res })}
+                      onClick={() => updateOptions({ pngResolution: res })}
                       className={`px-2.5 py-1 text-[11px] font-mono-num rounded border ${
                         options.pngResolution === res
                           ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
@@ -280,6 +285,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 {options.format.toUpperCase()}, os materiais serão convertidos automaticamente para{' '}
                 <strong>PBR padrão (MeshStandardMaterial)</strong> preservando todas as cores e texturas geradas para máxima compatibilidade em engines externas.
               </div>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="p-2.5 rounded border border-[#FCA5A5] bg-[#FEF2F2] text-[11px] text-[#991B1B]"
+            >
+              {errorMessage}
             </div>
           )}
 

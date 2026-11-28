@@ -1,14 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExportModal } from './components/ExportModal';
 import { InspectorPanel } from './components/InspectorPanel';
+import { ACCORDION_IDS, AccordionId } from './components/inspector/sectionMeta';
+import { QuickExportFormat } from './components/inspector/types';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { TopToolbar } from './components/TopToolbar';
 import { ViewportOverlay } from './components/ViewportOverlay';
-import {
-  BUILTIN_PRESETS,
-  DEFAULT_CHARACTER_CONFIG,
-  DEFAULT_CUSTOM_JOINTS,
-} from './core/catalog';
+import { ColorPalette } from './core/catalog';
 import {
   canRedo,
   canUndo,
@@ -23,11 +21,15 @@ import {
   generateSeedCode,
   randomizeCharacter,
 } from './core/prng';
-import {
-  PersistedStudioState,
-  loadPersistedState,
-  savePersistedState,
-} from './core/storage';
+import { applyColorPalette, resolveShaderSelection } from './core/configUpdate';
+import { createQuickExportOptions, resolveExportFileName } from './core/exportDefaults';
+import { useInspectorResize } from './hooks/useInspectorResize';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useNotice } from './hooks/useNotice';
+import { usePersistedStudioState } from './hooks/usePersistedStudioState';
+import { useStudioTestHarness } from './hooks/useStudioTestHarness';
+import { parseCharacterJson, parseCharacterPreset } from './core/schema';
+import { PersistedStudioState, SCHEMA_VERSION, loadPersistedState } from './core/storage';
 import { exportCharacterAsset } from './engine/exporters';
 import { StudioViewportEngine } from './engine/viewportEngine';
 import {
@@ -43,27 +45,14 @@ import {
   ViewportSettings,
 } from './types/character';
 
-const ALL_ACCORDIONS = [
-  'assetType',
-  'artStyle',
-  'presets',
-  'body',
-  'head',
-  'face',
-  'eyes',
-  'hair',
-  'top',
-  'bottom',
-  'footwear',
-  'accessories',
-  'materials',
-  'shader',
-  'rig',
-  'export',
-];
+function createPresetId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `custom_${crypto.randomUUID()}`;
+  }
+  return `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
 
-export default function App() {
-  const initialStateRef = useRef<PersistedStudioState | null>(null);
+export default function App() {  const initialStateRef = useRef<PersistedStudioState | null>(null);
   if (!initialStateRef.current) {
     initialStateRef.current = loadPersistedState();
   }
@@ -71,7 +60,6 @@ export default function App() {
 
   const [history, setHistory] = useState(() => createHistory<CharacterConfig>(initial.character));
   const [theme, setTheme] = useState<'light' | 'dark'>(initial.theme);
-  const [inspectorWidth, setInspectorWidth] = useState<number>(initial.inspectorWidth);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(initial.inspectorOpen);
   const [uiHidden, setUiHidden] = useState<boolean>(false);
   const [openAccordions, setOpenAccordions] = useState<string[]>(initial.openAccordions);
@@ -89,33 +77,30 @@ export default function App() {
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice } = useNotice();
+  const {
+    width: inspectorWidth,
+    separatorProps,
+  } = useInspectorResize(initial.inspectorWidth);
 
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const viewportAreaRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioViewportEngine | null>(null);
-  const resizingRef = useRef<boolean>(false);
-  const noticeTimerRef = useRef<number | null>(null);
+  const randomizeRevisionRef = useRef(0);
 
   const config = history.present;
-
-  const showNotice = useCallback((msg: string) => {
-    setNotice(msg);
-    if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3200);
-  }, []);
+  const configRef = useRef(config);
+  const viewportRef = useRef(viewport);
+  configRef.current = config;
+  viewportRef.current = viewport;
 
   // Sync Tailwind dark class on <html>
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  // Mount Three.js StudioViewportEngine ONCE inside isolated ref container
+  // Mount Three.js StudioViewportEngine ONCE inside the isolated ref container.
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
@@ -130,175 +115,38 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
+    // The engine owns the initial config; later changes flow through updateCharacter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Push character changes into engine incrementally
+  // Push character and viewport changes into the engine incrementally.
   useEffect(() => {
     engineRef.current?.updateCharacter(config);
   }, [config]);
 
-  // Push viewport settings into engine
   useEffect(() => {
     engineRef.current?.applyViewportSettings(viewport);
   }, [viewport]);
 
-  // Phase 0 Deterministic Visual & Metrics Browser Test Harness
-  useEffect(() => {
-    const getLiveConfig = () => engineRef.current?.getCurrentConfig() ?? config;
-    const api = {
-      getConfig: () => getLiveConfig(),
-      getViewport: () => viewport,
-      getRendererInfo: () => engineRef.current?.getRendererInfo() ?? null,
-      loadConfig: (nextConfig: CharacterConfig, camPreset: CameraPresetId = 'threeQuarter') => {
-        const clean = enforceCompatibility(structuredClone(nextConfig));
-        const eng = engineRef.current;
-        if (!eng) return null;
-        const bench = eng.benchmarkBuildAndRender(clean);
-        eng.setCameraPresetImmediate(camPreset);
-        setHistory((prev) => pushHistory(prev, clean));
-        return {
-          seed: clean.seed,
-          artStyle: clean.artStyle,
-          shader: clean.shader.activeShader,
-          camera: camPreset,
-          pose: clean.rig.pose,
-          renderer: eng.getRendererInfo(),
-          ...bench,
-          config: clean,
-        };
-      },
-      loadSeed: (seed: string, camPreset: CameraPresetId = 'threeQuarter') => {
-        const generated = randomizeCharacter(structuredClone(DEFAULT_CHARACTER_CONFIG), seed, {});
-        return api.loadConfig(generated, camPreset);
-      },
-      loadPreset: (presetId: string, camPreset: CameraPresetId = 'threeQuarter') => {
-        const found = BUILTIN_PRESETS.find((p) => p.id === presetId || p.name === presetId);
-        if (!found) return null;
-        return api.loadConfig(found.config, camPreset);
-      },
-      setView: (camPreset: CameraPresetId) => {
-        engineRef.current?.setCameraPresetImmediate(camPreset);
-        return camPreset;
-      },
-      setShader: (
-        shaderId: ShaderId,
-        shaderOverrides: Partial<CharacterConfig['shader']> = {},
-        materialOverrides: Partial<CharacterConfig['materials']> = {}
-      ) => {
-        const live = getLiveConfig();
-        const next: CharacterConfig = {
-          ...live,
-          materials: {
-            ...live.materials,
-            ...materialOverrides,
-          },
-          shader: {
-            ...live.shader,
-            activeShader: shaderId,
-            ...shaderOverrides,
-          },
-        };
-        const eng = engineRef.current;
-        if (!eng) return null;
-        const res = eng.benchmarkBuildAndRender(next);
-        setHistory((prev) => pushHistory(prev, next));
-        return res;
-      },
-      setPoseCase: (caseId: 'neutral' | 'walk' | 'run' | 'elbow_flex' | 'knee_flex') => {
-        const next = structuredClone(getLiveConfig());
-        next.rig.customJoints = structuredClone(DEFAULT_CUSTOM_JOINTS);
-        let animTime = 0;
-        if (caseId === 'neutral') {
-          next.rig.pose = 'neutral';
-          next.rig.animation = 'none';
-          next.rig.isPlaying = false;
-        } else if (caseId === 'walk') {
-          next.rig.pose = 'neutral';
-          next.rig.animation = 'walk';
-          next.rig.isPlaying = true;
-          animTime = 0.25;
-        } else if (caseId === 'run') {
-          next.rig.pose = 'neutral';
-          next.rig.animation = 'run';
-          next.rig.isPlaying = true;
-          animTime = 0.18;
-        } else if (caseId === 'elbow_flex') {
-          next.rig.pose = 'custom';
-          next.rig.animation = 'none';
-          next.rig.isPlaying = false;
-          next.rig.customJoints.upperArmL = { x: -18, y: 0, z: 14 };
-          next.rig.customJoints.upperArmR = { x: -18, y: 0, z: -14 };
-          next.rig.customJoints.forearmL = { x: -82, y: 0, z: 0 };
-          next.rig.customJoints.forearmR = { x: -82, y: 0, z: 0 };
-        } else if (caseId === 'knee_flex') {
-          next.rig.pose = 'custom';
-          next.rig.animation = 'none';
-          next.rig.isPlaying = false;
-          next.rig.customJoints.thighL = { x: -32, y: 0, z: 2 };
-          next.rig.customJoints.thighR = { x: 18, y: 0, z: -2 };
-          next.rig.customJoints.shinL = { x: 78, y: 0, z: 0 };
-          next.rig.customJoints.shinR = { x: 52, y: 0, z: 0 };
-        }
-        const eng = engineRef.current;
-        if (eng) {
-          eng.updateCharacter(next);
-          eng.setAnimTimeImmediate(animTime);
-        }
-        setHistory((prev) => pushHistory(prev, next));
-        return { caseId, animTime };
-      },
-    };
-    (window as unknown as Record<string, unknown>).__POLYFORGE_TEST__ = api;
-  }, [config, viewport]);
+  useStudioTestHarness({
+    getEngine: () => engineRef.current,
+    getConfig: () => configRef.current,
+    getViewport: () => viewportRef.current,
+    commitConfig: (next) => setHistory((prev) => pushHistory(prev, next)),
+  });
 
-  // Persist state cleanly with debounce
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      savePersistedState({
-        version: 1,
-        theme,
-        inspectorWidth,
-        inspectorOpen,
-        openAccordions,
-        character: config,
-        viewport,
-        locks,
-        customPresets,
-        shortcuts,
-      });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [
+  usePersistedStudioState({
+    version: SCHEMA_VERSION,
     theme,
     inspectorWidth,
     inspectorOpen,
     openAccordions,
-    config,
+    character: config,
     viewport,
     locks,
     customPresets,
     shortcuts,
-  ]);
-
-  // Resizable right panel drag handlers
-  useEffect(() => {
-    const onMove = (e: MouseEvent) => {
-      if (!resizingRef.current) return;
-      const nextW = Math.min(520, Math.max(290, window.innerWidth - e.clientX));
-      setInspectorWidth(nextW);
-    };
-    const onUp = () => {
-      resizingRef.current = false;
-      document.body.style.cursor = '';
-    };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-    };
-  }, []);
+  });
 
   const updateConfig = useCallback((updater: (prev: CharacterConfig) => CharacterConfig) => {
     setHistory((prev) => {
@@ -319,7 +167,10 @@ export default function App() {
 
   const handleRandomizeSection = useCallback(
     (section: LockableSection) => {
-      const salt = `${config.seed}-${Date.now() % 100000}`;
+      // Each click advances a session counter, so the result is deterministic
+      // for a given seed/edit sequence instead of depending on wall-clock time.
+      const revision = randomizeRevisionRef.current++;
+      const salt = `${config.seed}:section:${section}:${revision}`;
       setHistory((prev) =>
         pushHistory(prev, randomizeCharacter(prev.present, salt, locks, section))
       );
@@ -337,8 +188,13 @@ export default function App() {
 
   const handleApplyPreset = useCallback(
     (preset: CharacterPreset) => {
-      setHistory((prev) => pushHistory(prev, structuredClone(preset.config)));
-      showNotice(`Preset carregado: ${preset.name}`);
+      const validated = parseCharacterPreset(preset);
+      if (!validated) {
+        showNotice('Preset inválido: configuração ausente ou incompatível.');
+        return;
+      }
+      setHistory((prev) => pushHistory(prev, validated.config));
+      showNotice(`Preset carregado: ${validated.name}`);
     },
     [showNotice]
   );
@@ -346,7 +202,7 @@ export default function App() {
   const handleSaveCustomPreset = useCallback(
     (name: string) => {
       const item: CharacterPreset = {
-        id: `custom_${Date.now()}`,
+        id: createPresetId(),
         name,
         description: `Seed ${config.seed}`,
         artStyle: config.artStyle,
@@ -366,47 +222,40 @@ export default function App() {
 
   const handleImportJson = useCallback(
     (jsonText: string) => {
-      try {
-        const parsed = JSON.parse(jsonText) as { config?: CharacterConfig } | CharacterConfig;
-        const loaded = 'config' in parsed && parsed.config ? parsed.config : (parsed as CharacterConfig);
-        if (!loaded || !loaded.body || !loaded.head) {
-          showNotice('Arquivo JSON inválido para personagem PolyForge.');
-          return;
-        }
-        setHistory((prev) => pushHistory(prev, enforceCompatibility(loaded)));
-        showNotice(`Personagem importado (${loaded.seed || 'JSON'}).`);
-      } catch {
-        showNotice('Não foi possível ler o arquivo JSON.');
+      const loaded = parseCharacterJson(jsonText);
+      if (!loaded) {
+        showNotice('Arquivo JSON inválido para personagem PolyForge.');
+        return;
       }
+      setHistory((prev) => pushHistory(prev, loaded));
+      showNotice(`Personagem importado (${loaded.seed}).`);
     },
     [showNotice]
   );
 
   const handleToggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light';
-      // Gently align default neutral studio backdrop if user hasn't picked a custom color
-      setViewport((vp) => {
-        if (vp.backgroundColor === '#EAECEF' && next === 'dark') {
-          return { ...vp, backgroundColor: '#191D24' };
-        }
-        if (vp.backgroundColor === '#191D24' && next === 'light') {
-          return { ...vp, backgroundColor: '#EAECEF' };
-        }
-        return vp;
-      });
-      return next;
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    // Gently align the neutral studio backdrop unless the user picked a custom color.
+    setViewport((vp) => {
+      if (vp.backgroundColor === '#EAECEF' && nextTheme === 'dark') {
+        return { ...vp, backgroundColor: '#191D24' };
+      }
+      if (vp.backgroundColor === '#191D24' && nextTheme === 'light') {
+        return { ...vp, backgroundColor: '#EAECEF' };
+      }
+      return vp;
     });
-  }, []);
+  }, [theme]);
 
-  const handleToggleAccordion = useCallback((id: string) => {
+  const handleToggleAccordion = useCallback((id: AccordionId) => {
     setOpenAccordions((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   }, []);
 
   const handleExpandCollapseAll = useCallback((expand: boolean) => {
-    setOpenAccordions(expand ? ALL_ACCORDIONS : []);
+    setOpenAccordions(expand ? [...ACCORDION_IDS] : []);
   }, []);
 
   const handleToggleLock = useCallback((key: string) => {
@@ -419,26 +268,14 @@ export default function App() {
 
   const handleChangeShader = useCallback(
     (shader: ShaderId) => {
-      updateConfig((prev) => ({
-        ...prev,
-        materials:
-          shader === 'retro_ps1'
-            ? { ...prev.materials, textureResolution: 128, textureFilter: 'nearest' }
-            : shader === 'retro_n64'
-            ? { ...prev.materials, textureResolution: 128, textureFilter: 'linear' }
-            : prev.artStyle === 'highpoly' && (prev.shader.activeShader === 'retro_ps1' || prev.shader.activeShader === 'retro_n64')
-            ? { ...prev.materials, textureResolution: 512, textureFilter: 'linear' }
-            : prev.materials,
-        shader: {
-          ...prev.shader,
-          activeShader: shader,
-          outlineEnabled: shader === 'outline' ? true : shader === 'retro_ps1' || shader === 'retro_n64' ? false : prev.shader.outlineEnabled,
-          ps1VertexSnap: shader === 'retro_ps1' ? Math.max(0.45, prev.shader.ps1VertexSnap) : prev.shader.ps1VertexSnap,
-          ps1AffineWarp: shader === 'retro_ps1' ? Math.max(0.32, prev.shader.ps1AffineWarp) : prev.shader.ps1AffineWarp,
-          dithering: shader === 'retro_ps1' ? Math.max(0.5, prev.shader.dithering) : shader === 'pixelart' ? Math.max(0.35, prev.shader.dithering) : 0,
-          posterize: shader === 'retro_ps1' ? (prev.shader.posterize > 0 ? prev.shader.posterize : 12) : 0,
-        },
-      }));
+      updateConfig((prev) => ({ ...prev, ...resolveShaderSelection(prev, shader) }));
+    },
+    [updateConfig]
+  );
+
+  const handleApplyPalette = useCallback(
+    (palette: ColorPalette) => {
+      updateConfig((prev) => applyColorPalette(prev, palette));
     },
     [updateConfig]
   );
@@ -468,24 +305,14 @@ export default function App() {
   );
 
   const handleQuickExport = useCallback(
-    (format: 'glb' | 'obj' | 'json' | 'png' | 'atlas') => {
-      void handleExport({
-        format,
-        targetEngine: 'blender',
-        includeRig: format === 'glb',
-        includeAnimations: format === 'glb',
-        includeTextures: true,
-        mergeMeshes: false,
-        consolidateMaterials: true,
-        scale: 1,
-        lodLevel: 'high',
-        optimizeGeometry: true,
-        pngTransparent: true,
-        pngResolution: 1024,
-        fileName: config.seed || 'polyforge-character',
+    (format: QuickExportFormat) => {
+      void handleExport(
+        createQuickExportOptions(format, resolveExportFileName(undefined, config.seed))
+      ).catch((error: unknown) => {
+        showNotice(error instanceof Error ? error.message : 'Falha inesperada na exportação.');
       });
     },
-    [config.seed, handleExport]
+    [config.seed, handleExport, showNotice]
   );
 
   const handleToggleFullscreen = useCallback(() => {
@@ -498,73 +325,21 @@ export default function App() {
     }
   }, []);
 
-  // Global Keyboard Shortcuts (safely ignores inputs/textareas/selects)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isEditable =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-
-      if (e.key === 'Escape') {
-        setExportModalOpen(false);
-        setShortcutsModalOpen(false);
-        return;
-      }
-
-      if (isEditable) return;
-
-      const key = e.key.toLowerCase();
-      const mod = e.ctrlKey || e.metaKey;
-
-      if (mod && key === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          setHistory((prev) => redoHistory(prev));
-        } else {
-          setHistory((prev) => undoHistory(prev));
-        }
-        return;
-      }
-
-      if (mod && key === shortcuts.savePreset) {
-        e.preventDefault();
-        handleSaveCustomPreset(`Preset ${config.seed}`);
-        return;
-      }
-
-      if (mod && key === shortcuts.exportAsset) {
-        e.preventDefault();
-        setExportModalOpen(true);
-        return;
-      }
-
-      if (mod || e.altKey) return;
-
-      if (key === shortcuts.frame) {
-        e.preventDefault();
-        handleFrame();
-      } else if (key === shortcuts.randomize) {
-        e.preventDefault();
-        handleRandomizeAll();
-      } else if (key === shortcuts.wireframe) {
-        e.preventDefault();
-        setViewport((vp) => ({ ...vp, wireframe: !vp.wireframe }));
-      } else if (key === shortcuts.grid) {
-        e.preventDefault();
-        setViewport((vp) => ({ ...vp, showGrid: !vp.showGrid }));
-      } else if (key === shortcuts.toggleUi) {
-        e.preventDefault();
-        setUiHidden((prev) => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [config.seed, handleFrame, handleRandomizeAll, handleSaveCustomPreset, shortcuts]);
+  useKeyboardShortcuts(shortcuts, {
+    closeOverlays: () => {
+      setExportModalOpen(false);
+      setShortcutsModalOpen(false);
+    },
+    undo: () => setHistory((prev) => undoHistory(prev)),
+    redo: () => setHistory((prev) => redoHistory(prev)),
+    savePreset: () => handleSaveCustomPreset(`Preset ${config.seed}`),
+    openExport: () => setExportModalOpen(true),
+    frame: handleFrame,
+    randomize: handleRandomizeAll,
+    toggleWireframe: () => setViewport((vp) => ({ ...vp, wireframe: !vp.wireframe })),
+    toggleGrid: () => setViewport((vp) => ({ ...vp, showGrid: !vp.showGrid })),
+    toggleUi: () => setUiHidden((prev) => !prev),
+  });
 
   return (
     <div
@@ -657,14 +432,8 @@ export default function App() {
         {!uiHidden && inspectorOpen && (
           <>
             <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Redimensionar painel de propriedades"
-              onMouseDown={() => {
-                resizingRef.current = true;
-                document.body.style.cursor = 'col-resize';
-              }}
-              className="w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#2563EB]/30 transition-colors z-10"
+              {...separatorProps}
+              className="w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#2563EB]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] transition-colors z-10"
             />
             <div
               style={{ width: `${inspectorWidth}px` }}
@@ -687,7 +456,9 @@ export default function App() {
                 onSaveCustomPreset={handleSaveCustomPreset}
                 onDeleteCustomPreset={handleDeleteCustomPreset}
                 onImportJson={handleImportJson}
+                onApplyPalette={handleApplyPalette}
                 onUpdateViewport={handleUpdateViewport}
+                onChangeShader={handleChangeShader}
                 onOpenExportModal={() => setExportModalOpen(true)}
                 onQuickExportFormat={handleQuickExport}
               />

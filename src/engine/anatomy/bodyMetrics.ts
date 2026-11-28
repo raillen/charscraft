@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
+import { clamp } from '../../core/math';
 
 export interface BodyMetrics {
   totalHeight: number;
@@ -44,10 +45,6 @@ export interface BodyLandmarks {
   kneeR: THREE.Vector3;
   ankleL: THREE.Vector3;
   ankleR: THREE.Vector3;
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
 }
 
 /**

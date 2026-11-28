@@ -506,7 +506,7 @@ export function createContinuousLegGeometry(params: {
     socketBoneIdx: BONE_INDEX.hips,
     socketY,
     socketBlendSpan: capH * 1.1,
-    socketMaxWeight: 0.24,
+    socketMaxWeight: 0.82,
   });
 
   return geo;

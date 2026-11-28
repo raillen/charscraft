@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import {
   CharacterConfig,
-  GenderPresentation,
   HairTextureType,
   HeadParams,
   HeadwearId,
@@ -385,7 +384,7 @@ export function createConformingHairCapGeometry(
 
     // Subtle longitudinal sculpted hair-flow ridges (zero chaotic noise)
     const flowAngle = Math.atan2(sx, sz);
-    const flowRidge = Math.sin(flowAngle * 10 + partShift * 3.0) * radius * 0.006 * edgeSoft * (1 - sy * 0.7);
+    const flowRidge = Math.sin(flowAngle * 16 + partShift * 3.0) * radius * 0.01 * edgeSoft * (1 - sy * 0.7);
 
     let offset: number;
     if (isRim) {

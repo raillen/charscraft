@@ -266,3 +266,27 @@ export function createParallelTransportHairLockGeometry(
   geo.computeVertexNormals();
   return geo;
 }
+
+/**
+ * Builds a sculptural flattened crescent/ribbon hair lock swept along a
+ * CatmullRomCurve3. Unlike round TubeGeometry sausages, ribbon locks have a
+ * crisp arched lens profile that tapers cleanly to a styled tip.
+ */
+export function createHairLockGeometry(
+  points: THREE.Vector3[],
+  baseWidth: number,
+  tipWidth: number,
+  style: ArtStyleId,
+  polyDensity: number,
+  thicknessRatio = 0.48
+): THREE.BufferGeometry {
+  return createParallelTransportHairLockGeometry({
+    points,
+    baseWidth,
+    tipWidth,
+    style,
+    polyDensity,
+    thicknessRatio,
+    rootTaper: 0.12,
+  });
+}

@@ -1,0 +1,97 @@
+{
+  "schema": "polyforge-baseline/1",
+  "focus": "accessory fitting, torso skinning, skirt collision, hair and cape secondary motion",
+  "generatorVersion": 3,
+  "unitTests": {
+    "passed": 87,
+    "failed": 0
+  },
+  "renderer": {
+    "viewport": "software WebGL",
+    "note": "Metrics describe the captured browser session; they are not an isolated performance comparison."
+  },
+  "cases": {
+    "chestSkirtWalk": {
+      "preset": "preset_urban_fem",
+      "camera": "threeQuarter",
+      "pose": "walk @ 0.28s",
+      "top": "tshirt",
+      "bottom": "skirt_long",
+      "hair": "long_straight",
+      "triangles": 32450,
+      "vertices": 36811,
+      "materials": 32,
+      "meshes": 94,
+      "drawCalls": 188,
+      "capture": "chest-skirt-walk.jpeg"
+    },
+    "pantsWalk": {
+      "preset": "preset_explorer_hq",
+      "camera": "side",
+      "pose": "walk @ 0.28s",
+      "top": "jacket",
+      "bottom": "cargo_pants",
+      "triangles": 34858,
+      "vertices": 43166,
+      "materials": 28,
+      "meshes": 109,
+      "drawCalls": 109,
+      "capture": "pants-walk.jpeg"
+    },
+    "capeRun": {
+      "preset": "preset_hq_knight",
+      "camera": "side",
+      "pose": "run @ 0.12s / 0.34s",
+      "back": "cape",
+      "triangles": 28211,
+      "vertices": 35326,
+      "materials": 28,
+      "meshes": 91,
+      "drawCalls": 91,
+      "captures": [
+        "cape-run-a.jpeg",
+        "cape-run-b.jpeg"
+      ]
+    },
+    "hairRun": {
+      "preset": "preset_urban_fem",
+      "camera": "side",
+      "pose": "run @ 0.12s / 0.28s",
+      "hair": "ponytail",
+      "bottom": "skirt_long",
+      "triangles": 32562,
+      "vertices": 36852,
+      "materials": 32,
+      "meshes": 96,
+      "drawCalls": 192,
+      "captures": [
+        "hair-run-a.jpeg",
+        "hair-run-b.jpeg"
+      ]
+    },
+    "skirtStandard": {
+      "preset": "preset_urban_fem",
+      "camera": "side",
+      "shader": "standard",
+      "pose": "run @ 0.28s",
+      "capture": "skirt-standard.jpeg"
+    }
+  },
+  "verified": [
+    "Top torso geometry is authored in rig-root rest space and stays at hip/chest height.",
+    "Torso, garment details, sleeves, pelvis and skirts follow the shared humanoid skeleton.",
+    "Skirt and cape materials resolve post-skinning collisions against thigh/shin capsules.",
+    "Long hair and cape deform from a fixed root with bounded damped secondary motion.",
+    "Hand Painted and Standard skirt paths render without browser console errors.",
+    "Body legs are filtered below pants, shorts and skirt hems; covered skin cannot flash through cloth.",
+    "Coats share skirt-style hem collision and secondary motion.",
+    "Capes use a curved back shell; belts are torso-skinned; headbands hug the cranial envelope.",
+    "Hair uses procedural strand grain and stronger sculpted flow ridges."
+  ],
+  "notClaimed": [
+    "Full simulation-grade cloth or hair.",
+    "Secondary-motion curves baked into exported GLB/glTF animations.",
+    "A complete visual remodel of every primitive-based asset.",
+    "Every asset has been fully remodeled; low-poly primitive reads remain in some styles."
+  ]
+}

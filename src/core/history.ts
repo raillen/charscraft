@@ -43,8 +43,12 @@ export function redoHistory<T>(stack: HistoryStack<T>): HistoryStack<T> {
   if (stack.future.length === 0) return stack;
   const next = stack.future[0];
   const newFuture = stack.future.slice(1);
+  const newPast = [...stack.past, structuredClone(stack.present)];
+  if (newPast.length > stack.maxSize) {
+    newPast.shift();
+  }
   return {
-    past: [...stack.past, structuredClone(stack.present)],
+    past: newPast,
     present: structuredClone(next),
     future: newFuture,
     maxSize: stack.maxSize,

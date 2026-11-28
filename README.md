@@ -50,25 +50,25 @@ bun run dev
 
 Abra [http://localhost:3000](http://localhost:3000). O script de desenvolvimento usa a porta 3000 e escuta em todas as interfaces de rede; não exponha o servidor a redes não confiáveis.
 
-O arquivo [`.env.example`](.env.example) documenta as variáveis `GEMINI_API_KEY` e `APP_URL` para os ambientes que necessitam delas. A geração geométrica analisada é local; não há indicação de que seja necessário chamar o Gemini a cada geração de personagem. Não coloque credenciais em arquivos versionados nem em código entregue ao navegador.
+O arquivo [`.env.example`](.env.example) documenta que a geração é totalmente local e não requer chaves de API. Não coloque credenciais em arquivos versionados nem em código entregue ao navegador.
 
 ### Comandos
 
 | Comando | Finalidade |
 | --- | --- |
 | `bun run dev` | Servidor de desenvolvimento |
-| `bun run lint` | Verificação de tipos com TypeScript |
+| `bun run lint` | Verificação de tipos com TypeScript (`strict`) |
+| `bun run typecheck` | Alias explícito para `tsc --noEmit` |
+| `bun run test` | Testes unitários com o runner Node + tsx |
 | `bun run build` | Build de produção em dist/ |
 | `bun run preview` | Visualizar o build localmente |
-| `bun run clean` | Limpar artefatos de build (shell compatível com rm) |
+| `bun run clean` | Limpar artefatos de build (`dist/`) |
 
-Os testes existentes podem ser executados com o runner Node e o tsx instalado nas dependências:
+Os testes cobrem determinismo do PRNG, locks, histórico, validação de schema, regras de configuração, geometria, skinning, shaders e cabelo:
 
 ```bash
-bunx tsx --test src/core/prng.test.ts src/core/history.test.ts
+bun run test
 ```
-
-O package.json ainda não declara um script `test`. Os comandos acima descrevem o fluxo previsto; não foram executados durante a elaboração desta documentação.
 
 ## Como utilizar
 
@@ -79,7 +79,7 @@ O package.json ainda não declara um script `test`. Os comandos acima descrevem 
 5. Inspecione o resultado em diferentes ângulos, materiais, iluminações e poses.
 6. Salve um preset ou exporte o personagem pelo menu Exportar.
 
-A seed reproduz a randomização sob a mesma versão do gerador, configuração de entrada e bloqueios. Para reprodução completa, conserve também o JSON do personagem e a revisão do código.
+A seed reproduz a randomização sob a mesma versão do gerador, configuração de entrada e bloqueios. A versão atual do gerador é **3**: cada módulo (corpo, cabeça, rosto, olhos, cabelo, roupa, calçado e acessórios) consome um stream de PRNG próprio derivado da seed, e o corpo/figurino são orientados por arquétipos de silhueta e temas de cor. Isso impede que mudar o cabelo altere as roupas, por exemplo. Para reprodução completa, conserve também o JSON do personagem (que registra `generatorVersion`) e a revisão do código.
 
 ## Exportação
 
@@ -98,24 +98,57 @@ O exportador oferece opções de escala, materiais, otimização de geometria e 
 
 ```text
 src/
-├── App.tsx                  # Estado, histórico e integração da interface
-├── components/              # Inspector, toolbar, viewport e exportação
+├── App.tsx                      # Composição da interface e integração dos hooks
+├── components/
+│   ├── inspector/               # Shell do inspetor + uma seção por accordion
+│   ├── controls/                # Primitivas de formulário (slider, cor, select...)
+│   ├── InspectorPanel.tsx       # Barrel de compatibilidade
+│   ├── InspectorControls.tsx    # Barrel de compatibilidade
+│   ├── TopToolbar.tsx
+│   ├── ViewportOverlay.tsx
+│   ├── ExportModal.tsx
+│   ├── ShortcutsModal.tsx
+│   └── ThumbnailIcon.tsx
+├── hooks/                       # useNotice, useInspectorResize, atalhos, persistência
+├── dev/
+│   └── studioTestHarness.ts     # Harness determinístico para regressão visual
 ├── core/
-│   ├── catalog.ts           # Catálogos, presets e valores padrão
-│   ├── prng.ts              # Seeds, randomização e compatibilidade
-│   ├── history.ts           # Undo/redo
-│   └── storage.ts           # Persistência local
+│   ├── catalog.ts               # Catálogos, presets e valores padrão
+│   ├── prng.ts                  # Seeds, streams por módulo e compatibilidade
+│   ├── archetypes.ts            # Arquétipos de silhueta e temas de figurino
+│   ├── schema.ts                # Validação de JSON/presets/estado persistido
+│   ├── configUpdate.ts          # Patches imutáveis, paletas e regras de shader
+│   ├── faceExpression.ts        # Expressão → boca/sobrancelha
+│   ├── exportDefaults.ts        # Opções padrão de exportação
+│   ├── history.ts               # Undo/redo
+│   ├── math.ts                  # clamp/arredondamento compartilhados
+│   └── storage.ts               # Persistência local
 ├── engine/
-│   ├── characterBuilder.ts  # Montagem modular e métricas corporais
-│   ├── geometryHelpers.ts    # Lofts e geometrias personalizadas
-│   ├── rigSystem.ts          # Hierarquia de ossos, poses e animações
-│   ├── shaderSystem.ts       # Materiais e shaders
-│   ├── textureGenerator.ts   # Texturas faciais e de tecido
-│   ├── viewportEngine.ts     # Câmeras, iluminação e renderização
-│   └── exporters.ts          # Exportação de assets
+│   ├── builders/                # Montagem por slot (corpo, cabeça, roupas, acessórios)
+│   ├── garments/                # Cobertura corporal e fitting de vestuário
+│   ├── geometry/                # Lofts, torso, membros, cabeça, olhos, mãos, sapatos
+│   ├── hair/                    # Casca craniana, mechas e estilos isolados
+│   ├── shaders/                 # GLSL, materiais, uniformes e contorno
+│   ├── textures/                # Face, tecido, bump e texturas de estúdio
+│   ├── anatomy/                 # Métricas, landmarks, superfície e skinning
+│   ├── characterBuilder.ts      # Orquestrador da montagem modular
+│   ├── geometryHelpers.ts       # Barrel de compatibilidade
+│   ├── rigSystem.ts             # Hierarquia de ossos, poses e animações
+│   ├── shaderSystem.ts          # Barrel de compatibilidade
+│   ├── textureGenerator.ts      # Barrel de compatibilidade
+│   ├── viewportEngine.ts        # Câmeras, iluminação e renderização
+│   ├── dispose.ts               # Liberação de geometrias/materiais
+│   ├── sceneStats.ts            # Contagem de malhas e materiais
+│   └── exporters.ts             # Exportação de assets
 └── types/
-    └── character.ts         # CharacterConfig e demais contratos
+    └── character.ts             # CharacterConfig e demais contratos
 ```
+
+Convenções principais:
+
+- `types/` é o contrato compartilhado; `core/` contém regras puras e serialização; `engine/` não importa componentes React.
+- Entradas externas (JSON importado, presets e `localStorage`) passam por `core/schema.ts` antes de chegar ao estado.
+- Barrels preservam caminhos históricos (`geometryHelpers`, `shaderSystem`, `textureGenerator`, `InspectorPanel`, `InspectorControls`), então módulos novos devem importar diretamente do arquivo específico.
 
 Fluxo de geração:
 
@@ -144,6 +177,16 @@ A próxima etapa é elevar a qualidade dos personagens sem perder a modularidade
 O diagnóstico técnico, as propostas de implementação, os trechos de código e os critérios de aceitação estão no **[Guia de melhorias e roadmap técnico](docs/GUIA_DE_MELHORIAS.md)**.
 
 Para contribuir, prefira alterações pequenas e verificáveis, preservando a compatibilidade com os estilos, presets, seeds e formatos existentes. Inclua capturas antes/depois e resultados dos testes relevantes nas pull requests.
+
+### Padrões de código
+
+- TypeScript em modo `strict`, com `noUnusedLocals` e `noUnusedParameters`; não use `any`.
+- Um componente ou módulo por arquivo, com nomes que descrevem a responsabilidade.
+- Funções puras para regras de domínio (`core/`) e efeitos isolados em hooks.
+- Toda entrada externa é validada em `core/schema.ts`; nunca presuma que o JSON do usuário tem todas as seções.
+- Recursos Three.js devem ser liberados (`geometry.dispose()`, `material.dispose()`) e texturas compartilhadas passam pelo cache central.
+- Preserve o determinismo: qualquer aleatoriedade usa `SeededRandom`, nunca `Math.random` no gerador.
+- `bun run lint`, `bun run test` e `bun run build` devem passar antes de abrir um PR.
 
 ## Licença
 

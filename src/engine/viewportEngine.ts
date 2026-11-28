@@ -15,7 +15,11 @@ import {
   SceneLightState,
   updateShaderUniformsOnTree,
 } from './shaderSystem';
-import { createContactShadowTexture } from './textureGenerator';
+import { createContactShadowTexture, disposeTextureCache } from './textureGenerator';
+import { disposeObject3D } from './dispose';
+import { computeMeshStats } from './sceneStats';
+import { applySecondaryMotion, createMotionState, hairMotionTarget, stepHairMotion } from './secondaryMotion';
+import { updateRegisteredClothCollisions } from './garments/clothCollision';
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -65,6 +69,7 @@ export class StudioViewportEngine {
 
   private lastTickMs = 0;
   private animTime = 0;
+  private motionState = createMotionState();
   private lightState: SceneLightState = {
     keyDir: DEFAULT_SCENE_LIGHT_STATE.keyDir.clone(),
     keyColor: DEFAULT_SCENE_LIGHT_STATE.keyColor.clone(),
@@ -85,6 +90,14 @@ export class StudioViewportEngine {
 
   private onStatsCallback: (stats: ModelStats) => void;
   private resizeObserver: ResizeObserver;
+
+  private readonly handleContextLost = (event: Event): void => {
+    event.preventDefault();
+  };
+
+  private readonly handleContextRestored = (): void => {
+    this.requestRender();
+  };
 
   constructor(
     container: HTMLElement,
@@ -115,7 +128,7 @@ export class StudioViewportEngine {
     this.lastH = h;
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialViewport.shadowsEnabled;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
@@ -237,10 +250,9 @@ export class StudioViewportEngine {
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
 
-    // Handle WebGL context loss cleanly
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-    });
+    // Handle WebGL context loss and restore cleanly
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
     // ResizeObserver for split-pane resizing
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -265,6 +277,66 @@ export class StudioViewportEngine {
 
   public getCurrentConfig(): CharacterConfig {
     return this.currentConfig;
+  }
+
+  /** Read-only development inspection of mesh ownership and current world bounds. */
+  public inspectRig(): Array<{
+    name: string;
+    type: string;
+    material: string;
+    color?: string;
+    parent?: string;
+    vertices: number;
+    hasMap: boolean;
+    bindY: number;
+    bindX: number;
+    geometryY: [number, number];
+    geometryX: [number, number];
+    geometryZ: [number, number];
+    secondaryFlex?: number;
+    slot?: string;
+    min: [number, number, number];
+    max: [number, number, number];
+  }> {
+    this.character.rig.root.updateMatrixWorld(true);
+    const rows: ReturnType<StudioViewportEngine['inspectRig']> = [];
+    this.character.rig.root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || object.userData.isOutline) return;
+      const box = new THREE.Box3().setFromObject(object);
+      const material = Array.isArray(object.material) ? object.material[0] : object.material;
+      let parent: THREE.Object3D | null = object;
+      let slot: string | undefined;
+      while (parent) {
+        if (typeof parent.userData.moduleSlot === 'string') slot = parent.userData.moduleSlot;
+        parent = parent.parent;
+      }
+      rows.push({
+        name: object.name,
+        type: object.type,
+        material: material.type,
+        color: material instanceof THREE.MeshStandardMaterial
+          ? `#${material.color.getHexString()}`
+          : material instanceof THREE.ShaderMaterial && material.uniforms.uColor?.value instanceof THREE.Color
+            ? `#${material.uniforms.uColor.value.getHexString()}`
+            : undefined,
+        parent: object.parent?.name || object.parent?.type,
+        vertices: object.geometry.attributes.position?.count ?? 0,
+        hasMap: Boolean(material instanceof THREE.ShaderMaterial ? material.uniforms.uHasMap?.value : material instanceof THREE.MeshStandardMaterial && material.map),
+        bindY: object instanceof THREE.SkinnedMesh ? object.bindMatrix.elements[13] : 0,
+        bindX: object instanceof THREE.SkinnedMesh ? object.bindMatrix.elements[12] : 0,
+        geometryX: (() => {
+          object.geometry.computeBoundingBox();
+          return [object.geometry.boundingBox?.min.x ?? 0, object.geometry.boundingBox?.max.x ?? 0];
+        })(),
+        geometryY: (() => [object.geometry.boundingBox?.min.y ?? 0, object.geometry.boundingBox?.max.y ?? 0])(),
+        geometryZ: (() => [object.geometry.boundingBox?.min.z ?? 0, object.geometry.boundingBox?.max.z ?? 0])(),
+        secondaryFlex: typeof object.userData.secondaryFlex === 'number' ? object.userData.secondaryFlex : undefined,
+        slot,
+        min: box.min.toArray(),
+        max: box.max.toArray(),
+      });
+    });
+    return rows;
   }
 
   public getRendererInfo(): {
@@ -302,8 +374,15 @@ export class StudioViewportEngine {
   }
 
   public setAnimTimeImmediate(timeSec: number): void {
-    this.animTime = timeSec;
-    this.evaluatePoseNow();
+    this.animTime = Math.max(0, timeSec);
+    this.motionState = createMotionState();
+    const steps = Math.min(240, Math.ceil(this.animTime * 60));
+    for (let i = 1; i <= steps; i++) {
+      const t = (i / steps) * this.animTime;
+      const target = hairMotionTarget(this.currentConfig, t);
+      stepHairMotion(this.motionState, target.x, target.z, 1 / 60);
+    }
+    this.evaluatePoseNow(0);
     updateShaderUniformsOnTree(
       this.character.rig.root,
       this.currentConfig.shader,
@@ -320,6 +399,7 @@ export class StudioViewportEngine {
     stats: ModelStats;
   } {
     this.currentConfig = config;
+    this.motionState = createMotionState();
     const t0 = performance.now();
     this.character.rebuildAll(config, this.currentViewport.wireframe);
     this.evaluatePoseNow();
@@ -330,33 +410,7 @@ export class StudioViewportEngine {
     gl.finish?.();
     const t2 = performance.now();
 
-    let triangles = 0;
-    let vertices = 0;
-    let meshes = 0;
-    const materialIds = new Set<string>();
-    this.character.rig.root.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && !obj.userData.isOutline) {
-        meshes++;
-        const g = obj.geometry;
-        if (g.index) {
-          triangles += Math.floor(g.index.count / 3);
-        } else if (g.attributes.position) {
-          triangles += Math.floor(g.attributes.position.count / 3);
-        }
-        if (g.attributes.position) {
-          vertices += g.attributes.position.count;
-        }
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) materialIds.add(mat.uuid);
-      }
-    });
-    const stats: ModelStats = {
-      triangles,
-      vertices,
-      materials: materialIds.size,
-      meshes,
-      drawCalls: meshes + (config.shader.outlineEnabled ? meshes : 0),
-    };
+    const stats = computeMeshStats(this.character.rig.root, config.shader.outlineEnabled);
     this.onStatsCallback(stats);
     return {
       buildTimeMs: Math.round((t1 - t0) * 100) / 100,
@@ -549,7 +603,7 @@ export class StudioViewportEngine {
     }
   }
 
-  private evaluatePoseNow(): void {
+  private evaluatePoseNow(motionDt = 1 / 60): void {
     const r = this.currentConfig.rig;
     const botStyle = this.currentConfig.bottom.style;
     const isSkirt = botStyle === 'skirt_short' || botStyle === 'skirt_long' || botStyle === 'dress_skirt';
@@ -566,6 +620,16 @@ export class StudioViewportEngine {
       r.customJoints,
       extraArmOutward
     );
+    applySecondaryMotion(
+      this.character.rig,
+      this.currentConfig,
+      this.character.metrics,
+      this.motionState,
+      this.animTime,
+      motionDt
+    );
+    updateRegisteredClothCollisions(this.character.rig.root, this.character.rig, this.character.metrics);
+    this.character.rig.root.updateMatrixWorld(true);
   }
 
   private needsContinuousLoop(): boolean {
@@ -618,7 +682,7 @@ export class StudioViewportEngine {
       const dt = Math.min(0.1, Math.max(0.001, (now - this.lastTickMs) / 1000));
       this.lastTickMs = now;
       this.animTime += dt * this.currentConfig.rig.animationSpeed;
-      this.evaluatePoseNow();
+      this.evaluatePoseNow(dt);
       updateShaderUniformsOnTree(
         this.character.rig.root,
         this.currentConfig.shader,
@@ -713,35 +777,9 @@ export class StudioViewportEngine {
   }
 
   private emitStats(): void {
-    let triangles = 0;
-    let vertices = 0;
-    let meshes = 0;
-    const materialIds = new Set<string>();
-
-    this.character.rig.root.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && !obj.userData.isOutline) {
-        meshes++;
-        const g = obj.geometry;
-        if (g.index) {
-          triangles += Math.floor(g.index.count / 3);
-        } else if (g.attributes.position) {
-          triangles += Math.floor(g.attributes.position.count / 3);
-        }
-        if (g.attributes.position) {
-          vertices += g.attributes.position.count;
-        }
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) materialIds.add(mat.uuid);
-      }
-    });
-
-    this.onStatsCallback({
-      triangles,
-      vertices,
-      materials: materialIds.size,
-      meshes,
-      drawCalls: meshes + (this.currentConfig.shader.outlineEnabled ? meshes : 0),
-    });
+    this.onStatsCallback(
+      computeMeshStats(this.character.rig.root, this.currentConfig.shader.outlineEnabled)
+    );
   }
 
   public async captureScreenshotPng(transparent: boolean, resolution = 1024): Promise<Blob | null> {
@@ -790,11 +828,16 @@ export class StudioViewportEngine {
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
     this.resizeObserver.disconnect();
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.controls.dispose();
     this.character.dispose();
+    disposeObject3D(this.contactShadow);
+    disposeObject3D(this.shadowCatcher);
     this.gridHelper.dispose();
     this.axesHelper.dispose();
     this.envTexture?.dispose();
+    disposeTextureCache();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

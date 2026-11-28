@@ -32,6 +32,11 @@ test('SeededRandom reproduces identical sequences for identical seeds', () => {
   }
 });
 
+test('SeededRandom.pick rejects an empty pool', () => {
+  const rng = new SeededRandom('EMPTY-POOL');
+  assert.throws(() => rng.pick([]), /non-empty/);
+});
+
 test('randomizeCharacter is strictly deterministic for a given seed', () => {
   const c1 = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, 'PF-DETERMINISTIC-01');
   const c2 = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, 'PF-DETERMINISTIC-01');
@@ -49,6 +54,46 @@ test('randomizeCharacter respects section and property locks', () => {
   assert.equal(randomized.body.skinColor, DEFAULT_CHARACTER_CONFIG.body.skinColor);
   assert.equal(randomized.top.primaryColor, DEFAULT_CHARACTER_CONFIG.top.primaryColor);
   assert.equal(randomized.seed, 'PF-LOCKED-99');
+});
+
+test('locking one section does not shift the other module streams', () => {
+  const seed = 'PF-STREAM-INDEPENDENCE';
+  const full = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, seed);
+  const hairLocked = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, seed, { hair: true });
+
+  assert.deepEqual(full.head, hairLocked.head);
+  // Face/eyes keep intentional color links to the locked hair color, so compare
+  // the non-color features that must stay stream-independent.
+  assert.equal(full.face.freckles, hairLocked.face.freckles);
+  assert.equal(full.face.scar, hairLocked.face.scar);
+  assert.equal(full.face.makeup, hairLocked.face.makeup);
+  assert.equal(full.face.facialHair, hairLocked.face.facialHair);
+  assert.equal(full.eyes.eyeStyle, hairLocked.eyes.eyeStyle);
+  assert.equal(full.eyes.eyeScale, hairLocked.eyes.eyeScale);
+  assert.equal(full.eyes.expression, hairLocked.eyes.expression);
+  assert.deepEqual(full.top, hairLocked.top);
+  assert.deepEqual(full.bottom, hairLocked.bottom);
+  assert.deepEqual(full.footwear, hairLocked.footwear);
+  // Headwear is intentionally constrained by hairstyle volume; the remaining
+  // accessory slots must be stream-independent.
+  assert.equal(full.accessories.eyewear, hairLocked.accessories.eyewear);
+  assert.equal(full.accessories.neckwear, hairLocked.accessories.neckwear);
+  assert.equal(full.accessories.back, hairLocked.accessories.back);
+  assert.equal(full.accessories.hands, hairLocked.accessories.hands);
+  assert.equal(full.accessories.facewear, hairLocked.accessories.facewear);
+  assert.equal(full.accessories.earrings, hairLocked.accessories.earrings);
+  assert.equal(full.accessories.belt, hairLocked.accessories.belt);
+  assert.deepEqual(hairLocked.hair, DEFAULT_CHARACTER_CONFIG.hair);
+});
+
+test('section-only randomization matches the same section of a full randomization', () => {
+  const seed = 'PF-SECTION-MATCH';
+  const full = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, seed);
+  const hairOnly = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, seed, {}, 'hair');
+  const topOnly = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, seed, {}, 'top');
+
+  assert.deepEqual(full.hair, hairOnly.hair);
+  assert.deepEqual(full.top, topOnly.top);
 });
 
 test('randomizeCharacter strictly aligns clothing and accessories to gender', () => {

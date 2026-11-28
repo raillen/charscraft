@@ -6,6 +6,27 @@
 
 [Voltar ao README](../README.md)
 
+## 0. Status de implementação (28/11/2026)
+
+Esta seção registra o que já está no código e o que permanece no roadmap. A refatoração estrutural da mesma data preservou `CharacterConfig`, presets, locks, histórico, persistência e os pontos de entrada públicos.
+
+| Fase | Status | Evidência principal |
+| --- | --- | --- |
+| 0 — Baseline | Concluída | Métricas em `docs/baseline/`; harness determinístico em `src/dev/studioTestHarness.ts`; 87 testes |
+| 1 — Renderização limpa | Concluída | Ruído contínuo filtrado em `engine/shaders/glsl.ts`; trama automática removida em `engine/textures/fabric.ts`; efeitos PS1 isolados em `styledMaterial.ts`/`uniformSync.ts`; testes de `shaderSystem` |
+| 2 — Anatomia e skinning | Concluída | Lofts com `smoothProfile`/`hardRingIndices`; braços, pernas, torso, pélvis, mangas e saias compartilham o esqueleto; testes de flexão, espaço de repouso e exportação |
+| 3 — Rosto e landmarks | Concluída | `anatomy/faceSurface.ts` + `anatomy/landmarks.ts`; olhos, sobrancelhas, boca, óculos e máscaras ancorados na superfície |
+| 4 — Cabelo e acessórios | Concluída | `hair/scalp.ts`, `hair/styles/*`, `hair/hairShells.ts`; afro coeso, cap conforme, encaixe de chapéus e máscaras faciais com tecido procedural e bainhas costuradas |
+| 5 — Vestuário e cobertura | Concluída (v1) | `garments/coverage.ts` + `fitting.ts`: pernas/mãos/torso/mangas filtrados por cobertura, perfis de torso por peça, abertura frontal real em jaqueta/casaco/colete, calça com cós/carcela/passantes. A topologia ainda compartilha o loft base |
+| 6 — Character DNA | Concluída (v1) | Streams independentes, arquétipos de silhueta, temas de cor, DNA visível na seed (`GENERATOR_VERSION = 3`); testes de lote, compatibilidade exaustiva de tops/bottoms e médias de silhueta |
+| 7 — Desempenho e exportação | Pendente | Exportação atual validada por testes; falta simplificação real de malha, LOD medido e round-trip GLB/glTF em ferramenta externa |
+
+A baseline das Fases 5/6 está em `docs/baseline/phase6-after.json`, com capturas em `docs/baseline/phase6/`. A rodada de movimento e acessórios está em `docs/baseline/motion-after.json`, com capturas em `docs/baseline/motion/` e 87 testes de unidade. Ela corrige o torso/peito no espaço global, o skinning de torso/pélvis/mangas/saias, a colisão de saia/capa com as pernas, a cobertura de pernas sob calças/shorts e o movimento secundário de cabelo/capa. Cada correção também passa por lotes visuais aleatórios registrados em `docs/baseline/random-qc/`.
+
+Os links de linha das seções seguintes apontam para a revisão original do diagnóstico. Após a refatoração e a geração v3, os módulos foram divididos: `geometryHelpers` → `engine/geometry/*`; `characterBuilder` → `engine/builders/*`; `hairstyles` → `engine/hair/styles/*`; `textureGenerator` → `engine/textures/*`; `shaderSystem` → `engine/shaders/*`. Os barrels mantêm os caminhos antigos.
+
+**Regra de avanço:** cada fase deve ser validada visualmente antes da próxima. As Fases 5 e 6 estão concluídas em primeira versão; a rodada de movimento também foi validada. A próxima etapa é a Fase 7 (desempenho/exportação) e o refinamento visual dos geradores de vestuário. A física de cabelo/capa é secundária e procedural; não é simulação completa nem curvas gravadas no GLB.
+
 ## 1. Objetivo e estratégia
 
 Elevar o modo High Quality Low Poly a um padrão de personagens estilizados de jogos indie, mantendo a geração procedural em Three.js, a personalização modular e a exportação. A opção de permanecer 100% procedural, sem assets externos ou Blender no pipeline, é a estratégia proposta para esta etapa; não é uma limitação intrínseca do projeto.
@@ -396,6 +417,8 @@ Usar Neon para implementação geométrica e análise visual, Argon como revisor
 
 ## 15. Limites da revisão
 
-Este documento consolida a análise estática dos arquivos do repositório e as observações das cinco capturas fornecidas. Não foram executados build, testes, benchmark de GPU, navegador ou exportação nesta análise. Os trechos de código são orientações e protótipos, não patches validados. As fases devem ser implementadas e verificadas incrementalmente.
+Este documento consolidou originalmente a análise estática dos arquivos do repositório e as observações das cinco capturas fornecidas. Na revisão de 28/11/2026, build, testes de unidade e um smoke test no navegador foram executados; os resultados estão registrados em `docs/baseline/` e no README. Ainda não há benchmark de GPU controlado nem round-trip GLB/glTF em Blender/Godot nesta máquina.
 
-**Primeira ação recomendada:** registrar a baseline, executar os testes de isolamento do Hand Painted e das texturas, corrigir o vazamento de vertex snapping e comparar as capturas. Só então iniciar a migração de geometria e skinning.
+Os trechos de código das seções 5–11 são orientações e protótipos, não patches prontos. As fases devem ser implementadas e verificadas incrementalmente, com capturas antes/depois nas mesmas condições.
+
+**Primeira ação recomendada a partir daqui:** revisar visualmente as capturas das Fases 5 e 6 em `docs/baseline/phase6/`. Com a aprovação, iniciar a Fase 7 (consolidação de meshes, LOD real e round-trip GLB/glTF) e refinar a topologia dedicada de camiseta/moletom/jaqueta.

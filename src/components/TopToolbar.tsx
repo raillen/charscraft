@@ -145,7 +145,8 @@ export const TopToolbar: React.FC<TopToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleInspector}
-          title="Ocultar ou exibir painel (H)"
+          aria-pressed={inspectorOpen}
+          title="Ocultar ou exibir painel de propriedades"
           aria-label={inspectorOpen ? 'Recolher painel direito' : 'Expandir painel direito'}
           className={`p-1.5 rounded transition-colors ${
             inspectorOpen

@@ -31,9 +31,37 @@ import {
   ScarStyle,
   ShoeStyleId,
   TopStyleId,
-  TorsoShape,
 } from '../types/character';
 import { ART_STYLES, COLOR_PALETTES, GENDER_ITEM_POOLS, SKIN_TONES } from './catalog';
+import { ARCHETYPE_LABELS, ARCHETYPE_POOL, ARCHETYPE_PROFILES, THEME_POOL } from './archetypes';
+import type { OutfitTheme, SilhouetteArchetype } from './archetypes';
+import { clamp, round2 } from './math';
+
+/**
+ * Version of the procedural generator. Seed reproducibility is guaranteed only
+ * within the same version.
+ *
+ * v2 introduced independent per-module PRNG streams; v3 adds silhouette
+ * archetypes and coordinated outfit themes.
+ */
+export const GENERATOR_VERSION = 3;
+
+export interface CharacterDna {
+  archetype: SilhouetteArchetype;
+  archetypeLabel: string;
+  theme: OutfitTheme;
+}
+
+/** Resolves the silhouette archetype and outfit theme encoded by a seed. */
+export function resolveCharacterDna(seed: string): CharacterDna {
+  const archetype = new SeededRandom(`${seed}:archetype`).pick(ARCHETYPE_POOL);
+  const theme = new SeededRandom(`${seed}:theme`).pick(THEME_POOL);
+  return {
+    archetype,
+    archetypeLabel: ARCHETYPE_LABELS[archetype],
+    theme,
+  };
+}
 
 /**
  * Deterministic FNV-1a 32-bit string hash -> unsigned integer seed.
@@ -74,6 +102,9 @@ export class SeededRandom {
   }
 
   pick<T>(items: readonly T[]): T {
+    if (items.length === 0) {
+      throw new Error('SeededRandom.pick requires a non-empty array');
+    }
     return items[Math.floor(this.next() * items.length)];
   }
 
@@ -109,10 +140,6 @@ const HAIR_COLORS = [
 ];
 
 const EYE_COLORS = ['#2E6F95', '#3B2820', '#4A7C59', '#6B4E71', '#C98A2E', '#253237', '#3A86FF'];
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function isLocked(locks: LocksMap, key: string, section: LockableSection): boolean {
   return Boolean(locks[section] || locks[`${section}.${key}`]);
@@ -238,8 +265,24 @@ export function randomizeCharacter(
   locks: LocksMap = {},
   onlySection?: LockableSection
 ): CharacterConfig {
-  const rng = new SeededRandom(`${seed}:${onlySection ?? 'all'}`);
-  const palette = rng.pick(COLOR_PALETTES);
+  // Independent PRNG streams per module: changing hair draws can no longer
+  // shift clothing/accessory values for the same seed.
+  const paletteRng = new SeededRandom(`${seed}:palette`);
+  const styleRng = new SeededRandom(`${seed}:artStyle`);
+  const bodyRng = new SeededRandom(`${seed}:body`);
+  const headRng = new SeededRandom(`${seed}:head`);
+  const faceRng = new SeededRandom(`${seed}:face`);
+  const eyesRng = new SeededRandom(`${seed}:eyes`);
+  const hairRng = new SeededRandom(`${seed}:hair`);
+  const topRng = new SeededRandom(`${seed}:top`);
+  const bottomRng = new SeededRandom(`${seed}:bottom`);
+  const footwearRng = new SeededRandom(`${seed}:footwear`);
+  const accessoriesRng = new SeededRandom(`${seed}:accessories`);
+
+  const { archetype, theme } = resolveCharacterDna(seed);
+  const profile = ARCHETYPE_PROFILES[archetype];
+  const themePalettes = COLOR_PALETTES.filter((palette) => theme.paletteIds.includes(palette.id));
+  const palette = paletteRng.pick(themePalettes.length > 0 ? themePalettes : COLOR_PALETTES);
 
   const shouldUpdate = (section: LockableSection) =>
     (!onlySection || onlySection === section) && !locks[section];
@@ -251,39 +294,39 @@ export function randomizeCharacter(
 
   // 1. Art style
   if (shouldUpdate('artStyle') && onlySection === 'artStyle') {
-    const style = rng.pick(ART_STYLES);
+    const style = styleRng.pick(ART_STYLES);
     next.artStyle = style.id;
   }
 
   // 2. Body
   if (shouldUpdate('body')) {
+    const rng = bodyRng;
     const gender = rng.pick<GenderPresentation>(['feminine', 'masculine', 'feminine', 'masculine', 'neutral']);
-    const age = rng.pick<AgeGroup>(['child', 'teen', 'adult', 'adult', 'elder']);
+    const age =
+      profile.ageBias === 'youthful'
+        ? rng.pick<AgeGroup>(['child', 'teen'])
+        : profile.ageBias === 'elder'
+          ? 'elder'
+          : rng.pick<AgeGroup>(['teen', 'adult', 'adult', 'adult', 'elder']);
     const ageHeightBase = age === 'child' ? 0.78 : age === 'teen' ? 0.93 : age === 'elder' ? 0.96 : 1.02;
     const ageHeadBase = age === 'child' ? 1.24 : age === 'teen' ? 1.1 : 1.03;
 
     const effectiveGender = pickOrKeep(locks, 'body', 'gender', current.body.gender, gender);
     next.body.gender = effectiveGender;
     next.body.age = pickOrKeep(locks, 'body', 'age', current.body.age, age);
-    next.body.height = pickOrKeep(locks, 'body', 'height', current.body.height, round2(ageHeightBase + rng.range(-0.06, 0.12)));
-    next.body.weight = pickOrKeep(locks, 'body', 'weight', current.body.weight, round2(effectiveGender === 'feminine' ? rng.range(0.84, 1.08) : rng.range(0.88, 1.18)));
-    next.body.musculature = pickOrKeep(locks, 'body', 'musculature', current.body.musculature, round2(effectiveGender === 'masculine' ? rng.range(0.35, 0.85) : effectiveGender === 'feminine' ? rng.range(0.1, 0.32) : rng.range(0.2, 0.5)));
-    next.body.build = pickOrKeep(locks, 'body', 'build', current.body.build, round2(rng.range(0.28, 0.72)));
-    next.body.headRatio = pickOrKeep(locks, 'body', 'headRatio', current.body.headRatio, round2(ageHeadBase + rng.range(-0.06, 0.1)));
-    next.body.armLength = pickOrKeep(locks, 'body', 'armLength', current.body.armLength, round2(rng.range(0.94, 1.06)));
-    next.body.legLength = pickOrKeep(locks, 'body', 'legLength', current.body.legLength, round2(rng.range(0.94, 1.1)));
-    next.body.shoulderWidth = pickOrKeep(locks, 'body', 'shoulderWidth', current.body.shoulderWidth, round2(effectiveGender === 'masculine' ? rng.range(1.04, 1.22) : effectiveGender === 'feminine' ? rng.range(0.84, 0.96) : rng.range(0.94, 1.08)));
-    next.body.hipWidth = pickOrKeep(locks, 'body', 'hipWidth', current.body.hipWidth, round2(effectiveGender === 'feminine' ? rng.range(1.04, 1.18) : effectiveGender === 'masculine' ? rng.range(0.88, 1.0) : rng.range(0.94, 1.06)));
+    next.body.height = pickOrKeep(locks, 'body', 'height', current.body.height, round2(ageHeightBase + profile.height + rng.range(-0.05, 0.1)));
+    next.body.weight = pickOrKeep(locks, 'body', 'weight', current.body.weight, round2((effectiveGender === 'feminine' ? rng.range(0.84, 1.08) : rng.range(0.88, 1.18)) + profile.weight));
+    next.body.musculature = pickOrKeep(locks, 'body', 'musculature', current.body.musculature, round2((effectiveGender === 'masculine' ? rng.range(0.35, 0.85) : effectiveGender === 'feminine' ? rng.range(0.1, 0.32) : rng.range(0.2, 0.5)) + profile.musculature));
+    next.body.build = pickOrKeep(locks, 'body', 'build', current.body.build, round2(rng.range(0.28, 0.72) + profile.build));
+    next.body.headRatio = pickOrKeep(locks, 'body', 'headRatio', current.body.headRatio, round2(ageHeadBase + profile.head + rng.range(-0.05, 0.08)));
+    next.body.armLength = pickOrKeep(locks, 'body', 'armLength', current.body.armLength, round2(rng.range(0.94, 1.06) + profile.limb));
+    next.body.legLength = pickOrKeep(locks, 'body', 'legLength', current.body.legLength, round2(rng.range(0.94, 1.1) + profile.limb));
+    next.body.shoulderWidth = pickOrKeep(locks, 'body', 'shoulderWidth', current.body.shoulderWidth, round2((effectiveGender === 'masculine' ? rng.range(1.04, 1.22) : effectiveGender === 'feminine' ? rng.range(0.84, 0.96) : rng.range(0.94, 1.08)) + profile.shoulder));
+    next.body.hipWidth = pickOrKeep(locks, 'body', 'hipWidth', current.body.hipWidth, round2((effectiveGender === 'feminine' ? rng.range(1.04, 1.18) : effectiveGender === 'masculine' ? rng.range(0.88, 1.0) : rng.range(0.94, 1.06)) + profile.hip));
     next.body.handSize = pickOrKeep(locks, 'body', 'handSize', current.body.handSize, round2(effectiveGender === 'feminine' ? rng.range(0.88, 1.0) : rng.range(0.94, 1.12)));
     next.body.footSize = pickOrKeep(locks, 'body', 'footSize', current.body.footSize, round2(effectiveGender === 'feminine' ? rng.range(0.88, 1.0) : rng.range(0.96, 1.12)));
-    const torsoPool: TorsoShape[] =
-      effectiveGender === 'feminine'
-        ? ['balanced', 'pear', 'compact']
-        : effectiveGender === 'masculine'
-        ? ['athletic', 'broad', 'balanced']
-        : ['balanced', 'athletic', 'compact'];
-    next.body.torsoShape = pickOrKeep(locks, 'body', 'torsoShape', current.body.torsoShape, rng.pick(torsoPool));
-    next.body.posture = pickOrKeep(locks, 'body', 'posture', current.body.posture, rng.pick<PostureType>(['upright', 'heroic', 'relaxed', 'upright']));
+    next.body.torsoShape = pickOrKeep(locks, 'body', 'torsoShape', current.body.torsoShape, rng.pick(profile.torsos));
+    next.body.posture = pickOrKeep(locks, 'body', 'posture', current.body.posture, rng.pick<PostureType>(profile.postures));
     next.body.skinColor = pickOrKeep(locks, 'body', 'skinColor', current.body.skinColor, rng.pick(SKIN_TONES));
   }
 
@@ -291,6 +334,7 @@ export function randomizeCharacter(
 
   // 3. Head
   if (shouldUpdate('head')) {
+    const rng = headRng;
     const shapes: HeadShape[] =
       next.artStyle === 'voxel'
         ? ['blocky', 'square']
@@ -310,10 +354,14 @@ export function randomizeCharacter(
     next.head.earSize = pickOrKeep(locks, 'head', 'earSize', current.head.earSize, round2(rng.range(0.85, 1.12)));
   }
 
-  const chosenHairColor = next.body.age === 'elder' ? '#D6D8DE' : rng.pick(HAIR_COLORS);
+  const randomHairColor = next.body.age === 'elder' ? '#D6D8DE' : hairRng.pick(HAIR_COLORS);
+  const chosenHairColor = locks.hair || locks['hair.primaryColor']
+    ? current.hair.primaryColor
+    : randomHairColor;
 
   // 4. Face Details
   if (shouldUpdate('face')) {
+    const rng = faceRng;
     const canHaveBeard = next.body.age !== 'child' && next.body.gender === 'masculine';
     const facialHair: FacialHairStyle = canHaveBeard
       ? (rng.pick(genderPool.facialHair) as FacialHairStyle)
@@ -329,6 +377,7 @@ export function randomizeCharacter(
 
   // 5. Eyes & Expressions
   if (shouldUpdate('eyes')) {
+    const rng = eyesRng;
     const eyePool: EyeStyle[] =
       next.artStyle === 'voxel'
         ? ['pixel', 'minimal', 'expressive']
@@ -358,6 +407,7 @@ export function randomizeCharacter(
 
   // 6. Hair (gender-aligned!)
   if (shouldUpdate('hair')) {
+    const rng = hairRng;
     next.hair.style = pickOrKeep(locks, 'hair', 'style', current.hair.style, rng.pick(genderPool.hair) as HairStyleId);
     next.hair.texture = pickOrKeep(locks, 'hair', 'texture', current.hair.texture, rng.pick<HairTextureType>(['straight', 'wavy', 'curly', 'coily']));
     next.hair.bangs = pickOrKeep(locks, 'hair', 'bangs', current.hair.bangs, rng.pick(genderPool.bangs) as BangsStyle);
@@ -371,6 +421,7 @@ export function randomizeCharacter(
 
   // 7. Top Clothing (gender-aligned!)
   if (shouldUpdate('top')) {
+    const rng = topRng;
     next.top.style = pickOrKeep(locks, 'top', 'style', current.top.style, rng.pick(genderPool.top) as TopStyleId);
     next.top.primaryColor = pickOrKeep(locks, 'top', 'primaryColor', current.top.primaryColor, palette.colors.topPrimary);
     next.top.secondaryColor = pickOrKeep(locks, 'top', 'secondaryColor', current.top.secondaryColor, palette.colors.topSecondary);
@@ -384,6 +435,7 @@ export function randomizeCharacter(
 
   // 8. Bottom Clothing (strictly gender-aligned + outfit compatibility!)
   if (shouldUpdate('bottom')) {
+    const rng = bottomRng;
     let bottomPool: readonly BottomStyleId[] = genderPool.bottom;
     if (next.top.style === 'overall_top') {
       bottomPool = ['overalls'];
@@ -401,6 +453,7 @@ export function randomizeCharacter(
 
   // 9. Footwear (gender-aligned!)
   if (shouldUpdate('footwear')) {
+    const rng = footwearRng;
     next.footwear.style = pickOrKeep(locks, 'footwear', 'style', current.footwear.style, rng.pick(genderPool.footwear) as ShoeStyleId);
     next.footwear.primaryColor = pickOrKeep(locks, 'footwear', 'primaryColor', current.footwear.primaryColor, palette.colors.shoePrimary);
     next.footwear.secondaryColor = pickOrKeep(locks, 'footwear', 'secondaryColor', current.footwear.secondaryColor, palette.colors.topSecondary);
@@ -411,6 +464,7 @@ export function randomizeCharacter(
 
   // 10. Accessories (strictly gender-aligned + clipping-avoidance constraints!)
   if (shouldUpdate('accessories')) {
+    const rng = accessoriesRng;
     const tallHair = ['high_bun', 'twin_buns', 'mohawk', 'curly_afro', 'pompadour'].includes(next.hair.style);
     const headwearCandidates = tallHair
       ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown')
@@ -486,11 +540,11 @@ export function applyArtStyleIdentity(config: CharacterConfig, styleId: ArtStyle
  */
 export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   const out = structuredClone(config);
-  out.body.height = Math.min(1.25, Math.max(0.72, out.body.height));
-  out.body.weight = Math.min(1.35, Math.max(0.7, out.body.weight));
-  out.body.headRatio = Math.min(1.45, Math.max(0.75, out.body.headRatio));
-  out.body.shoulderWidth = Math.min(1.35, Math.max(0.75, out.body.shoulderWidth));
-  out.body.hipWidth = Math.min(1.35, Math.max(0.75, out.body.hipWidth));
+  out.body.height = clampFinite(out.body.height, 0.72, 1.25, 1);
+  out.body.weight = clampFinite(out.body.weight, 0.7, 1.35, 1);
+  out.body.headRatio = clampFinite(out.body.headRatio, 0.75, 1.45, 1);
+  out.body.shoulderWidth = clampFinite(out.body.shoulderWidth, 0.75, 1.35, 1);
+  out.body.hipWidth = clampFinite(out.body.hipWidth, 0.75, 1.35, 1);
 
   if (out.top.style === 'overall_top' && out.bottom.style === 'dress_skirt') {
     out.bottom.style = 'overalls';
@@ -499,4 +553,10 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
     out.face.facialHair = 'none';
   }
   return out;
+}
+
+/** Clamps a numeric field and replaces NaN/Infinity with a safe default. */
+function clampFinite(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return clamp(value, min, max);
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowCounterClockwise, X } from '@phosphor-icons/react';
 import { DEFAULT_SHORTCUTS } from '../core/catalog';
 import { ShortcutMap } from '../types/character';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
   shortcuts,
   onUpdateShortcuts,
 }) => {
+  const dialogRef = useFocusTrap<HTMLDivElement>(isOpen);
   if (!isOpen) return null;
 
   return (
@@ -35,7 +37,7 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
       aria-labelledby="shortcuts-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
     >
-      <div className="w-full max-w-md rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white dark:bg-[#171A21] shadow-xl overflow-hidden">
+      <div ref={dialogRef} tabIndex={-1} className="w-full max-w-md rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white dark:bg-[#171A21] shadow-xl overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E5EA] dark:border-[#262B35]">
           <h2 id="shortcuts-modal-title" className="text-[14px] font-bold text-[#181A1F] dark:text-[#F1F3F5]">
             Atalhos de Teclado

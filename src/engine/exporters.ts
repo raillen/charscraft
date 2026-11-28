@@ -4,9 +4,11 @@ import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CharacterConfig, ExportOptions } from '../types/character';
+import { GENERATOR_VERSION } from '../core/prng';
 import { BodyMetrics, HumanoidRig, buildExportAnimationClips } from './rigSystem';
 import { MaterialSpec } from './shaderSystem';
 import { generateFacialAtlasCanvas } from './textureGenerator';
+import { disposeClonedMaterials } from './dispose';
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -161,6 +163,9 @@ export function prepareExportScene(
         }
         g.applyMatrix4(obj.matrixWorld);
         const nonIndexed = g.index ? g.toNonIndexed() : g;
+        if (nonIndexed !== g) {
+          g.dispose();
+        }
         if (!nonIndexed.attributes.uv) {
           const count = nonIndexed.attributes.position.count;
           nonIndexed.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
@@ -230,6 +235,7 @@ export async function exportCharacterAsset(params: {
   if (options.format === 'json') {
     const payload = {
       schema: 'polyforge-character-v1',
+      generatorVersion: GENERATOR_VERSION,
       exportedAt: new Date().toISOString(),
       seed: config.seed,
       config,
@@ -259,6 +265,7 @@ export async function exportCharacterAsset(params: {
   if (options.format === 'obj') {
     const exporter = new OBJExporter();
     const objText = exporter.parse(exportScene);
+    disposeClonedMaterials(exportScene);
     const blob = new Blob([objText], { type: 'text/plain;charset=utf-8' });
     triggerDownload(blob, `${safeBase}.obj`);
     return {
@@ -281,6 +288,7 @@ export async function exportCharacterAsset(params: {
     exporter.parse(
       exportScene,
       (result) => {
+        disposeClonedMaterials(exportScene);
         if (binary && result instanceof ArrayBuffer) {
           const blob = new Blob([result], { type: 'model/gltf-binary' });
           triggerDownload(blob, `${safeBase}.glb`);
@@ -298,6 +306,7 @@ export async function exportCharacterAsset(params: {
         });
       },
       (err) => {
+        disposeClonedMaterials(exportScene);
         resolve({
           success: false,
           message: `Erro na exportação ${options.format.toUpperCase()}: ${String(err)}`,

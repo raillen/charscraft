@@ -105,6 +105,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdateViewport({ wireframe: !viewport.wireframe })}
+              aria-pressed={viewport.wireframe}
             title="Alternar Wireframe (W)"
             aria-label="Alternar wireframe"
             className={`p-1.5 rounded-sm transition-colors ${
@@ -119,6 +120,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdateViewport({ showGrid: !viewport.showGrid })}
+              aria-pressed={viewport.showGrid}
             title="Alternar Grid (G)"
             aria-label="Alternar grid"
             className={`p-1.5 rounded-sm transition-colors ${
@@ -133,6 +135,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdateViewport({ showAxes: !viewport.showAxes })}
+              aria-pressed={viewport.showAxes}
             title="Exibir eixos XYZ"
             aria-label="Exibir eixos XYZ"
             className={`p-1.5 rounded-sm transition-colors ${
@@ -147,6 +150,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdateViewport({ autoRotate: !viewport.autoRotate })}
+              aria-pressed={viewport.autoRotate}
             title="Rotação automática"
             aria-label="Alternar rotação automática"
             className={`p-1.5 rounded-sm transition-colors ${
@@ -242,6 +246,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           <button
             type="button"
             onClick={() => onUpdateViewport({ transparentBg: !viewport.transparentBg })}
+              aria-pressed={viewport.transparentBg}
             title="Fundo transparente"
             className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded-sm ${
               viewport.transparentBg
