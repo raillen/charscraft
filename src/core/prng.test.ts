@@ -12,7 +12,7 @@ import { ART_STYLES, DEFAULT_CHARACTER_CONFIG, GENDER_ITEM_POOLS, isArtStyleAvai
 
 test('art styles keep Voxel selectable in UI but out of the random pool', () => {
   const ids = ART_STYLES.map((s) => s.id);
-  assert.deepEqual(ids, ['highpoly', 'voxel']);
+  assert.deepEqual(ids, ['highpoly', 'voxel', 'makehuman']);
   assert.equal(isArtStyleAvailable('highpoly'), true);
   assert.equal(isArtStyleAvailable('voxel'), true);
   assert.equal(ART_STYLES.find((s) => s.id === 'voxel')?.inRandomPool, false);

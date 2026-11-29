@@ -3,6 +3,7 @@ import { StyleRules } from '../../core/styleRules';
 import { BodyMetrics } from '../anatomy/bodyMetrics';
 import { FaceLandmarks } from '../anatomy/landmarks';
 import { HumanoidRig } from '../rigSystem';
+import { ModuleBuildContext } from '../builders/context';
 
 /**
  * Engine-side contract of a style pack. The assembly orchestrator and the
@@ -20,4 +21,9 @@ export interface StyleModule {
   createRig(): HumanoidRig;
   computeMetrics(config: CharacterConfig): BodyMetrics;
   computeFaceLandmarks(config: CharacterConfig, headRadius: number): FaceLandmarks;
+  /** Optional: place canonical bones on the style's own anatomy (rest pose). */
+  placeRig?(rig: HumanoidRig, metrics: BodyMetrics, config: CharacterConfig): void;
+  /** Optional: own body/head mesh backends; shared builders used when absent. */
+  buildBody?(ctx: ModuleBuildContext): void;
+  buildHead?(ctx: ModuleBuildContext): void;
 }

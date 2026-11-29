@@ -85,6 +85,17 @@ export const ART_STYLES: Array<{
     available: true,
     inRandomPool: false,
   },
+  {
+    id: 'makehuman',
+    label: 'MakeHuman Realista',
+    shortLabel: 'MakeHuman',
+    description: 'Malha-base hm08 + morphs CC0 do MakeHuman; rig, cabelo e roupa compartilhados pelo contrato de estilo.',
+    defaultShader: 'standard',
+    defaultTexRes: 512,
+    defaultFilter: 'linear',
+    available: true,
+    inRandomPool: false,
+  },
 ];
 
 export function isArtStyleAvailable(id: ArtStyleId): boolean {
@@ -984,6 +995,23 @@ export const BUILTIN_PRESETS: CharacterPreset[] = [
       seed: 'PF-PLUS-01',
       body: { ...DEFAULT_CHARACTER_CONFIG.body, gender: 'neutral', height: 1.0, weight: 1.3, musculature: 0.15, bodyFat: 0.95, build: 0.8, shoulderWidth: 1.05, hipWidth: 1.2, torsoShape: 'compact', posture: 'relaxed', skinColor: '#E0AC69' },
       hair: { ...DEFAULT_CHARACTER_CONFIG.hair, style: 'short_curly', primaryColor: '#4A2C1D' },
+      top: { ...DEFAULT_CHARACTER_CONFIG.top, style: 'tshirt', primaryColor: '#2C5E80', pattern: 'solid' },
+      bottom: { ...DEFAULT_CHARACTER_CONFIG.bottom, style: 'shorts', primaryColor: '#37474F', pattern: 'solid' },
+      footwear: { ...DEFAULT_CHARACTER_CONFIG.footwear, style: 'sneakers' },
+      accessories: { ...DEFAULT_CHARACTER_CONFIG.accessories, headwear: 'none', back: 'none', neckwear: 'none' },
+      shader: { ...DEFAULT_CHARACTER_CONFIG.shader, activeShader: 'standard', lightIntensity: 1.1 },
+    }),
+  },
+  {
+    id: 'preset_makehuman',
+    name: 'MakeHuman Realista',
+    description: 'Corpo realista hm08 com morphs CC0 (músculo/gordura), rig canônico e roupa/cabelo compartilhados.',
+    artStyle: 'makehuman',
+    config: makePresetConfig({
+      artStyle: 'makehuman',
+      seed: 'PF-MH-01',
+      body: { ...DEFAULT_CHARACTER_CONFIG.body, gender: 'masculine', height: 1.05, weight: 1.05, musculature: 0.7, bodyFat: 0.18, shoulderWidth: 1.1, skinColor: '#D99B6C' },
+      hair: { ...DEFAULT_CHARACTER_CONFIG.hair, style: 'short_curly', primaryColor: '#2A1D14' },
       top: { ...DEFAULT_CHARACTER_CONFIG.top, style: 'tshirt', primaryColor: '#2C5E80', pattern: 'solid' },
       bottom: { ...DEFAULT_CHARACTER_CONFIG.bottom, style: 'shorts', primaryColor: '#37474F', pattern: 'solid' },
       footwear: { ...DEFAULT_CHARACTER_CONFIG.footwear, style: 'sneakers' },

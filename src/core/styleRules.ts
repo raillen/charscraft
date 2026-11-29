@@ -86,9 +86,30 @@ export const VOXEL_RULES: StyleRules = {
   },
 };
 
+export const MAKEHUMAN_RULES: StyleRules = {
+  id: 'makehuman',
+  baseMeshPreview: false,
+  restoreHiResOnLeaveRetro: true,
+  blocky: false,
+  headShapePool: () => ['oval'],
+  eyeStylePool: () => ['expressive', 'minimal', 'determined'],
+  eyebrowStylePool: (gender) =>
+    gender === 'feminine' ? ['arched', 'natural', 'thin'] : ['natural', 'thick', 'arched'],
+  applyIdentity: (next) => {
+    next.materials.textureResolution = 512;
+    next.materials.textureFilter = 'linear';
+    next.materials.polyDensity = 1.0;
+    next.shader.activeShader = 'standard';
+    next.shader.aoStrength = 0.5;
+    if (next.eyes.eyeStyle === 'pixel') next.eyes.eyeStyle = 'expressive';
+    if (next.eyes.eyebrowStyle === 'pixel') next.eyes.eyebrowStyle = 'natural';
+  },
+};
+
 const STYLE_RULES: Record<ArtStyleId, StyleRules> = {
   highpoly: HIGH_POLY_RULES,
   voxel: VOXEL_RULES,
+  makehuman: MAKEHUMAN_RULES,
 };
 
 export function getStyleRules(id: ArtStyleId): StyleRules {

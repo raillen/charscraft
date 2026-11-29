@@ -116,7 +116,8 @@ export class ModularCharacterAssembly {
     this.metrics = style.computeMetrics(initialConfig);
     this.faceLandmarks = style.computeFaceLandmarks(initialConfig, this.metrics.headRadius);
     this.lastWireframe = wireframe;
-    resetRigToRestPose(this.rig, this.metrics);
+    if (style.placeRig) style.placeRig(this.rig, this.metrics, initialConfig);
+    else resetRigToRestPose(this.rig, this.metrics);
     this.rebuildAll(initialConfig, wireframe);
   }
 
@@ -190,7 +191,8 @@ export class ModularCharacterAssembly {
       }
 
       // Bind all new/updated SkinnedMeshes in canonical rest pose with fresh boneInverses
-      resetRigToRestPose(this.rig, this.metrics);
+      if (style.placeRig) style.placeRig(this.rig, this.metrics, config);
+      else resetRigToRestPose(this.rig, this.metrics);
 
       if (needBody) {
         this.buildBody(config, wireframe);
@@ -253,10 +255,16 @@ export class ModularCharacterAssembly {
   }
 
   private buildBody(config: CharacterConfig, wireframe: boolean): void {
-    buildBody(this.createBuildContext(config, wireframe));
+    const mod = getStyleModule(config.artStyle);
+    const ctx = this.createBuildContext(config, wireframe);
+    if (mod.buildBody) mod.buildBody(ctx);
+    else buildBody(ctx);
   }
   private buildHead(config: CharacterConfig, wireframe: boolean): void {
-    buildHead(this.createBuildContext(config, wireframe));
+    const mod = getStyleModule(config.artStyle);
+    const ctx = this.createBuildContext(config, wireframe);
+    if (mod.buildHead) mod.buildHead(ctx);
+    else buildHead(ctx);
   }
   private buildHair(config: CharacterConfig, wireframe: boolean): void {
     buildHair(this.createBuildContext(config, wireframe));

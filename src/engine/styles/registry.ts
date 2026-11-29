@@ -1,5 +1,6 @@
 import { ArtStyleId } from '../../types/character';
 import { highpolyStyle } from './highpoly';
+import { makehumanStyle } from './makehuman';
 import { StyleModule } from './types';
 import { voxelStyle } from './voxel';
 
@@ -10,6 +11,7 @@ import { voxelStyle } from './voxel';
 const STYLE_MODULES: Record<ArtStyleId, StyleModule> = {
   highpoly: highpolyStyle,
   voxel: voxelStyle,
+  makehuman: makehumanStyle,
 };
 
 export function getStyleModule(id: ArtStyleId): StyleModule {

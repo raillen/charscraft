@@ -8,7 +8,7 @@ export type AssetCategoryId =
   | 'weapon'
   | 'prop';
 
-export type ArtStyleId = 'highpoly' | 'voxel';
+export type ArtStyleId = 'highpoly' | 'voxel' | 'makehuman';
 
 export type GenderPresentation = 'feminine' | 'neutral' | 'masculine';
 export type AgeGroup = 'child' | 'teen' | 'adult' | 'elder';

@@ -1,8 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ART_STYLES, DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import { getStyleRules } from '../../core/styleRules';
+import { setRawProvider } from './makehuman/data';
 import { getStyleModule, listStyleModules } from './registry';
+
+setRawProvider({
+  base: () => readFileSync(join(process.cwd(), 'assets/makehuman/base.obj'), 'utf8'),
+  target: (suffix) => {
+    try {
+      return readFileSync(join(process.cwd(), 'assets/makehuman/targets', suffix), 'utf8');
+    } catch {
+      return null;
+    }
+  },
+});
 
 test('every catalog art style has a style module with matching rules', () => {
   const moduleIds = listStyleModules().map((m) => m.id).sort();
