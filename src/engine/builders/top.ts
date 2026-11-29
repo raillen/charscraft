@@ -108,6 +108,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       depth: m.torsoDepth + silhouette.depth,
       neckRadius: neckR,
       musculature: config.body.musculature * (1 - top.fit * 0.5),
+      bodyFat: config.body.bodyFat,
       torsoShape: config.body.torsoShape,
       gender: config.body.gender,
       isClothing: true,

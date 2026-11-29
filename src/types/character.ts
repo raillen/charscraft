@@ -170,6 +170,7 @@ export interface BodyParams {
   height: number; // 0.72 - 1.25
   weight: number; // 0.7 - 1.35
   musculature: number; // 0 - 1
+  bodyFat: number; // 0 - 1 (lean to plus-size: belly/softness)
   build: number; // 0 - 1 (slim to sturdy)
   headRatio: number; // 0.75 - 1.45
   armLength: number; // 0.8 - 1.2

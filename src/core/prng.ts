@@ -321,6 +321,11 @@ export function randomizeCharacter(
     next.body.weight = pickOrKeep(locks, 'body', 'weight', current.body.weight, round2((effectiveGender === 'feminine' ? rng.range(0.84, 1.08) : rng.range(0.88, 1.18)) + profile.weight));
     next.body.musculature = pickOrKeep(locks, 'body', 'musculature', current.body.musculature, round2((effectiveGender === 'masculine' ? rng.range(0.35, 0.85) : effectiveGender === 'feminine' ? rng.range(0.1, 0.32) : rng.range(0.2, 0.5)) + profile.musculature));
     next.body.build = pickOrKeep(locks, 'body', 'build', current.body.build, round2(rng.range(0.28, 0.72) + profile.build));
+    // Occasionally produce clearly plus-size or lean/muscular builds so the random
+    // population spans the full silhouette range, not just average bodies.
+    const fatRoll = rng.range(0, 1);
+    const bodyFatBase = fatRoll > 0.82 ? rng.range(0.7, 1.0) : fatRoll < 0.2 ? rng.range(0.02, 0.2) : rng.range(0.2, 0.5);
+    next.body.bodyFat = pickOrKeep(locks, 'body', 'bodyFat', current.body.bodyFat, round2(bodyFatBase));
     next.body.headRatio = pickOrKeep(locks, 'body', 'headRatio', current.body.headRatio, round2(ageHeadBase + profile.head + rng.range(-0.05, 0.08)));
     next.body.armLength = pickOrKeep(locks, 'body', 'armLength', current.body.armLength, round2(rng.range(0.94, 1.06) + profile.limb));
     next.body.legLength = pickOrKeep(locks, 'body', 'legLength', current.body.legLength, round2(rng.range(0.94, 1.1) + profile.limb));
@@ -574,6 +579,7 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   const out = structuredClone(config);
   out.body.height = clampFinite(out.body.height, 0.72, 1.25, 1);
   out.body.weight = clampFinite(out.body.weight, 0.7, 1.35, 1);
+  out.body.bodyFat = clampFinite(out.body.bodyFat, 0, 1, 0.25);
   out.body.headRatio = clampFinite(out.body.headRatio, 0.75, 1.45, 1);
   out.body.shoulderWidth = clampFinite(out.body.shoulderWidth, 0.75, 1.35, 1);
   out.body.hipWidth = clampFinite(out.body.hipWidth, 0.75, 1.35, 1);

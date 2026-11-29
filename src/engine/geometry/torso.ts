@@ -18,6 +18,7 @@ export function createTorsoGeometry(params: {
   depth: number;
   neckRadius: number;
   musculature: number;
+  bodyFat?: number;
   torsoShape: TorsoShape;
   gender: GenderPresentation;
   isClothing?: boolean;
@@ -35,6 +36,7 @@ export function createTorsoGeometry(params: {
     depth,
     neckRadius,
     musculature,
+    bodyFat = 0.25,
     torsoShape,
     gender,
     isClothing = false,
@@ -66,9 +68,15 @@ export function createTorsoGeometry(params: {
   const isMasc = gender === 'masculine';
 
   const sq = isMasc ? 0.18 : isFem ? 0.09 : 0.14;
-  const pecBump = isMasc ? musculature * 0.02 : musculature * 0.009;
+  const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
+  const pecBump = isMasc ? musculature * 0.024 : musculature * 0.009;
   const bustAmt = isFem ? (isClothing ? depth * 0.16 : depth * 0.2) : 0;
   const waistTaper = isFem ? 0.95 : isMasc ? 1.0 : 0.97;
+  // Plus-size belly: a soft forward volume centered below the ribcage; lean+muscular
+  // instead gets a subtle abdominal wall and wider lats for the V-taper.
+  const bellyBulge = isClothing ? fat * depth * 0.42 : fat * depth * 0.55;
+  const abWall = isClothing ? 0 : musculature * (1 - fat) * 0.012;
+  const latSpread = 1 + musculature * (1 - fat) * 0.06;
 
   const neckCollarRx = Math.max(neckRadius * (isClothing ? 1.28 : 1.12), chestW * 0.31);
   const neckCollarRz = Math.max(neckRadius * (isClothing ? 1.2 : 1.08), depth * 0.48);
@@ -116,23 +124,34 @@ export function createTorsoGeometry(params: {
       squareness: sq * 0.68,
       backIndent: isClothing ? 0 : 0.006,
     },
-    // Sculpted waist hollow
+    // Soft belly volume (plus-size) sitting low and forward; absent when lean.
+    {
+      y: height * 0.3,
+      rx: THREE.MathUtils.lerp(baseHipRx, waistW, 0.5) * (1 + fat * 0.16),
+      rz: depth * (0.86 + fat * 0.34),
+      zOffset: 0.004 + bellyBulge * 0.4,
+      squareness: sq * 0.6,
+      frontBulge: bellyBulge,
+      backIndent: isClothing ? 0.002 : 0.006 * (1 - fat * 0.6),
+    },
+    // Sculpted waist hollow (tight V when lean+muscular, soft when plus-size)
     {
       y: height * 0.4,
       rx: waistW * shapeMul.waist * waistTaper,
-      rz: depth * (isFem ? 0.82 : 0.87),
-      zOffset: 0.002,
+      rz: depth * (isFem ? 0.82 : 0.87) * (1 + fat * 0.2),
+      zOffset: 0.002 + bellyBulge * 0.25,
       squareness: sq * 0.65,
-      backIndent: isClothing ? 0.003 : 0.01,
+      frontBulge: bellyBulge * 0.5 + abWall,
+      backIndent: isClothing ? 0.003 : 0.01 * (1 - fat * 0.7),
     },
-    // Lower ribcage expansion
+    // Lower ribcage expansion with muscular lat spread
     {
       y: height * 0.57,
-      rx: THREE.MathUtils.lerp(waistW * waistTaper, chestW, 0.64) * shapeMul.chest,
+      rx: THREE.MathUtils.lerp(waistW * waistTaper, chestW, 0.64) * shapeMul.chest * latSpread,
       rz: depth * 0.95 + pecBump * 0.3,
       zOffset: 0.007,
       squareness: sq * 0.78,
-      frontBulge: bustAmt * 0.3,
+      frontBulge: bustAmt * 0.3 + abWall * 0.6,
       backIndent: isClothing ? 0.002 : 0.007,
     },
     // Bust / Pectoral apex

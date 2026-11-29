@@ -93,8 +93,9 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
     ageHeadMul;
 
   const weightMul = clamp(body.weight, 0.7, 1.35);
-  const weightTorso = Math.pow(weightMul, 0.72);
-  const weightLimb = Math.pow(weightMul, 0.62);
+  const fat = clamp(body.bodyFat ?? 0.25, 0, 1);
+  const weightTorso = Math.pow(weightMul, 0.72) * (1 + fat * 0.22);
+  const weightLimb = Math.pow(weightMul, 0.62) * (1 + fat * 0.16);
   const buildNorm = clamp(body.build, 0, 1);
   const buildMul = 0.9 + buildNorm * 0.2;
   const musc = clamp(body.musculature, 0, 1);
@@ -130,8 +131,11 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
     buildMul *
     genderWaist *
     shapeMul.waist *
-    (1 - musc * 0.06);
-  const waistW = clamp(rawWaistW, chestW * 0.62, chestW * 0.94);
+    (1 - musc * 0.1) *
+    (1 + fat * 0.42);
+  // Lean+muscular gets a tight V-taper waist; only clearly plus-size builds may let
+  // the belly exceed the chest (keeps slim bodies anatomically correlated).
+  const waistW = clamp(rawWaistW, chestW * 0.62, chestW * (0.94 + Math.max(0, fat - 0.45) * 0.6));
 
   const rawHipW =
     0.174 *
@@ -144,9 +148,9 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
   const hipW = clamp(rawHipW, waistW * 1.04, Math.max(chestW * 1.24, waistW * 1.38));
 
   const torsoDepth = clamp(
-    0.118 * weightTorso * buildMul * shapeMul.depth * (isFem ? 0.96 : 1.0),
+    0.118 * weightTorso * buildMul * shapeMul.depth * (isFem ? 0.96 : 1.0) * (1 + fat * 0.3),
     0.075,
-    chestW * 0.88
+    chestW * (0.88 + fat * 0.3)
   );
 
   // Gracefully proportioned neck tied to both head radius and shoulder width
@@ -162,16 +166,16 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
 
   const genderArm = isFem ? 0.86 : isMasc ? 1.02 : 0.94;
   const armRadius = clamp(
-    (0.045 + musc * 0.015) * weightLimb * buildMul * genderArm,
+    (0.045 + musc * 0.016 + fat * 0.012) * weightLimb * buildMul * genderArm,
     0.028,
     torsoDepth * 0.6
   );
 
   const genderLeg = isFem ? 0.95 : isMasc ? 0.99 : 0.96;
   const legRadius = clamp(
-    (0.064 + musc * 0.014) * weightLimb * buildMul * genderLeg,
+    (0.064 + musc * 0.015 + fat * 0.016) * weightLimb * buildMul * genderLeg,
     0.042,
-    hipW * 0.47
+    hipW * 0.5
   );
 
   // Seat upper-arm pivot cleanly inside the sloping deltoid yoke (avoids boxy shelf)

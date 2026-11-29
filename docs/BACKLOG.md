@@ -12,6 +12,11 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única); palma+4 dedos+polegar esculpidos
 - [ ] Tronco/torso (peito/cintura/quadril, continuidade com pescoço e braços)
 - [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear.
+- [x] **Novo parâmetro `bodyFat` (0–1)** + slider "Gordura corporal"; métricas aumentam cintura/quadril/profundidade e espessura de braços/pernas.
+- [x] **Morphs de torso**: barriga volumosa (plus-size) projetada para frente, parede abdominal e latíssimos (musculoso), cintura em V quando seco+musculoso.
+- [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.
+- [ ] Refinar morphs de braços/pernas (bíceps/tríceps/quadríceps/panturrilha) e continuidade ombro↔torso.
+- [ ] Colarinho/decote do tronco ainda marca degrau em algumas peças.
 
 ## Pendente — Cabelo
 

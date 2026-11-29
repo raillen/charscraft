@@ -45,6 +45,7 @@ export function buildBody(ctx: ModuleBuildContext): void {
       depth: m.torsoDepth,
       neckRadius: neckR,
       musculature: config.body.musculature,
+      bodyFat: config.body.bodyFat,
       torsoShape: config.body.torsoShape,
       gender: config.body.gender,
     });

@@ -71,6 +71,7 @@ export const BodySection: React.FC<BodySectionProps> = ({
     <SliderField label="Altura" value={value.height} min={0.72} max={1.25} defaultValue={DEFAULT_CHARACTER_CONFIG.body.height} onChange={(height) => onPatch({ height })} />
     <SliderField label="Peso" value={value.weight} min={0.7} max={1.35} defaultValue={DEFAULT_CHARACTER_CONFIG.body.weight} onChange={(weight) => onPatch({ weight })} />
     <SliderField label="Musculatura" value={value.musculature} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.musculature} onChange={(musculature) => onPatch({ musculature })} />
+    <SliderField label="Gordura corporal" value={value.bodyFat} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.bodyFat} onChange={(bodyFat) => onPatch({ bodyFat })} />
     <SliderField label="Porte físico" value={value.build} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.build} onChange={(build) => onPatch({ build })} />
     <SliderField label="Proporção da cabeça" value={value.headRatio} min={0.75} max={1.45} defaultValue={DEFAULT_CHARACTER_CONFIG.body.headRatio} onChange={(headRatio) => onPatch({ headRatio })} />
     <SliderField label="Largura dos ombros" value={value.shoulderWidth} min={0.75} max={1.35} defaultValue={DEFAULT_CHARACTER_CONFIG.body.shoulderWidth} onChange={(shoulderWidth) => onPatch({ shoulderWidth })} />
