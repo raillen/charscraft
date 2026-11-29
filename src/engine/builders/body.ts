@@ -139,6 +139,7 @@ export function buildBody(ctx: ModuleBuildContext): void {
           forearmLen: m.forearmLen,
           armRadius: m.armRadius,
           musculature: config.body.musculature,
+          bodyFat: config.body.bodyFat,
         });
         const armGeo =
           sleeveEndY === null ? armGeoRaw : filterArmForSleeve(armGeoRaw, sleeveEndY);
@@ -217,6 +218,8 @@ export function buildBody(ctx: ModuleBuildContext): void {
           thighLen: m.thighLen,
           shinLen: m.shinLen,
           legRadius: m.legRadius,
+          musculature: config.body.musculature,
+          bodyFat: config.body.bodyFat,
         });
         const legGeo = bottomLegCutoff === null
           ? legGeoRaw

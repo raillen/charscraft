@@ -15,8 +15,10 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Novo parâmetro `bodyFat` (0–1)** + slider "Gordura corporal"; métricas aumentam cintura/quadril/profundidade e espessura de braços/pernas.
 - [x] **Morphs de torso**: barriga volumosa (plus-size) projetada para frente, parede abdominal e latíssimos (musculoso), cintura em V quando seco+musculoso.
 - [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.
-- [ ] Refinar morphs de braços/pernas (bíceps/tríceps/quadríceps/panturrilha) e continuidade ombro↔torso.
-- [ ] Colarinho/decote do tronco ainda marca degrau em algumas peças.
+- [x] Morphs de braços/pernas — deltóide/bíceps/tríceps e quadríceps/panturrilha crescem com musculatura; gordura amacia o taper (sem tubo). `bodyFat`/`musculature` ligados a braços, pernas e mangas/calças.
+- [ ] Continuidade ombro↔torso (deltóide↔trapézio) e colarinho/decote sem degrau.
+- [ ] **Bordas de roupa serrilhadas**: cava do tank "rasgada" contra o deltóide e gola da camiseta em "dentes" — suavizar decote/cava (efeito colateral do bodyFit em sleeveless).
+- [ ] Acabamento do rosto (boca/nariz decalque duro, vinco mandíbula↔pescoço).
 
 ## Pendente — Cabelo
 

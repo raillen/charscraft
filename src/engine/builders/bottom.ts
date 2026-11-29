@@ -341,6 +341,8 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           thighLen: m.thighLen,
           shinLen: m.shinLen,
           legRadius: m.legRadius,
+          musculature: config.body.musculature,
+          bodyFat: config.body.bodyFat,
           isTrouser: true,
           trouserPad: legPad,
           isBaggy,

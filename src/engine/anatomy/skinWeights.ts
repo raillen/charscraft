@@ -165,6 +165,7 @@ export function createContinuousArmGeometry(params: {
   forearmLen: number;
   armRadius: number;
   musculature: number;
+  bodyFat?: number;
   isSleeve?: boolean;
   sleevePad?: number;
   forearmFraction?: number;
@@ -179,22 +180,27 @@ export function createContinuousArmGeometry(params: {
     forearmLen,
     armRadius,
     musculature,
+    bodyFat = 0.25,
     isSleeve = false,
     sleevePad = 0,
     forearmFraction = 1.0,
   } = params;
 
   const pad = isSleeve ? sleevePad : 0;
+  const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
+  const fatSoft = fat * armRadius * 0.18;
   const xOff = side * shoulderX;
   const elbowY = shoulderY - upperArmLen;
   const endY = elbowY - forearmLen * forearmFraction;
 
-  const deltoidR = armRadius * (1.06 + musculature * 0.14) + pad;
-  const bicepR = armRadius * (0.98 + musculature * 0.11) + pad;
-  const elbowR = armRadius * (isSleeve ? 0.9 : 0.82) + pad * 0.92;
-  const foreTopR = armRadius * (isSleeve ? 0.87 : 0.82) + pad * 0.86;
-  const foreMidR = armRadius * (isSleeve ? 0.82 : 0.76) + pad * 0.78;
-  const wristR = armRadius * (isSleeve ? 0.74 : 0.62) + pad * 0.64;
+  // Muscular arms get a pronounced deltoid/biceps peak; plus-size arms are uniformly
+  // soft with a reduced peak-to-wrist contrast (no tube look).
+  const deltoidR = armRadius * (1.06 + musculature * 0.2) + pad + fatSoft;
+  const bicepR = armRadius * (0.98 + musculature * 0.18) + pad + fatSoft;
+  const elbowR = armRadius * (isSleeve ? 0.9 : 0.82) + pad * 0.92 + fatSoft * 0.8;
+  const foreTopR = armRadius * (isSleeve ? 0.87 : 0.82) + pad * 0.86 + fatSoft * 0.7;
+  const foreMidR = armRadius * (isSleeve ? 0.82 : 0.76) + pad * 0.78 + fatSoft * 0.6;
+  const wristR = armRadius * (isSleeve ? 0.74 : 0.62) + pad * 0.64 + fatSoft * 0.35;
 
   const capH = deltoidR * 0.76;
   const elbowBand = Math.min(upperArmLen, forearmLen) * 0.12;
@@ -269,14 +275,16 @@ export function createContinuousArmGeometry(params: {
     }
   );
 
-  // Upper arm biceps/triceps shaft
+  // Upper arm biceps (anterior) / triceps (posterior) shaft with muscle definition.
   rings.push(
     {
       y: elbowY + upperArmLen * 0.46,
       rx: bicepR,
-      rz: bicepR * 1.04,
+      rz: bicepR * (1.04 + musculature * (1 - fat) * 0.1),
       xOffset: xOff,
       zOffset: armRadius * 0.03,
+      frontBulge: musculature * (1 - fat) * armRadius * 0.12,
+      backIndent: -musculature * (1 - fat) * armRadius * 0.08,
       squareness: 0.1,
     },
     {
@@ -342,6 +350,8 @@ export function createContinuousLegGeometry(params: {
   thighLen: number;
   shinLen: number;
   legRadius: number;
+  musculature?: number;
+  bodyFat?: number;
   isTrouser?: boolean;
   trouserPad?: number;
   isBaggy?: boolean;
@@ -357,6 +367,8 @@ export function createContinuousLegGeometry(params: {
     thighLen,
     shinLen,
     legRadius,
+    musculature = 0.4,
+    bodyFat = 0.25,
     isTrouser = false,
     trouserPad = 0,
     isBaggy = false,
@@ -365,15 +377,18 @@ export function createContinuousLegGeometry(params: {
   } = params;
 
   const pad = isTrouser ? trouserPad : 0;
+  const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
+  const musc = THREE.MathUtils.clamp(musculature, 0, 1);
+  const fatSoft = fat * legRadius * 0.16;
   const xOff = side * hipOffsetX;
   const socketY = hipY - 0.01;
   const kneeY = socketY - thighLen;
   const endY = kneeY - shinLen * shinFraction;
 
-  const upperThighR = legRadius * (isTrouser ? 1.08 : 1.09) + pad;
-  const midThighR = legRadius * (isBaggy ? 1.04 : isTrouser ? 0.97 : 0.96) + pad * 0.96;
-  const kneeR = legRadius * (isBaggy ? 0.95 : isTrouser ? 0.87 : 0.78) + pad * 0.9;
-  const calfR = legRadius * (isBaggy ? 0.94 : isTrouser ? 0.86 : 0.81) + pad * 0.84;
+  const upperThighR = legRadius * (isTrouser ? 1.08 : 1.09) + pad + fatSoft;
+  const midThighR = legRadius * (isBaggy ? 1.04 : isTrouser ? 0.97 : 0.96) + pad * 0.96 + fatSoft * 0.9;
+  const kneeR = legRadius * (isBaggy ? 0.95 : isTrouser ? 0.87 : 0.78) + pad * 0.9 + fatSoft * 0.6;
+  const calfR = legRadius * (isBaggy ? 0.94 : isTrouser ? 0.86 : 0.81 + musc * (1 - fat) * 0.08) + pad * 0.84 + fatSoft * 0.6;
   const ankleR =
     legRadius *
       (isTrouser ? (isJoggers ? 0.7 : 0.78) : 0.56) +
@@ -408,13 +423,13 @@ export function createContinuousLegGeometry(params: {
       zOffset: -legRadius * 0.03,
       squareness: 0.08,
     });
-    // Sculpted calf belly (slight posterior swell)
+    // Sculpted gastrocnemius calf belly (posterior swell grows with musculature).
     rings.push({
       y: endY + shinActual * 0.58,
       rx: calfR,
-      rz: calfR * (isTrouser ? 1.04 : 1.08),
+      rz: calfR * (isTrouser ? 1.04 : 1.08 + musc * (1 - fat) * 0.1),
       xOffset: xOff,
-      zOffset: isTrouser ? -legRadius * 0.04 : -legRadius * 0.09,
+      zOffset: isTrouser ? -legRadius * 0.04 : -legRadius * (0.09 + musc * (1 - fat) * 0.06),
       squareness: 0.1,
     });
   }
@@ -449,14 +464,15 @@ export function createContinuousLegGeometry(params: {
     }
   );
 
-  // Thigh shaft with quadriceps anterior fullness
+  // Thigh shaft with quadriceps anterior fullness (muscle) and soft fat volume.
   rings.push(
     {
       y: kneeY + thighLen * 0.44,
       rx: midThighR,
-      rz: midThighR * 1.05,
+      rz: midThighR * (1.05 + musc * (1 - fat) * 0.08),
       xOffset: xOff,
       zOffset: legRadius * 0.04,
+      frontBulge: musc * (1 - fat) * legRadius * 0.12,
       squareness: 0.11,
     },
     {
