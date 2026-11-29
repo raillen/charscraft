@@ -259,6 +259,11 @@ export interface HairParams {
   primaryColor: string;
   secondaryColor: string;
   highlights: number; // 0 - 1
+  /** Root→tip two-tone gradient strength (0 = solid, 1 = full secondary at tips). */
+  gradient: number; // 0 - 1
+  /** Accent streak (mechas) color blended into a subset of locks. */
+  streakColor: string;
+  streakAmount: number; // 0 - 1
 }
 
 export interface TopClothingParams {

@@ -5,8 +5,8 @@ import {
   createConformingHairCapGeometry,
   evaluateHairlineNy,
 } from '../scalp';
-import { createHairCardGeometry } from '../hairCardGeometry';
-import { resolveLockGradient, shadeHex } from '../palette';
+import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { blendHex, resolveLockGradient, shadeHex } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 
@@ -42,14 +42,13 @@ function addRecessedRootShadow(
 
 
 function addRadiatingCrownCards(ctx: HairStyleContext): void {
-  const { config, hs, r, vol, fit, hatScale, primary, secondary, hl, hTex, poly, rng, sampleSkull } = ctx;
+  const { config, hs, style, r, vol, fit, hatScale, primary, secondary, hl, hTex, poly, rng, sampleSkull } = ctx;
   const isCurly = hs === 'short_curly' || hs === 'long_curly' || hTex === 'curly' || hTex === 'coily';
   const isUndercut = hs === 'undercut';
   const isShaggy = hs === 'shag' || hs === 'wolf_cut' || hs === 'spiky';
   const partX = config.hair.sidePart * 0.26;
   const partSign = config.hair.sidePart >= 0 ? 1 : -1;
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.7, 1.45);
-  const cardMat = isCurly ? ctx.hairCardCurlMat : ctx.hairCardCrownMat;
   const underHat = fit.suppressTopLocks;
 
   const innerGeos: THREE.BufferGeometry[] = [];
@@ -108,23 +107,33 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
         pts.push(anchor.position.clone().addScaledVector(anchor.normal, pad * arch));
       }
 
-      const grad = resolveLockGradient(primary, secondary, hl, ri === 2 && i % 2 === 0 ? 0.34 : ri === 1 && i % 3 === 0 ? 0.2 : 0.08);
-      ring.target.push(createHairCardGeometry({
+      // Solid, rounded, densely-overlapping sculpted clumps (reference style), not thin
+      // alpha cards: thick cross-section + pointed tip + two-tone gradient fully cover
+      // the interior shell so no scalp shows from any angle.
+      const twoTone = ri >= 1 ? Math.max(0.2, config.hair.gradient) : config.hair.gradient * 0.3;
+      let grad = resolveLockGradient(primary, secondary, hl, i % 3 === 0 ? twoTone : twoTone * 0.4);
+      const streakEvery = Math.max(2, Math.round(7 - config.hair.streakAmount * 5));
+      if (config.hair.streakAmount > 0.02 && i % streakEvery === 0) {
+        grad = { rootColor: grad.rootColor, midColor: blendHex(primary, config.hair.streakColor, 0.55), tipColor: config.hair.streakColor };
+      }
+      const shade = ring.shade;
+      ring.target.push(createParallelTransportHairLockGeometry({
         points: pts,
         baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4),
-        tipWidth: r * ring.tipW * THREE.MathUtils.lerp(0.9, vol, 0.3),
-        initialNormal: rootNormal,
-        camber: isCurly ? 0.34 : 0.24,
+        tipWidth: r * 0.05,
+        style,
         polyDensity: poly,
+        thicknessRatio: isCurly ? 0.62 : 0.5,
+        initialNormal: rootNormal,
+        rootTaper: 0.35,
         hairTexture: hTex,
         waveAmount: isCurly ? 0.28 : Math.min(0.22, config.hair.waveAmount * 0.35),
         curlAmount: isCurly ? 0.38 : 0,
         wavePhase: rng.range(0, Math.PI * 2),
         strandScale: config.hair.strandThickness,
-        depthShade: ring.shade,
-        widthSegs: 4,
-        lengthSegs: isCurly ? 9 : 6,
-        ...grad,
+        rootColor: shadeHex(grad.rootColor, shade),
+        midColor: shadeHex(grad.midColor, shade),
+        tipColor: shadeHex(grad.tipColor, shade),
       }));
     }
   }
@@ -136,30 +145,29 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
     const p1 = earAnchor.position.clone().add(new THREE.Vector3(side * r * 0.04, r * 0.08, r * 0.18));
     const p2 = earAnchor.position.clone().add(new THREE.Vector3(side * r * 0.01, -r * 0.14, r * 0.14));
     const grad = resolveLockGradient(primary, secondary, hl, 0.12);
-    outerGeos.push(createHairCardGeometry({
+    outerGeos.push(createParallelTransportHairLockGeometry({
       points: [p0, p1, p2],
       baseWidth: r * 0.15 * THREE.MathUtils.lerp(0.9, vol, 0.45),
-      tipWidth: r * 0.05,
-      initialNormal: new THREE.Vector3(side, 0, 0.3).normalize(),
-      camber: 0.25,
+      tipWidth: r * 0.03,
+      style,
       polyDensity: poly * 0.85,
+      thicknessRatio: 0.5,
+      initialNormal: new THREE.Vector3(side, 0, 0.3).normalize(),
+      rootTaper: 0.4,
       hairTexture: hTex,
       waveAmount: 0.06,
       curlAmount: 0,
       strandScale: config.hair.strandThickness,
-      depthShade: 0.94,
-      widthSegs: 3,
-      lengthSegs: 5,
       ...grad,
     }));
   }
 
-  addMergedCards(ctx, innerGeos, cardMat, 'Crown_Cards_Inner');
-  addMergedCards(ctx, outerGeos, cardMat, 'Crown_Cards_Outer');
+  addMergedCards(ctx, innerGeos, ctx.hairVertMat, 'Crown_Cards_Inner');
+  addMergedCards(ctx, outerGeos, ctx.hairVertMat, 'Crown_Cards_Outer');
 }
 
 function addAfroCrownCards(ctx: HairStyleContext): void {
-  const { config, r, vol, fit, primary, secondary, hl, poly, rng } = ctx;
+  const { config, style, r, vol, fit, primary, secondary, hl, poly, rng } = ctx;
   const innerGeos: THREE.BufferGeometry[] = [];
   const outerGeos: THREE.BufferGeometry[] = [];
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.8, 1.4);
@@ -182,7 +190,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       const theta = i * GOLDEN + li * 0.7 + rng.range(-0.05, 0.05);
       const out = new THREE.Vector3(Math.sin(theta) * rad, y, Math.cos(theta) * rad).normalize();
       // Frame forehead cleanly above brows without blocking eyes
-      if (out.z > 0.52 && out.y < 0.38) continue;
+      if (out.z > 0.62 && out.y < 0.3) continue;
       if (out.y > coverSy) continue;
 
       const tangent = new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0));
@@ -196,30 +204,31 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       const p0 = start.clone().addScaledVector(tangent, -span * 0.28);
       const p1 = start.clone().addScaledVector(out, span * 0.36).addScaledVector(tangent, span * 0.24);
       const p2 = start.clone().addScaledVector(out, span * 0.12).addScaledVector(tangent, span * 0.72).add(new THREE.Vector3(0, -r * 0.03, 0));
-      const grad = resolveLockGradient(primary, secondary, hl, li === 1 && i % 4 === 0 ? 0.3 : 0.08);
-
-      layer.target.push(createHairCardGeometry({
+      const grad = resolveLockGradient(primary, secondary, hl, li === 1 && i % 4 === 0 ? 0.4 : 0.1);
+      const shade = i % 2 === 0 ? layer.shade : layer.shade * 0.86;
+      layer.target.push(createParallelTransportHairLockGeometry({
         points: [p0, p1, p2],
         baseWidth: r * layer.width * vol * fit.afroScale,
-        tipWidth: r * layer.tipW * vol * fit.afroScale,
-        initialNormal: out,
-        camber: 0.44,
+        tipWidth: r * 0.06 * vol * fit.afroScale,
+        style,
         polyDensity: poly * 0.85,
+        thicknessRatio: 0.66,
+        initialNormal: out,
+        rootTaper: 0.3,
         hairTexture: 'coily',
         waveAmount: 0.1,
-        curlAmount: 0.18,
+        curlAmount: 0.22,
         wavePhase: rng.range(0, Math.PI * 2),
         strandScale: config.hair.strandThickness,
-        depthShade: i % 2 === 0 ? layer.shade : layer.shade * 0.86,
-        widthSegs: 4,
-        lengthSegs: 6,
-        ...grad,
+        rootColor: shadeHex(grad.rootColor, shade),
+        midColor: shadeHex(grad.midColor, shade),
+        tipColor: shadeHex(grad.tipColor, shade),
       }));
     }
   }
 
-  addMergedCards(ctx, innerGeos, ctx.hairCardCurlMat, 'Afro_Crown_Cards_Inner');
-  addMergedCards(ctx, outerGeos, ctx.hairCardCurlMat, 'Afro_Crown_Cards');
+  addMergedCards(ctx, innerGeos, ctx.hairVertMat, 'Afro_Crown_Cards_Inner');
+  addMergedCards(ctx, outerGeos, ctx.hairVertMat, 'Afro_Crown_Cards');
 }
 
 export function addScalpMass(ctx: HairStyleContext): void {

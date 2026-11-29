@@ -142,7 +142,10 @@
     "Hair secondary motion adds gravity sag, a traveling strand ripple and an idle breeze while keeping roots fixed.",
     "Top/back/side inspection on a neutral character confirms dense broken hair coverage with no smooth bald scalp for radiating, pulled-back, afro and puff styles.",
     "Pulled-back styles now use the dense radiating crown (no smooth fan) plus their tail/buns; bun/puff cores get top tufts and a darkened base.",
-    "Hair clearance treats backpack/satchel/quiver/jetpack and cape as sphere colliders so long hair drapes over them instead of penetrating."
+    "Hair clearance treats backpack/satchel/quiver/jetpack and cape as sphere colliders so long hair drapes over them instead of penetrating.",
+    "Hair rebuilt from thin alpha cards to dense solid sculpted clumps (rounded cross-section, pointed tips, two-tone vertex gradients) matching references/hair pack photos; interior shell never shows as bald scalp.",
+    "Headwear-aware clearance clamps above-brim hair tight to the skull so hair stays inside caps/beanies/fedoras/wizard hats and never pokes through the crown or brim.",
+    "New hair customization: gradient (root->tip two-tone), streakColor + streakAmount (mechas), exposed in the Hair inspector alongside volume/density/colors."
   ],
   "notClaimed": [
     "Full simulation-grade cloth or hair.",

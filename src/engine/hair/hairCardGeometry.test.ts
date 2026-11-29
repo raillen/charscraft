@@ -107,19 +107,18 @@ test('HQ hairstyles expose layered alpha-tested cards and never outline a bald s
     assert.equal(shadow.userData.noOutline, true, 'interior shadow base must never be outlined');
     assert.equal(shadow.castShadow, false, 'interior shadow base must not cast a rigid cap silhouette');
 
-    let cards = 0;
+    // Coverage is now dense solid sculpted clumps (reference style) with vertex-color
+    // gradients, layered inner/outer so the interior shell never shows as bald scalp.
+    let coverage = 0;
     hair.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
-      if (!object.name.includes('Cards') && !object.name.includes('Fibers') && object.name !== 'Buzz_Stubble') return;
-      cards++;
-      const material = object.material as THREE.MeshStandardMaterial | THREE.ShaderMaterial;
-      const alphaTest = material instanceof THREE.MeshStandardMaterial
-        ? material.alphaTest
-        : material.uniforms.uAlphaTest?.value;
-      assert.ok(alphaTest > 0.3, `${object.name}: hair cards must alpha-test their jagged texture`);
-      assert.ok(material.side === THREE.DoubleSide, `${object.name}: cards must remain visible from back/side views`);
+      if (!object.name.startsWith('Crown_Cards')) return;
+      coverage++;
+      assert.ok(object.geometry.attributes.color, `${object.name}: clumps need root→tip vertex gradients`);
+      assert.ok(object.geometry.attributes.position.count > 200, `${object.name}: clumps must be dense solids`);
+      assert.equal(object.userData.noOutline, true, 'coverage clumps must not be outlined as a cap');
     });
-    assert.ok(cards >= 3, 'crown needs layered under/mid/outer card shells');
+    assert.ok(coverage >= 2, 'crown needs layered inner/outer clump shells');
   } finally {
     assembly.dispose();
   }

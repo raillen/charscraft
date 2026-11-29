@@ -33,6 +33,7 @@ export function buildHair(ctx: ModuleBuildContext): void {
         surfaceParams,
         topFit: config.top.fit,
         back: config.accessories.back,
+        headwear: config.accessories.headwear,
       });
     }
     const dynamicMeshes: THREE.Mesh[] = [];

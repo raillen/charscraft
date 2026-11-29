@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
-import { createHairCardGeometry } from '../hairCardGeometry';
-import { resolveLockGradient } from '../palette';
+import { blendHex, resolveLockGradient, shadeHex } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addLongShell(ctx: HairStyleContext): void {
-  const { config, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairCardLockMat, hairCardCurlMat, hairSolidMat, sampleSkull, skullPt } = ctx;
+  const { config, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairSolidMat, sampleSkull, skullPt } = ctx;
   const drop =
     hs === 'long_straight'
       ? r * 1.98 * len
@@ -19,7 +18,6 @@ export function addLongShell(ctx: HairStyleContext): void {
       : r * 0.92 * len;
   const isWavy = hs === 'wavy_shoulder' || hs === 'bob_curly' || hTex === 'wavy' || hTex === 'curly';
   const isCurly = hs === 'bob_curly' || hTex === 'curly' || hTex === 'coily';
-  const cardMat = isCurly ? hairCardCurlMat : hairCardLockMat;
 
   if (style !== 'voxel') {
     const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5);
@@ -27,9 +25,9 @@ export function addLongShell(ctx: HairStyleContext): void {
     const endAz = Math.PI * 2 - 0.72;
 
     const tiers = [
-      { count: Math.round(14 * density), pad: 0.068, width: 0.34, tipW: 0.17, dropScale: 0.95, shade: 0.64, name: 'Curtain_Cards_Inner' },
-      { count: Math.round(14 * density), pad: 0.098, width: 0.31, tipW: 0.13, dropScale: 1.0, shade: 0.92, name: 'Curtain_Cards_Mid' },
-      { count: Math.round(10 * density), pad: 0.125, width: 0.25, tipW: 0.08, dropScale: 0.92, shade: 1.04, name: 'Curtain_Cards_Outer' },
+      { count: Math.round(16 * density), pad: 0.068, width: 0.44, dropScale: 0.95, shade: 0.64, name: 'Curtain_Cards_Inner' },
+      { count: Math.round(16 * density), pad: 0.098, width: 0.4, dropScale: 1.0, shade: 0.92, name: 'Curtain_Cards_Mid' },
+      { count: Math.round(12 * density), pad: 0.125, width: 0.34, dropScale: 0.92, shade: 1.04, name: 'Curtain_Cards_Outer' },
     ];
 
     for (let ti = 0; ti < tiers.length; ti++) {
@@ -62,26 +60,32 @@ export function addLongShell(ctx: HairStyleContext): void {
         .addScaledVector(outward, Math.max(r * 0.04, pad + tuck))
         .add(new THREE.Vector3(side * r * (hs === 'bob' ? 0.03 : 0.11) * vol, -curDrop, r * 0.02));
 
-        const grad = resolveLockGradient(primary, secondary, hl, ti === 2 && i % 2 === 0 ? 0.44 : ti === 1 && i % 3 === 0 ? 0.24 : 0.1);
-        geos.push(createHairCardGeometry({
+        const twoTone = ti >= 1 ? Math.max(0.2, config.hair.gradient) : config.hair.gradient * 0.3;
+        let grad = resolveLockGradient(primary, secondary, hl, ti === 2 && i % 2 === 0 ? twoTone : twoTone * 0.5);
+        const streakEvery = Math.max(2, Math.round(7 - config.hair.streakAmount * 5));
+        if (config.hair.streakAmount > 0.02 && i % streakEvery === 0) {
+          grad = { rootColor: grad.rootColor, midColor: blendHex(primary, config.hair.streakColor, 0.55), tipColor: config.hair.streakColor };
+        }
+        geos.push(createParallelTransportHairLockGeometry({
           points: [p0, p1, p2, p3],
           baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45),
-          tipWidth: r * tier.tipW,
-          initialNormal: outward,
-          camber: 0.26,
+          tipWidth: r * 0.04,
+          style,
           polyDensity: poly,
+          thicknessRatio: isCurly ? 0.6 : 0.5,
+          initialNormal: outward,
+          rootTaper: 0.35,
           hairTexture: isWavy ? 'wavy' : hTex,
           waveAmount: isWavy ? Math.max(0.28, config.hair.waveAmount) : config.hair.waveAmount,
           curlAmount: config.hair.curlAmount,
           wavePhase: rng.range(0, Math.PI * 2),
           strandScale: config.hair.strandThickness,
-          depthShade: tier.shade,
-          widthSegs: 4,
-          lengthSegs: isWavy ? 8 : 6,
-          ...grad,
+          rootColor: shadeHex(grad.rootColor, tier.shade),
+          midColor: shadeHex(grad.midColor, tier.shade),
+          tipColor: shadeHex(grad.tipColor, tier.shade),
         }));
       }
-      addMergedCards(ctx, geos, cardMat, tier.name);
+      addMergedCards(ctx, geos, ctx.hairVertMat, tier.name);
     }
 
     // Layered face-framing cheek cards hugging temple & jaw silhouette
@@ -102,26 +106,25 @@ export function addLongShell(ctx: HairStyleContext): void {
         cy - drop * 0.94,
         r * 0.24
       );
-      const grad = resolveLockGradient(primary, secondary, hl, 0.36);
-      cheekGeos.push(createHairCardGeometry({
+      const grad = resolveLockGradient(primary, secondary, hl, Math.max(0.2, config.hair.gradient));
+      cheekGeos.push(createParallelTransportHairLockGeometry({
         points: [p0, p1, p2, p3],
         baseWidth: r * 0.26 * vol,
-        tipWidth: r * 0.09,
-        initialNormal: new THREE.Vector3(side * 0.85, 0.1, 0.52).normalize(),
-        camber: 0.28,
+        tipWidth: r * 0.05,
+        style,
         polyDensity: poly,
+        thicknessRatio: 0.5,
+        initialNormal: new THREE.Vector3(side * 0.85, 0.1, 0.52).normalize(),
+        rootTaper: 0.4,
         hairTexture: isWavy ? 'wavy' : hTex,
         waveAmount: isWavy ? Math.max(0.24, config.hair.waveAmount) : config.hair.waveAmount,
         curlAmount: config.hair.curlAmount,
         wavePhase: side * 0.8,
         strandScale: config.hair.strandThickness,
-        depthShade: 1.0,
-        widthSegs: 4,
-        lengthSegs: 7,
         ...grad,
       }));
     }
-    addMergedCards(ctx, cheekGeos, cardMat, 'Cheek_Framing_Cards');
+    addMergedCards(ctx, cheekGeos, ctx.hairVertMat, 'Cheek_Framing_Cards');
   } else {
     const strands = 7;
     for (let i = 0; i < strands; i++) {

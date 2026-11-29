@@ -587,6 +587,9 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   out.hair.bangsLength = clampFinite(out.hair.bangsLength, 0, 1, 0.6);
   out.hair.bangsSweep = clampFinite(out.hair.bangsSweep, -1, 1, 0);
   out.hair.flyaways = clampFinite(out.hair.flyaways, 0, 1, 0);
+  out.hair.gradient = clampFinite(out.hair.gradient, 0, 1, 0.35);
+  out.hair.streakAmount = clampFinite(out.hair.streakAmount, 0, 1, 0);
+  if (typeof out.hair.streakColor !== 'string') out.hair.streakColor = '#C98A4B';
   out.head.faceWidth = clampFinite(out.head.faceWidth, 0.8, 1.2, 1);
   out.head.jawWidth = clampFinite(out.head.jawWidth, 0.7, 1.25, 0.95);
   out.head.chinLength = clampFinite(out.head.chinLength, 0.75, 1.25, 1);

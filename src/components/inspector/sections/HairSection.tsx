@@ -63,5 +63,8 @@ export const HairSection: React.FC<SliceSectionProps<HairParams>> = ({ value, on
     <ColorField label="Cor primária" value={value.primaryColor} onChange={(primaryColor) => onPatch({ primaryColor })} />
     <ColorField label="Cor das mechas" value={value.secondaryColor} onChange={(secondaryColor) => onPatch({ secondaryColor })} />
     <SliderField label="Intensidade das mechas" value={value.highlights} min={0} max={1} defaultValue={0.35} onChange={(highlights) => onPatch({ highlights })} />
+    <SliderField label="Degradê raiz→ponta" value={value.gradient} min={0} max={1} defaultValue={0.35} onChange={(gradient) => onPatch({ gradient })} />
+    <ColorField label="Cor do reflexo (mechas)" value={value.streakColor} onChange={(streakColor) => onPatch({ streakColor })} />
+    <SliderField label="Quantidade de reflexo" value={value.streakAmount} min={0} max={1} defaultValue={0} onChange={(streakAmount) => onPatch({ streakAmount })} />
   </>
 );

@@ -615,6 +615,9 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     primaryColor: '#3E2417',
     secondaryColor: '#6B402A',
     highlights: 0.4,
+    gradient: 0.35,
+    streakColor: '#C98A4B',
+    streakAmount: 0,
   },
   top: {
     style: 'jacket',
