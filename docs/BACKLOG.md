@@ -14,14 +14,14 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Malha-base contínua** — `geometry/bodySurface.ts` unifica tronco, clavículas, trapézio, quadris, braços, pernas e mãos; `showBaseMesh` isola o corpo sem roupa.
 - [x] **Evitar interseção de membros** — `anatomy/poseCollision.ts` ajusta braços/pernas em poses e animações por volumes aproximados (tronco, cabeça, membros, bolsa lateral).
 - [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única).
-- [ ] Braços (ombro↔cotovelo↔punho, continuidade, proporção, deltóide sem vinco)
-- [ ] Tronco/torso (peito/cintura/quadril, continuidade com pescoço e braços)
+- [x] **Braços** — ombro↔cotovelo↔punho contínuos (elbow flex sem colapso), deltóide sem vinco; a ponte da axila foi ampliada (abertura nas linhas 13–19) e a suavização do ombro reduzida para não marcar a lateral do torso. Baseline em `docs/baseline/phase9-ombro-torso/`.
+- [x] **Tronco/torso** — peitorais com dois volumes e sulco esternal (proporcional à musculatura); cintura/quadril e pescoço já vinham dos morphs de `bodyFat`/`musculature`.
+- [ ] Continuidade ombro↔torso: deltóide↔trapézio resolvido; falta o **colarinho/decote** de roupa sem degrau.
 - [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear.
 - [x] **Novo parâmetro `bodyFat` (0–1)** + slider "Gordura corporal"; métricas aumentam cintura/quadril/profundidade e espessura de braços/pernas.
 - [x] **Morphs de torso**: barriga volumosa (plus-size) projetada para frente, parede abdominal e latíssimos (musculoso), cintura em V quando seco+musculoso.
 - [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.
 - [x] Morphs de braços/pernas — deltóide/bíceps/tríceps e quadríceps/panturrilha crescem com musculatura; gordura amacia o taper (sem tubo). `bodyFat`/`musculature` ligados a braços, pernas e mangas/calças.
-- [ ] Continuidade ombro↔torso (deltóide↔trapézio) e colarinho/decote sem degrau.
 - [ ] **Bordas de roupa serrilhadas**: cava do tank "rasgada" contra o deltóide e gola da camiseta em "dentes" — suavizar decote/cava (efeito colateral do bodyFit em sleeveless).
 - [ ] Acabamento do rosto (boca/nariz decalque duro, vinco mandíbula↔pescoço).
 

@@ -105,7 +105,7 @@ export function createTorsoGeometry(params: {
       { y: height * 0.278, rx: THREE.MathUtils.lerp(hip, waist, 0.44) * (1 + fat * 0.035), rz: depth * 0.93, zOffset: belly * 0.12, frontBulge: belly * 0.95 },
       { y: height * 0.407, rx: waist, rz: depth * (0.87 + fat * 0.062), zOffset: belly * 0.12, frontBulge: belly * 0.73 + abWall * 0.7 },
       { y: height * 0.555, rx: THREE.MathUtils.lerp(waist, chest, 0.47) * latSpread, rz: depth * 0.95, frontBulge: belly * 0.23 + bustAmt * 0.29, backIndent: 0.004 },
-      { y: height * 0.713, rx: chest, rz: depth * 0.99 + pecBump * 0.65, zOffset: depth * 0.026, frontBulge: bustAmt * 0.61 + pecBump * 0.3, bustSplit: bustAmt * 0.51, backIndent: 0.005, squareness: sq * 0.72 },
+      { y: height * 0.713, rx: chest, rz: depth * 0.99 + pecBump * 0.8, zOffset: depth * 0.026, frontBulge: bustAmt * 0.61 + pecBump * 0.35, bustSplit: bustAmt * 0.51 + pecBump * 0.5, backIndent: 0.005, squareness: sq * 0.72 },
       { y: height * 0.846, rx: chest * 0.91, rz: depth * 0.84, zOffset: -depth * 0.016, squareness: sq * 0.5 },
       { y: height * 0.925, rx: chest * (0.64 + 0.07 * trap), rz: depth * 0.66, zOffset: -depth * 0.045, squareness: 0.06 },
       { y: height * 0.983, rx: Math.max(neckRadius * (1.16 + 0.15 * trap), chestW * 0.36), rz: neckRadius * 1.17, zOffset: -neckRadius * 0.13 },

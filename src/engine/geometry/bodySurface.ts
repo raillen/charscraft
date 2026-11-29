@@ -89,7 +89,7 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
   const includeLegs = fullSurface || !isLegsCoveredByBottom(config);
   const includeHands = fullSurface || config.accessories.hands !== 'gloves';
   // The opening spans the upper rib cage through the beginning of the trapezius.
-  const openings = [-1, 1].map((side) => sideOpening(torsoLoops, 14, 19, side === 1 ? 0 : segments / 2, segments / 8));
+  const openings = [-1, 1].map((side) => sideOpening(torsoLoops, 13, 19, side === 1 ? 0 : segments / 2, segments / 8));
   surface.rows(torsoLoops, hideTorso ? (a, b, c) => (a.y + b.y + c.y) / 3 >= neckY - torsoHeight * 0.155 : undefined,
     (row, col) => openings.some((opening) => opening.cuts(row, col)));
 
@@ -186,7 +186,7 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
       for (let id = start + segments * 2; id < start + segments * 4; id++) ankleJunction.add(id);
     } else surface.cap(leg[0], false, includeLegs);
   }
-  surface.smoothArea(shoulderJunction, 11, 0.67);
+  surface.smoothArea(shoulderJunction, 8, 0.55);
   surface.smoothArea(pelvisJunction, 9, 0.68);
   surface.smoothArea(wristJunction, 5, 0.54);
   surface.smoothArea(ankleJunction, 5, 0.56);
