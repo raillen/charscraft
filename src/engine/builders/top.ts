@@ -5,7 +5,7 @@ import { createContinuousArmGeometry, applyLimbSkinWeights, BONE_INDEX } from '.
 import { applyTorsoSkinning, skinRigidGroup } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { captureSecondaryMotion } from '../secondaryMotion';
-import { resolveTopSilhouette, openFrontTorso, openSleevelessArmholes } from '../garments/fitting';
+import { resolveTopSilhouette, openFrontTorso } from '../garments/fitting';
 import { applyBodyFit } from '../garments/bodyFit';
 import { createFabricTexture, createClothBumpTexture } from '../textureGenerator';
 /** Shoulder yoke follows chest at its root and arm below the deltoid. */
@@ -127,15 +127,6 @@ export function buildTop(ctx: ModuleBuildContext): void {
     // Sleeveless shells get real armholes below the shoulder shelf so the
     // deltoid passes through an open edge instead of a ragged intersection.
     let outerMeshGeo = outerGeo;
-    if ((top.style === 'tank' || top.style === 'vest') && style !== 'voxel') {
-      const holed = openSleevelessArmholes(outerMeshGeo, {
-        shoulderX: m.shoulderX,
-        shoulderY: m.shoulderY,
-        armRadius: m.armRadius,
-        hipY: m.hipY,
-      });
-      if (holed !== outerMeshGeo) outerMeshGeo = holed;
-    }
 
     // Open-front garments get a real cut through the shell instead of a closed
     // loft with a lapel overlay.
@@ -406,7 +397,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       collar.name = 'Top_Collar';
       collar.scale.set(1, collarRz / collarRx, 1);
       collar.rotation.x = Math.PI / 2;
-      collar.position.set(0, m.torsoHeight * 1.005 - tube * 0.3, 0.002);
+      collar.position.set(0, m.torsoHeight * 1.005 + tube * 0.4, 0.002);
       torsoClothGrp.add(collar);
 
       if (top.style === 'shirt') {
