@@ -8,8 +8,8 @@ shader `standard`, pose `apose`, fundo `#20262f`.
 | --- | --- | --- |
 | `tshirt-corpo.png` | camiseta, corpo | conform SDF segue o corpo; gola = trim fino no decote; sem bordas rasgadas |
 | `tshirt-gola.png` | gola, close | colarinho assenta no aro (picos mínimos na frente) |
-| `tank-corpo.png` | tank, corpo | ombros nus limpos; **notch pré-existente** na alça esquerda (trapézio) |
-| `tank-cava.png` | cava, close | borda da cava ainda irregular no close (artefato pré-existente) |
+| `tank-corpo.png` | tank, corpo | **notch resolvido**; com `shoulders:true` + SDF o ombro vira um cap-sleeve limpo (sem rasgo) |
+| `tank-cava.png` | cava, close | ombro/cava contínuos, sem interseção rasgada |
 | `*-musc.png` | variantes musculosas | mesmo comportamento com musculatura=1 |
 
 ## O que mudou nesta fase
@@ -18,13 +18,14 @@ shader `standard`, pose `apose`, fundo `#20262f`.
 - `bodyFit`: relaxação Taubin com bordas pinçadas (item ii).
 - Colarinho elíptico casado com o aro do decote, levantado para assentar no pano.
 - O recorte de cava por triângulos (`openSleevelessArmholes`) foi **desativado** no builder:
-  ele rasgava a alça do tank. Ombros nus vêm de `shoulders:false` + SDF. A função e o teste
-  permanecem para um futuro loop de borda real (item iii completo).
+  ele rasgava a alça do tank. Em vez disso, `shoulders:true` + SDF smooth-min faz o ombro do
+  tank assentar sobre o deltóide como um cap-sleeve limpo, **resolvendo o notch** da alça.
+  A função e o teste permanecem para um futuro loop de borda real (item iii completo).
 
-## Pendente (pré-existente, não introduzido aqui)
+## Pendente
 
-- Notch na alça do tank (trapézio vaza pela alça estreita).
-- Picos do colarinho no close frontal.
+- Picos mínimos do colarinho no close frontal.
+- Tank true-sleeveless (ombro nu) exigiria loop de borda real; hoje é cap-sleeve limpo.
 
 Reproduzir: `esbuild /tmp/qc-entry.ts --bundle --format=iife --outfile=/tmp/qc-bundle.js` +
 `python3 /tmp/qc-bundle-run.py` (bundle injetado via `add_script_tag`, sem fetch de módulos).

@@ -23,7 +23,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.
 - [x] Morphs de braços/pernas — deltóide/bíceps/tríceps e quadríceps/panturrilha crescem com musculatura; gordura amacia o taper (sem tubo). `bodyFat`/`musculature` ligados a braços, pernas e mangas/calças.
 - [x] **Bordas de roupa serrilhadas (camiseta)** — conform SDF suave (smooth-min) + relaxação Taubin que pinça bordas; gola assenta no aro. Camiseta lê limpa (baseline `phase10-conform`).
-- [ ] **Cava/Alça do tank (pré-existente)** — notch na alça esquerda (trapézio vaza) e borda da cava irregular no close. O recorte por triângulos rasgava a alça e foi desativado; falta loop de borda real (item iii completo do `PLANO_CONFORM_ROUPAS.md`).
+- [x] **Cava/Alça do tank** — notch resolvido: `shoulders:true` + SDF smooth-min assenta o ombro sobre o deltóide como cap-sleeve limpo (sem rasgo). O recorte por triângulos foi desativado (rasgava a alça); função+teste guardados para um futuro loop de borda real (tank true-sleeveless).
 - [ ] Acabamento do rosto (boca/nariz decalque duro, vinco mandíbula↔pescoço).
 
 ## Pendente — Cabelo

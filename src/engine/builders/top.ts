@@ -435,7 +435,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       }
       // Adapt the garment to the actual body (any shape): project cloth outside the
       // torso + deltoids so skin never bleeds through, independent of body type.
-      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: top.style !== 'tank' && top.style !== 'vest' });
+      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: true });
       ctx.addOutline(skinnedTorso, config);
       captureSecondaryMotion(skinnedTorso);
       ctx.register('top', ctx.rig.root, skinnedTorso);
