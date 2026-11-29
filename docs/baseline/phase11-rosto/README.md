@@ -24,7 +24,8 @@ shader `standard`, pose `apose`, fundo `#20262f`, cabelo `bald` (exceto `tres-sh
 
 - O volume do nariz vem do sculpt em `faceSurface.ts`; o shading ainda lê suave sob
   luz de estúdio. Fortalecer a forma 3D do nariz é trabalho de geometria.
-- Vinco mandíbula↔pescoço: junção head↔neck ainda marca sob certos ângulos.
+- Vinco mandíbula↔pescoço: reduzido com um flare do topo do pescoço para dentro da
+  mandíbula (`torso.ts`); ainda marca levemente sob alguns ângulos.
 
 Reproduzir: `esbuild /tmp/face-entry.ts --bundle --format=iife --outfile=/tmp/face-bundle.js`
 + `python3 /tmp/face-run.py`.

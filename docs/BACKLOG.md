@@ -24,7 +24,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] Morphs de braços/pernas — deltóide/bíceps/tríceps e quadríceps/panturrilha crescem com musculatura; gordura amacia o taper (sem tubo). `bodyFat`/`musculature` ligados a braços, pernas e mangas/calças.
 - [x] **Bordas de roupa serrilhadas (camiseta)** — conform SDF suave (smooth-min) + relaxação Taubin que pinça bordas; gola assenta no aro. Camiseta lê limpa (baseline `phase10-conform`).
 - [x] **Cava/Alça do tank** — notch resolvido: `shoulders:true` + SDF smooth-min assenta o ombro sobre o deltóide como cap-sleeve limpo (sem rasgo). O recorte por triângulos foi desativado (rasgava a alça); função+teste guardados para um futuro loop de borda real (tank true-sleeveless).
-- [ ] Acabamento do rosto (boca/nariz decalque duro, vinco mandíbula↔pescoço).
+- [x] **Acabamento do rosto** — nariz lê como forma (narinas/alas/ponte) em vez de borrão; boca neutra com volume de lábios; flare do pescoço reduz o vinco mandíbula↔pescoço. Baseline `phase11-rosto`. Forma 3D do nariz sob luz forte ainda pode melhorar.
 
 ## Pendente — Cabelo
 

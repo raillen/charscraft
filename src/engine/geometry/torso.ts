@@ -112,7 +112,10 @@ export function createTorsoGeometry(params: {
       { y: height + bodyNeckHeight * 0.3, rx: neckRadius * 0.98, rz: neckRadius * 0.98, zOffset: -neckRadius * 0.11, frontBulge: neckRadius * 0.065 * trap },
       { y: height + bodyNeckHeight * 0.82, rx: neckRadius * 0.9, rz: neckRadius * 0.95, zOffset: -neckRadius * 0.09, frontBulge: neckRadius * 0.08 * trap },
       { y: height + bodyNeckHeight + neckRadius * 0.37, rx: neckRadius, rz: neckRadius * 0.99, zOffset: -neckRadius * 0.1 },
-      { y: height + bodyNeckHeight + neckRadius * 0.92, rx: neckRadius * 0.86, rz: neckRadius * 0.85, zOffset: -neckRadius * 0.06 }
+      { y: height + bodyNeckHeight + neckRadius * 0.92, rx: neckRadius * 0.92, rz: neckRadius * 0.9, zOffset: -neckRadius * 0.06 },
+      // Flare the neck top into the jaw so the head/neck junction reads as a
+      // smooth convex blend instead of a concave crease.
+      { y: height + bodyNeckHeight + neckRadius * 1.45, rx: neckRadius * 1.12, rz: neckRadius * 1.0, zOffset: -neckRadius * 0.05 }
     ];
     return createLoftGeometry(skinRings, segs, false, false, loftOptions);
   }
