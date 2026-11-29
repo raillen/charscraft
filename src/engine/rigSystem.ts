@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { AnimationId, CustomJointOverrides, PoseId, PostureType } from '../types/character';
+import { AnimationId, CharacterConfig, CustomJointOverrides, PoseId, PostureType } from '../types/character';
+import { FINGERS, FINGER_SEGMENTS, getFingerLayout } from './anatomy/fingers';
+import { PoseCollisionSettings, resolvePoseCollisions } from './anatomy/poseCollision';
+import { DEFAULT_CUSTOM_JOINTS } from '../core/catalog';
 import type { BodyMetrics } from './anatomy/bodyMetrics';
 
 export type { BodyMetrics, BodyLandmarks } from './anatomy/bodyMetrics';
@@ -27,6 +30,7 @@ export interface HumanoidRig {
   shinR: THREE.Bone;
   footR: THREE.Bone;
   allBones: THREE.Bone[];
+  fingerAxes: THREE.Vector3[];
   skeleton: THREE.Skeleton;
   skeletonHelper: THREE.SkeletonHelper;
 }
@@ -118,6 +122,20 @@ export function createHumanoidRig(): HumanoidRig {
     footR,
   ];
 
+  const fingerAxes: THREE.Vector3[] = [];
+  for (const [hand, suffix] of [[handL, 'L'], [handR, 'R']] as const) {
+    for (const { name } of FINGERS) {
+      let parent = hand;
+      for (const [segment] of FINGER_SEGMENTS.entries()) {
+        const joint = makeBone(`${name}_0${segment + 1}_${suffix}`);
+        parent.add(joint);
+        allBones.push(joint);
+        fingerAxes.push(new THREE.Vector3());
+        parent = joint;
+      }
+    }
+  }
+
   const skeleton = new THREE.Skeleton(allBones);
 
   const skeletonHelper = new THREE.SkeletonHelper(hips);
@@ -146,6 +164,7 @@ export function createHumanoidRig(): HumanoidRig {
     shinR,
     footR,
     allBones,
+    fingerAxes,
     skeleton,
     skeletonHelper,
   };
@@ -163,17 +182,28 @@ export function updateRigProportions(rig: HumanoidRig, m: BodyMetrics): void {
   rig.neck.position.set(0, m.torsoHeight * 0.24, 0);
   rig.head.position.set(0, m.neckHeight, 0);
 
-  // Shoulders embed flush inside the rounded clavicle/deltoid slope (0.26 + 0.50 + 0.065 = 0.825 * torsoHeight)
-  const armAttachY = m.torsoHeight * 0.065;
-  rig.shoulderL.position.set(m.shoulderX, armAttachY, 0);
-  rig.upperArmL.position.set(0, 0, 0);
-  rig.forearmL.position.set(0, -m.upperArmLen, 0);
-  rig.handL.position.set(0, -m.forearmLen, 0);
-
-  rig.shoulderR.position.set(-m.shoulderX, armAttachY, 0);
-  rig.upperArmR.position.set(0, 0, 0);
-  rig.forearmR.position.set(0, -m.upperArmLen, 0);
-  rig.handR.position.set(0, -m.forearmLen, 0);
+  // The clavicle starts near the upper chest, with the humeral pivot at its outer tip.
+  const armAttachY = m.shoulderY - m.hipY - m.torsoHeight * 0.76;
+  const clavicleY = m.voxel ? armAttachY : m.torsoHeight * 0.146;
+  const clavicleX = m.shoulderX * (m.voxel ? 1 : 0.38);
+  for (const [side, shoulder, upper, forearm, hand] of [
+    [1, rig.shoulderL, rig.upperArmL, rig.forearmL, rig.handL],
+    [-1, rig.shoulderR, rig.upperArmR, rig.forearmR, rig.handR],
+  ] as const) {
+    shoulder.position.set(side * clavicleX, clavicleY, 0);
+    upper.position.set(side * (m.shoulderX - clavicleX), armAttachY - clavicleY, 0);
+    forearm.position.set(0, -m.upperArmLen, 0);
+    hand.position.set(0, -m.forearmLen, 0);
+    const boneStart = rig.allBones.length - rig.fingerAxes.length;
+    for (const finger of getFingerLayout(m, side)) {
+      finger.indices.forEach((index, segment) => {
+        const joint = rig.allBones[index];
+        joint.position.copy(finger.joints[segment]);
+        if (segment > 0) joint.position.sub(finger.joints[segment - 1]);
+        rig.fingerAxes[index - boneStart].copy(finger.flexAxes[segment]);
+      });
+    }
+  }
 
   // Hip sockets sit cleanly inside the pelvis saddle so thighs blend smoothly with hips
   rig.thighL.position.set(m.hipOffsetX, -0.01, 0);
@@ -211,6 +241,31 @@ export function restoreRigPose(rig: HumanoidRig, snapshot: RigPoseSnapshot): voi
   rig.root.updateMatrixWorld(true);
 }
 
+const GRIP_ROTATIONS = [
+  [0.69, 0.34, 0.37],
+  [0.79, 1.10, 0.61],
+  [0.92, 1.15, 0.64],
+  [0.98, 1.19, 0.66],
+  [1.05, 1.23, 0.69],
+] as const;
+
+export function applyHandGrip(rig: HumanoidRig, left: number, right: number): void {
+  const total = rig.fingerAxes.length;
+  const perHand = total / 2;
+  const start = rig.allBones.length - total;
+  for (let i = 0; i < total; i++) {
+    const bone = rig.allBones[start + i];
+    const handIndex = i % perHand;
+    const segment = handIndex % FINGER_SEGMENTS.length;
+    const digit = Math.floor(handIndex / FINGER_SEGMENTS.length);
+    const grip = THREE.MathUtils.clamp(i < perHand ? left : right, 0, 1);
+    const amount = digit === 0
+      ? THREE.MathUtils.smoothstep(grip, 0.10, 1)
+      : segment === 0 ? grip : THREE.MathUtils.smoothstep(grip, 0.05, 0.97);
+    bone.quaternion.setFromAxisAngle(rig.fingerAxes[i], amount * GRIP_ROTATIONS[digit][segment]);
+  }
+}
+
 function resetBoneRotations(rig: HumanoidRig): void {
   for (const b of rig.allBones) {
     b.rotation.set(0, 0, 0);
@@ -235,7 +290,7 @@ function applyPostureOffset(rig: HumanoidRig, posture: PostureType): void {
 /**
  * Applies either a static pose or an animated procedural frame onto the humanoid rig.
  */
-export function evaluateRigPose(
+function evaluateRequestedPose(
   rig: HumanoidRig,
   metrics: BodyMetrics,
   pose: PoseId,
@@ -427,55 +482,68 @@ export function evaluateRigPose(
   }
 }
 
+export function getExtraArmOutward(config: CharacterConfig): number {
+  if (config.rig.showBaseMesh) return 0;
+  const skirt = ['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style);
+  return (skirt ? 0.11 : 0) + (config.accessories.back === 'satchel' ? 0.05 : 0);
+}
+
+export interface RigPoseOptions {
+  collision?: PoseCollisionSettings;
+  gripLeft?: number;
+  gripRight?: number;
+}
+
+export function evaluateRigPose(
+  rig: HumanoidRig, metrics: BodyMetrics, pose: PoseId, animation: AnimationId, isPlaying: boolean,
+  time: number, posture: PostureType, customJoints: CustomJointOverrides, extraArmOutward = 0,
+  options: RigPoseOptions = {},
+): void {
+  evaluateRequestedPose(rig, metrics, pose, animation, isPlaying, time, posture, customJoints, extraArmOutward);
+  if (metrics.voxel) return;
+  for (const elbow of [rig.forearmL, rig.forearmR]) elbow.rotation.x = THREE.MathUtils.clamp(elbow.rotation.x, -2.27, 0.175);
+  for (const knee of [rig.shinL, rig.shinR]) knee.rotation.x = THREE.MathUtils.clamp(knee.rotation.x, 0, 2.34);
+  for (const [side, clavicle, arm] of [[1, rig.shoulderL, rig.upperArmL], [-1, rig.shoulderR, rig.upperArmR]] as const) {
+    const lift = side * 0.17 * THREE.MathUtils.smoothstep(arm.rotation.z * side, 0.57, 2.25);
+    clavicle.rotation.z = lift;
+    arm.rotation.z -= lift;
+  }
+  applyHandGrip(rig, options.gripLeft ?? 0, options.gripRight ?? 0);
+  resolvePoseCollisions(rig, metrics, options.collision ?? { enabled: true, clothing: false });
+}
+
 /**
  * Generates exportable THREE.AnimationClips (Idle, Walk, Run) targeting the shared humanoid bone names
  * for Blender, Unity, Unreal Engine, and Godot compatibility.
  */
-export function buildExportAnimationClips(rig: HumanoidRig, metrics: BodyMetrics): THREE.AnimationClip[] {
+export function buildExportAnimationClips(
+  rig: HumanoidRig, metrics: BodyMetrics, options: RigPoseOptions = {},
+  posture: PostureType = 'upright', extraArmOutward = 0
+): THREE.AnimationClip[] {
+  const snapshot = captureRigPose(rig);
   const sampleClip = (name: string, animId: AnimationId, duration: number, fps = 15): THREE.AnimationClip => {
     const steps = Math.max(8, Math.round(duration * fps));
     const times: number[] = [];
     const trackMap = new Map<string, number[]>();
     const hipsPosValues: number[] = [];
 
-    const trackedBones = [
-      rig.hips,
-      rig.spine,
-      rig.chest,
-      rig.head,
-      rig.upperArmL,
-      rig.upperArmR,
-      rig.forearmL,
-      rig.forearmR,
-      rig.thighL,
-      rig.thighR,
-      rig.shinL,
-      rig.shinR,
-    ];
+    const trackedBones = metrics.voxel ? rig.allBones.slice(0, rig.allBones.length - rig.fingerAxes.length) : rig.allBones;
     for (const b of trackedBones) trackMap.set(b.name, []);
 
     const q = new THREE.Quaternion();
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * duration;
       times.push(t);
-      evaluateRigPose(rig, metrics, 'neutral', animId, true, t, 'upright', {
-        hips: { x: 0, y: 0, z: 0 },
-        spine: { x: 0, y: 0, z: 0 },
-        head: { x: 0, y: 0, z: 0 },
-        upperArmL: { x: 0, y: 0, z: 0 },
-        upperArmR: { x: 0, y: 0, z: 0 },
-        forearmL: { x: 0, y: 0, z: 0 },
-        forearmR: { x: 0, y: 0, z: 0 },
-        thighL: { x: 0, y: 0, z: 0 },
-        thighR: { x: 0, y: 0, z: 0 },
-        shinL: { x: 0, y: 0, z: 0 },
-        shinR: { x: 0, y: 0, z: 0 },
-      });
+      evaluateRigPose(rig, metrics, 'neutral', animId, true, t, posture, DEFAULT_CUSTOM_JOINTS, extraArmOutward, options);
 
       hipsPosValues.push(rig.hips.position.x, rig.hips.position.y, rig.hips.position.z);
       for (const b of trackedBones) {
-        q.setFromEuler(b.rotation);
-        trackMap.get(b.name)!.push(q.x, q.y, q.z, q.w);
+        q.copy(b.quaternion);
+        const values = trackMap.get(b.name)!;
+        const previous = values.length - 4;
+        if (previous >= 0 && q.x * values[previous] + q.y * values[previous + 1] + q.z * values[previous + 2] + q.w * values[previous + 3] < 0) {
+          values.push(-q.x, -q.y, -q.z, -q.w);
+        } else values.push(q.x, q.y, q.z, q.w);
       }
     }
 
@@ -489,9 +557,25 @@ export function buildExportAnimationClips(rig: HumanoidRig, metrics: BodyMetrics
     return new THREE.AnimationClip(name, duration, tracks);
   };
 
-  return [
-    sampleClip('Idle', 'idle', 2.85),
-    sampleClip('Walk', 'walk', 1.16),
-    sampleClip('Run', 'run', 0.68),
-  ];
+  try {
+    const clips = [
+      sampleClip('Idle', 'idle', 2.85),
+      sampleClip('Walk', 'walk', 1.16),
+      sampleClip('Run', 'run', 0.68),
+    ];
+    if (!metrics.voxel) {
+      const fingerBones = rig.allBones.slice(-rig.fingerAxes.length);
+      const times = [0, 0.24, 0.55, 0.84];
+      const values = fingerBones.map(() => [] as number[]);
+      for (const grip of [0, 1, 1, 0]) {
+        applyHandGrip(rig, grip, grip);
+        fingerBones.forEach((bone, index) => values[index].push(...bone.quaternion.toArray()));
+      }
+      const tracks = fingerBones.map((bone, i) => new THREE.QuaternionKeyframeTrack(`${bone.name}.quaternion`, times, values[i]));
+      clips.push(new THREE.AnimationClip('Grip', times[times.length - 1], tracks));
+    }
+    return clips;
+  } finally {
+    restoreRigPose(rig, snapshot);
+  }
 }

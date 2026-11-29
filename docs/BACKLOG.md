@@ -6,10 +6,14 @@ Lista viva de pendências. Itens marcados como **PENDENTE** não são o foco atu
 
 Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 
-- [ ] Rosto (proporções, olhos, nariz, boca, orelhas, mandíbula, acabamento da malha)
-- [x] Pescoço — blend raiz→tronco e topo→mandíbula sem degrau (parcial; colarinho ainda marca)
+- [x] **Rosto — formatos e parâmetros** — nove silhouetas (`oval`, `redonda`, `quadrada`, `diamante`, `coração`, `cúbica`, `alongada`, `retangular`, `triangular`) com perfil próprio de testa/maçã/mandíbula/queixo/crânio; superfície facial contínua com ponte nasal e maçãs esculpidas; novos controles `faceHeight`, `foreheadWidth`, `jawAngle`, `chinWidth`, `chinProjection`, `noseBridge`, `noseWidth`, `noseProjection`; cabelo acompanha a altura da cabeça.
+- [x] **Orelhas e brincos** — orelha reesculpida (hélice, concha, lóbulo) e ancoragem dos brincos na transformação real da orelha (`resolveEarPlacement` / `resolveEarLobePoint`); `earForward`, `earTilt`, `earSize` e `earStyle` movem o brinco junto. Baseline em `docs/baseline/phase7-orelhas/` e teste `anatomy/earAnchor.test.ts`.
+- [x] Pescoço — blend raiz→tronco e topo→mandíbula sem degrau (parcial; colarinho ainda marca). Novos `neckLength`, `neckWidth`, `neckDefinition`.
+- [x] **Mãos** — palma+4 dedos+polegar esculpidos, nós e pontas arredondadas, unhas que acompanham os dedos, 30 ossos de dedo, preensão (`gripLeft`/`gripRight`) e clipe `Grip` na exportação. Controles `palmWidth`, `fingerLength`, `fingerThickness`.
+- [x] **Malha-base contínua** — `geometry/bodySurface.ts` unifica tronco, clavículas, trapézio, quadris, braços, pernas e mãos; `showBaseMesh` isola o corpo sem roupa.
+- [x] **Evitar interseção de membros** — `anatomy/poseCollision.ts` ajusta braços/pernas em poses e animações por volumes aproximados (tronco, cabeça, membros, bolsa lateral).
+- [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única).
 - [ ] Braços (ombro↔cotovelo↔punho, continuidade, proporção, deltóide sem vinco)
-- [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única); palma+4 dedos+polegar esculpidos
 - [ ] Tronco/torso (peito/cintura/quadril, continuidade com pescoço e braços)
 - [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear.
 - [x] **Novo parâmetro `bodyFat` (0–1)** + slider "Gordura corporal"; métricas aumentam cintura/quadril/profundidade e espessura de braços/pernas.

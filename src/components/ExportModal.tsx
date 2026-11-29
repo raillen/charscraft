@@ -215,7 +215,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     }
                   />
                   <SwitchField
-                    label="Incluir animações (Idle, Walk, Run)"
+                    label="Incluir animações"
                     checked={options.includeAnimations && options.includeRig}
                     onChange={(includeAnimations) => updateOptions({ includeAnimations })}
                   />

@@ -6,6 +6,7 @@ export function buildFootwear(ctx: ModuleBuildContext): void {
     const m = ctx.metrics;
     const style = config.artStyle;
     const fw = config.footwear;
+    if (style !== 'voxel' && fw.style === 'barefoot') return;
 
     const skinMat = ctx.makeMat(
       {

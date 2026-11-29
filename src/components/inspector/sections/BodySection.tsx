@@ -71,6 +71,10 @@ export const BodySection: React.FC<BodySectionProps> = ({
     <SliderField label="Altura" value={value.height} min={0.72} max={1.25} defaultValue={DEFAULT_CHARACTER_CONFIG.body.height} onChange={(height) => onPatch({ height })} />
     <SliderField label="Peso" value={value.weight} min={0.7} max={1.35} defaultValue={DEFAULT_CHARACTER_CONFIG.body.weight} onChange={(weight) => onPatch({ weight })} />
     <SliderField label="Musculatura" value={value.musculature} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.musculature} onChange={(musculature) => onPatch({ musculature })} />
+    <SliderField label="Comprimento do pescoço" value={value.neckLength} min={0.75} max={1.4} defaultValue={1} onChange={(neckLength) => onPatch({ neckLength })} />
+    <SliderField label="Largura do pescoço" value={value.neckWidth} min={0.75} max={1.3} defaultValue={1} onChange={(neckWidth) => onPatch({ neckWidth })} />
+    <SliderField label="Definição do pescoço" value={value.neckDefinition} min={0} max={1} defaultValue={0.5} onChange={(neckDefinition) => onPatch({ neckDefinition })} />
+    <SliderField label="Comprimento dos dedos" value={value.fingerLength} min={0.78} max={1.28} defaultValue={1} onChange={(fingerLength) => onPatch({ fingerLength })} />
     <SliderField label="Gordura corporal" value={value.bodyFat} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.bodyFat} onChange={(bodyFat) => onPatch({ bodyFat })} />
     <SliderField label="Porte físico" value={value.build} min={0} max={1} defaultValue={DEFAULT_CHARACTER_CONFIG.body.build} onChange={(build) => onPatch({ build })} />
     <SliderField label="Proporção da cabeça" value={value.headRatio} min={0.75} max={1.45} defaultValue={DEFAULT_CHARACTER_CONFIG.body.headRatio} onChange={(headRatio) => onPatch({ headRatio })} />
@@ -78,6 +82,8 @@ export const BodySection: React.FC<BodySectionProps> = ({
     <SliderField label="Largura do quadril" value={value.hipWidth} min={0.75} max={1.35} defaultValue={DEFAULT_CHARACTER_CONFIG.body.hipWidth} onChange={(hipWidth) => onPatch({ hipWidth })} />
     <SliderField label="Comprimento dos braços" value={value.armLength} min={0.8} max={1.2} defaultValue={DEFAULT_CHARACTER_CONFIG.body.armLength} onChange={(armLength) => onPatch({ armLength })} />
     <SliderField label="Comprimento das pernas" value={value.legLength} min={0.8} max={1.25} defaultValue={DEFAULT_CHARACTER_CONFIG.body.legLength} onChange={(legLength) => onPatch({ legLength })} />
+    <SliderField label="Largura da palma" value={value.palmWidth} min={0.82} max={1.23} defaultValue={1} onChange={(palmWidth) => onPatch({ palmWidth })} />
+    <SliderField label="Espessura dos dedos" value={value.fingerThickness} min={0.76} max={1.24} defaultValue={1} onChange={(fingerThickness) => onPatch({ fingerThickness })} />
     <SliderField label="Tamanho das mãos" value={value.handSize} min={0.75} max={1.35} defaultValue={DEFAULT_CHARACTER_CONFIG.body.handSize} onChange={(handSize) => onPatch({ handSize })} />
     <SliderField label="Tamanho dos pés" value={value.footSize} min={0.8} max={1.3} defaultValue={DEFAULT_CHARACTER_CONFIG.body.footSize} onChange={(footSize) => onPatch({ footSize })} />
   </>

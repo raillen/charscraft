@@ -5,7 +5,6 @@ import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import { CharacterConfig } from '../../types/character';
 import { ModularCharacterAssembly } from '../characterBuilder';
 import { computeBodyMetrics } from '../anatomy/bodyMetrics';
-import { computeMeshStats } from '../sceneStats';
 import { createTorsoGeometry } from '../geometryHelpers';
 import { resolveBottomLegCutoff } from './fitting';
 import {
@@ -129,7 +128,8 @@ test('coverage entries use valid normalized ranges', () => {
   }
 });
 
-test('the assembly hides body leg meshes only when coverage is complete', () => {  const fullLength = makeConfig((next) => {
+test('the assembly clips covered legs from the continuous skin', () => {
+  const fullLength = makeConfig((next) => {
     next.bottom.style = 'pants';
     next.bottom.length = 1;
     next.footwear.style = 'sneakers';
@@ -143,12 +143,12 @@ test('the assembly hides body leg meshes only when coverage is complete', () => 
   const coveredAssembly = new ModularCharacterAssembly(fullLength, false);
   const visibleAssembly = new ModularCharacterAssembly(shortLength, false);
   try {
-    const covered = computeMeshStats(coveredAssembly.rig.root, false);
-    const visible = computeMeshStats(visibleAssembly.rig.root, false);
-    assert.ok(
-      covered.meshes < visible.meshes,
-      `expected hidden legs (${covered.meshes}) to have fewer meshes than visible legs (${visible.meshes})`
-    );
+    const covered = coveredAssembly.rig.root.getObjectByName('Body_Skinned');
+    const visible = visibleAssembly.rig.root.getObjectByName('Body_Skinned');
+    assert.ok(covered instanceof THREE.SkinnedMesh);
+    assert.ok(visible instanceof THREE.SkinnedMesh);
+    assert.ok(covered.geometry.index!.count < visible.geometry.index!.count);
+    assert.ok(covered.geometry.attributes.position.count < visible.geometry.attributes.position.count);
   } finally {
     coveredAssembly.dispose();
     visibleAssembly.dispose();

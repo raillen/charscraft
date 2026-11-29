@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BodyMetrics } from '../anatomy/bodyMetrics';
 
 export interface BodyFitOptions {
-  /** Project against the torso elliptical column (chest/waist/hip). */
+  /** Project against the torso profile from hips through the base of the neck. */
   torso?: boolean;
   /** Project against the shoulder/deltoid spheres (stops sleeveless bleed). */
   shoulders?: boolean;
@@ -57,11 +57,16 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
   const torsoTop = m.hipY + m.torsoHeight;
   const radiiAt = (y: number): [number, number] => {
     const t = THREE.MathUtils.clamp((y - m.hipY) / m.torsoHeight, 0, 1);
-    // hip -> waist -> chest
+    // Preserve the taper above the chest so fitted collars stay around the neck.
     const w = t < 0.45
       ? THREE.MathUtils.lerp(m.hipW, m.waistW, t / 0.45)
       : THREE.MathUtils.lerp(m.waistW, m.chestW, (t - 0.45) / 0.55);
-    return [w + margin, m.torsoDepth + margin];
+    const trapezius = THREE.MathUtils.smoothstep(t, 0.81, 1);
+    const neckWidth = Math.max(m.neckRadius * 1.15, m.chestW * 0.35);
+    return [
+      THREE.MathUtils.lerp(w, neckWidth, trapezius) + margin,
+      THREE.MathUtils.lerp(m.torsoDepth, m.neckRadius * 1.11, trapezius) + margin,
+    ];
   };
 
   const v = new THREE.Vector3();

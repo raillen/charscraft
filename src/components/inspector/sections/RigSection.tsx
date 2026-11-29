@@ -22,6 +22,10 @@ const JOINT_CONTROLS: readonly JointDescriptor[] = [
   { joint: 'forearmR', axis: 'x', label: 'Antebraço Dir.', min: -130, max: 10 },
   { joint: 'thighL', axis: 'x', label: 'Perna Esq.', min: -70, max: 60 },
   { joint: 'thighR', axis: 'x', label: 'Perna Dir.', min: -70, max: 60 },
+  { joint: 'thighL', axis: 'z', label: 'Abertura da perna esquerda', min: -30, max: 55 },
+  { joint: 'thighR', axis: 'z', label: 'Abertura da perna direita', min: -55, max: 30 },
+  { joint: 'shinL', axis: 'x', label: 'Flexão do joelho esquerdo', min: 0, max: 135 },
+  { joint: 'shinR', axis: 'x', label: 'Flexão do joelho direito', min: 0, max: 135 },
 ];
 
 export const RigSection: React.FC<RigSectionProps> = ({ value, onPatch, onPatchJoint }) => (
@@ -94,6 +98,11 @@ export const RigSection: React.FC<RigSectionProps> = ({ value, onPatch, onPatchJ
       checked={value.showSkeleton}
       onChange={(showSkeleton) => onPatch({ showSkeleton })}
     />
+
+    <SwitchField label="Exibir malha-base" checked={value.showBaseMesh} onChange={(showBaseMesh) => onPatch({ showBaseMesh })} />
+    <SwitchField label="Evitar interseção dos membros" checked={value.preventIntersections} onChange={(preventIntersections) => onPatch({ preventIntersections })} />
+    <SliderField label="Fechar mão esquerda" value={value.gripLeft} min={0} max={1} defaultValue={0} onChange={(gripLeft) => onPatch({ gripLeft })} />
+    <SliderField label="Fechar mão direita" value={value.gripRight} min={0} max={1} defaultValue={0} onChange={(gripRight) => onPatch({ gripRight })} />
 
     <div className="pt-2 border-t border-[#ECEEF2] dark:border-[#222730] space-y-2">
       <div className="flex items-center justify-between">

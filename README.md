@@ -25,10 +25,11 @@ O projeto é mantido no repositório `charscraft`. A geração geométrica atual
 - Histórico de alterações com desfazer e refazer.
 - Viewport interativo com vistas frontal, lateral, traseira, superior, três quartos e close facial.
 - Materiais e texturas procedurais; shaders Standard, Hand Painted, Toon, Clay, MatCap e variantes retrô PS1/N64, entre outros.
-- Esqueleto hierárquico, poses e animações, incluindo idle, caminhada, corrida, aceno e salto. Novos personagens, seeds e randomizações começam com **idle reproduzindo**.
+- Malha-base contínua no estilo High Quality Low Poly, com clavículas, trapézio, quadris, pés descalços e mãos articuladas. A palma, as articulações e as unhas se deformam na preensão. O rosto tem ponte nasal e maçãs esculpidas na própria superfície.
+- Esqueleto hierárquico com clavículas, 30 ossos para os dedos, poses e animações, incluindo idle, caminhada, corrida, aceno e salto. Novos personagens, seeds e randomizações começam com **idle reproduzindo**.
 - Exportação de modelos 3D, configurações JSON, capturas PNG e atlas facial.
 
-> **Estado atual:** protótipo funcional em evolução. A anatomia, a continuidade das malhas, os encaixes, o sombreamento e a qualidade da exportação ainda precisam de refinamento. A hierarquia de ossos atual utiliza principalmente peças rígidas vinculadas a ossos; não deve ser confundida com skinning contínuo de produção.
+
 
 ## Tecnologias
 
@@ -78,12 +79,14 @@ bun run test
 
 1. Escolha o estilo geométrico no painel de propriedades.
 2. Aplique um preset, informe uma seed ou utilize Randomizar.
-3. Ajuste corpo, rosto, cabelo, vestuário e acessórios.
+3. Ajuste corpo, rosto, cabelo, vestuário e acessórios. Em **Cabeça**, compare os nove formatos e ajuste altura, testa, mandíbula, queixo e nariz separadamente. Em **Corpo**, ajuste a largura da palma e o comprimento e a espessura dos dedos.
 4. Bloqueie os parâmetros que deseja preservar em novas randomizações.
 5. Inspecione o resultado em diferentes ângulos, materiais, iluminações e poses.
 6. Salve um preset ou exporte o personagem pelo menu Exportar.
 
-A seed reproduz a randomização sob a mesma versão do gerador, configuração de entrada e bloqueios. A versão atual do gerador é **3**: cada módulo (corpo, cabeça, rosto, olhos, cabelo, roupa, calçado e acessórios) consome um stream de PRNG próprio derivado da seed, e o corpo/figurino são orientados por arquétipos de silhueta e temas de cor. Isso impede que mudar o cabelo altere as roupas, por exemplo. Para reprodução completa, conserve também o JSON do personagem (que registra `generatorVersion`) e a revisão do código.
+Em **Rigging e poses → Exibir malha-base**, inspecione o corpo sem o vestuário e os acessórios. A opção **Evitar interseção dos membros** ajusta as rotações dos braços e das pernas durante poses e animações. O cálculo usa volumes aproximados para o tronco, a cabeça, os membros e a bolsa lateral. Os controles **Fechar mão esquerda** e **Fechar mão direita** acionam as articulações de cada dedo, inclusive com luvas completas.
+
+A seed reproduz a randomização sob a mesma versão do gerador, configuração de entrada e bloqueios. Cada módulo tem seu próprio stream de PRNG derivado da seed, e os arquétipos orientam a silhueta e a paleta. Para reprodução completa, conserve o JSON do personagem, que registra `generatorVersion`, e a revisão do código.
 
 ## Exportação
 
@@ -97,6 +100,8 @@ A seed reproduz a randomização sob a mesma versão do gerador, configuração 
 | Atlas facial PNG | Textura facial de referência gerada proceduralmente |
 
 O exportador oferece opções de escala, materiais, otimização de geometria e inclusão de animações conforme o formato. Shaders GLSL personalizados são convertidos para materiais PBR compatíveis durante a exportação; portanto, a aparência em outra ferramenta pode diferir do viewport. Valide a geometria, materiais e animações no software de destino antes de uso em produção.
+
+No GLB e no glTF com rig e animações, o clipe `Grip` fecha e reabre as duas mãos. Os clipes de locomoção incluem a postura e os ajustes de contato. Os nomes dos ossos seguem o padrão `Index_01_L`, `Index_02_L` e `Index_03_L`, com cadeias equivalentes para os demais dedos. Para vincular um objeto segurado, use `Hand_L` ou `Hand_R` como pai e anime os dedos no software de destino.
 
 ## Arquitetura
 
