@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId } from '../../types/character';
 import { createLimbSegmentGeometry } from './limbs';
@@ -17,7 +18,7 @@ export function createHandGroup(
 ): THREE.Group {
   const group = new THREE.Group();
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const palm = new THREE.Mesh(
       new THREE.BoxGeometry(size * 0.78, size * 0.92, size * 0.56),
       material

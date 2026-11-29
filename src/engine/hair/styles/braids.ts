@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -10,7 +11,7 @@ export function addBraids(ctx: HairStyleContext): void {
       const startPos = ear.position.clone().add(new THREE.Vector3(side * r * 0.04, -r * 0.08, -r * 0.26));
       const dropLen = r * 1.52 * len;
 
-      if (style === 'voxel') {
+      if (getStyleRules(style).blocky) {
         for (let b = 0; b < 5; b++) {
           const t = b / 4;
           const br = r * (0.24 - t * 0.06) * vol;

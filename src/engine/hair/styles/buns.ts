@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createLoftGeometry, LoftRing } from '../../geometryHelpers';
@@ -38,7 +39,7 @@ export function addBuns(ctx: HairStyleContext): void {
   const wrapCardGeos: THREE.BufferGeometry[] = [];
 
   for (const a of anchors) {
-    if (style === 'voxel') {
+    if (getStyleRules(style).blocky) {
       const bun = new THREE.Mesh(
         new THREE.BoxGeometry(r * 0.62 * vol, r * 0.58 * vol, r * 0.62 * vol),
         hairSolidMat

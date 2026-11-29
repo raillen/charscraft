@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId } from '../../types/character';
 
@@ -6,7 +7,7 @@ import { ArtStyleId } from '../../types/character';
  * Returns radial segment count adapted to art style and polyDensity slider.
  */
 export function getRadialSegments(style: ArtStyleId, polyDensity: number, base = 14): number {
-  if (style === 'voxel') return 4;
+  if (getStyleRules(style).blocky) return 4;
   return Math.max(12, Math.round(base * 1.45 * polyDensity));
 }
 
@@ -22,7 +23,7 @@ export function createBeveledBox(
   bevel: number,
   style: ArtStyleId
 ): THREE.BufferGeometry {
-  if (style === 'voxel' || bevel <= 0.001) {
+  if (getStyleRules(style).blocky || bevel <= 0.001) {
     return new THREE.BoxGeometry(w, h, d);
   }
   const b = Math.min(bevel, w * 0.28, h * 0.28, d * 0.28);

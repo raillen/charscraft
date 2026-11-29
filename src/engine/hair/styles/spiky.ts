@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -14,7 +15,7 @@ export function addSpiky(ctx: HairStyleContext): void {
     { count: 7, el: 1.08, hMul: 0.68, wMul: 0.26 },
   ];
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     for (let li = 0; li < layers.length; li++) {
       const layer = layers[li];
       for (let i = 0; i < layer.count; i++) {

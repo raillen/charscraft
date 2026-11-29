@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { getRadialSegments, createBeveledBox, createLoftGeometry } from '../../geometryHelpers';
@@ -56,7 +57,7 @@ const goldMetalMat = ctx.goldMetalMat;
       const domeTopClearY = Math.max(cy + r * 1.2, hairEnv.topY + r * 0.1);
 
       if (acc.headwear === 'cap') {
-        if (style === 'voxel') {
+        if (getStyleRules(style).blocky) {
           const capW = Math.max(r * 2.24 * fw, envRx * 2.08);
           const capD = Math.max(r * 2.22, envRz * 2.06);
           const dome = new THREE.Mesh(new THREE.BoxGeometry(capW, r * 0.76, capD), hwMain);
@@ -122,7 +123,7 @@ const goldMetalMat = ctx.goldMetalMat;
           hwGrp.add(brim);
         }
       } else if (acc.headwear === 'beanie') {
-        if (style === 'voxel') {
+        if (getStyleRules(style).blocky) {
           const capW = Math.max(r * 2.26 * fw, envRx * 2.1);
           const capD = Math.max(r * 2.26, envRz * 2.08);
           const dome = new THREE.Mesh(new THREE.BoxGeometry(capW, r * 0.96, capD), hwMain);

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId, GenderPresentation, TorsoShape } from '../../types/character';
 import { LoftRing, createLoftGeometry } from './loft';
@@ -51,7 +52,7 @@ export function createTorsoGeometry(params: {
     radialSegments,
   } = params;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const h = height + bottomExtend;
     const geo = new THREE.BoxGeometry(chestW * 1.94, h, depth * 1.9);
     geo.translate(0, height * 0.5 - bottomExtend * 0.5, 0);
@@ -240,7 +241,7 @@ export function createSculptedNeckGeometry(params: {
 }): THREE.BufferGeometry {
   const { style, polyDensity, neckRadius, neckHeight } = params;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const geo = new THREE.BoxGeometry(neckRadius * 1.95, neckHeight + 0.05, neckRadius * 1.95);
     geo.translate(0, neckHeight * 0.45, 0);
     return geo;

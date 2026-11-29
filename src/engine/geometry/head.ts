@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId, GenderPresentation, HeadParams } from '../../types/character';
 import { HeadSurfaceParams, deformHeadPoint } from '../anatomy/faceSurface';
@@ -19,7 +20,7 @@ export function createSculptedHeadGeometry(params: {
 }): THREE.BufferGeometry {
   const { style, polyDensity, radius, head, gender, eyes } = params;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const w = radius * 2.02 * head.faceWidth;
     const h = radius * 2.04 * head.chinLength;
     const d = radius * 1.98;
@@ -65,7 +66,7 @@ export function createSculptedNoseGeometry(
   style: ArtStyleId
 ): THREE.BufferGeometry {
   const s = noseSize * headRadius;
-  if (style === 'voxel' || noseStyle === 'flat') {
+  if (getStyleRules(style).blocky || noseStyle === 'flat') {
     return new THREE.BoxGeometry(s * 0.16, s * 0.21, s * 0.13);
   }
 
@@ -118,7 +119,7 @@ export function createSculptedEarGeometry(
   style: ArtStyleId
 ): THREE.BufferGeometry {
   const s = earSize * headRadius;
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     return new THREE.BoxGeometry(s * 0.16, s * 0.32, s * 0.2);
   }
 

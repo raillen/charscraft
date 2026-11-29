@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
 import { clamp } from '../../core/math';
@@ -59,7 +60,7 @@ export interface BodyLandmarks {
  */
 export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
   const { body, footwear, artStyle } = config;
-  const isVoxel = artStyle === 'voxel';
+  const isVoxel = getStyleRules(artStyle).blocky;
   const isFem = body.gender === 'feminine';
   const isMasc = body.gender === 'masculine';
 

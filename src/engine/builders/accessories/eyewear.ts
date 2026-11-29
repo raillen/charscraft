@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { createBeveledBox, createHairLockGeometry } from '../../geometryHelpers';
@@ -17,7 +18,7 @@ const lm = ctx.landmarks;
       const ey = (lm.leftEye.position.y + lm.rightEye.position.y) * 0.5;
       const frontClearZ =
         Math.max(lm.leftEye.position.z, lm.noseBridge.position.z) +
-        r * (style === 'voxel' ? 0.08 : 0.115);
+        r * (getStyleRules(style).blocky ? 0.08 : 0.115);
       const ez = frontClearZ;
       const lensR = Math.min(ex * 0.72, r * 0.215 * THREE.MathUtils.lerp(1.0, config.eyes.eyeScale, 0.35));
       const frameMat = ctx.makeMat(

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import {
   CharacterConfig,
@@ -78,7 +79,7 @@ export function resolveFaceRenderPlan(config: CharacterConfig): FaceRenderPlan {
   const { artStyle, face, eyes } = config;
 
   // Voxel & explicit pixel eyes always render crisply on texture only
-  if (artStyle === 'voxel' || eyes.eyeStyle === 'pixel') {
+  if (getStyleRules(artStyle).blocky || eyes.eyeStyle === 'pixel') {
     return {
       drawEyesOnTexture: true,
       drawBrowsOnTexture: true,

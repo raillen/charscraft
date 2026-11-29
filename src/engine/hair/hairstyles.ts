@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import { resolveHeadCenterY } from '../../core/headProfiles';
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
@@ -70,7 +71,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const fw = surfaceParams.head.faceWidth * (config.body.gender === 'feminine' ? 0.96 : 1.0);
   const vol = config.hair.volume;
   const len = config.hair.length;
-  const cy = style === 'voxel' ? r * 0.96 : resolveHeadCenterY(surfaceParams.head, r);
+  const cy = getStyleRules(style).blocky ? r * 0.96 : resolveHeadCenterY(surfaceParams.head, r);
 
   const fit = getHeadwearHairFit(config.accessories.headwear);
   const hatScale = fit.crownScale;
@@ -221,7 +222,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     addMohawk(styleCtx);
   } else if (hs === 'fauxhawk') {
     addFauxhawk(styleCtx);
-  } else if (hs === 'curly_afro' && style === 'voxel') {
+  } else if (hs === 'curly_afro' && getStyleRules(style).blocky) {
     addAfroVoxel(styleCtx);
   } else if (hs === 'spiky') {
     addSpiky(styleCtx);
@@ -252,7 +253,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     if (hs === 'wolf_cut') addPixieLocks(styleCtx);
   } else if (hs === 'short_curly') {
     addShortCurls(styleCtx);
-  } else if (hs === 'curly_afro' && style !== 'voxel') {
+  } else if (hs === 'curly_afro' && !getStyleRules(style).blocky) {
     addShortCurls(styleCtx, true);
   } else if (hs === 'pixie') {
     addPixieLocks(styleCtx);
@@ -268,7 +269,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   // Secondary motion is vertex-weighted from the crown to the tips. The cap
   // remains rigid; long shells, ponytails and braids lag behind the head.
   const flexibleStyles = new Set(['bob', 'bob_curly', 'long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'ponytail', 'single_braid', 'braids', 'pixie', 'half_updo', 'locs', 'mullet', 'twists']);
-  if (flexibleStyles.has(hs) && style !== 'voxel' && config.accessories.headwear !== 'helmet') {
+  if (flexibleStyles.has(hs) && !getStyleRules(style).blocky && config.accessories.headwear !== 'helmet') {
     for (const child of hairGroup.children) {
       if (!(child instanceof THREE.Mesh)) continue;
       if (child.name === 'Hair_Root_Shadow' || child.name.startsWith('Crown_Cards')) continue;

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { BottomStyleId, CharacterConfig } from '../../types/character';
 
@@ -158,7 +159,7 @@ export function filterTorsoForGarment(
   torsoHeight: number,
   config: CharacterConfig
 ): THREE.BufferGeometry {
-  if (config.artStyle === 'voxel') return geometry;
+  if (getStyleRules(config.artStyle).blocky) return geometry;
   if (!isTorsoCoveredByTop(config)) return geometry;
   if (!geometry.index) return geometry;
 

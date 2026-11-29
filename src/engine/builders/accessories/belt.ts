@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { getRadialSegments, createBeveledBox, createLoftGeometry, createHairLockGeometry } from '../../geometryHelpers';
@@ -82,7 +83,7 @@ const goldMetalMat = ctx.goldMetalMat;
         }
       }
 
-      if (style === 'voxel') {
+      if (getStyleRules(style).blocky) {
         ctx.addOutline(beltGrp, config);
         ctx.register(ctx.rig.hips, beltGrp);
       } else {

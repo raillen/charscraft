@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { getHeadProfile, resolveHeadHeightScale } from '../../core/headProfiles';
 import {
@@ -298,7 +299,7 @@ export function sampleHeadSurface(
     dir.normalize();
   }
 
-  if (params.style === 'voxel') {
+  if (getStyleRules(params.style).blocky) {
     return sampleVoxelHeadSurface(dir, params);
   }
 

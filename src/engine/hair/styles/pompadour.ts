@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -9,7 +10,7 @@ export function addPompadour(ctx: HairStyleContext): void {
   const { style, poly, r, vol, len, fit, hatScale, hairGroup, primary, secondary, hl, hairCardLockMat, hairSolidMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     for (let i = -1; i <= 1; i++) {
       const xFrac = i * 0.28;
       const hMul = i === 0 ? 1.0 : 0.85;

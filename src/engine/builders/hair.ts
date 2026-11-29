@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { buildModularHairGroup } from '../hair/hairstyles';
@@ -26,7 +27,7 @@ export function buildHair(ctx: ModuleBuildContext): void {
 
     if (!hairGroup) return;
     ctx.addOutline(hairGroup, config, 0.78);
-    if (config.artStyle !== 'voxel') {
+    if (!getStyleRules(config.artStyle).blocky) {
       applyHairClearance(hairGroup, {
         metrics: ctx.metrics,
         landmarks: ctx.landmarks,

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { createBeveledBox, createLoftGeometry, createHairLockGeometry } from '../../geometryHelpers';
@@ -76,7 +77,7 @@ const goldMetalMat = ctx.goldMetalMat;
           buckle.userData.noOutline = true;
           bkGrp.add(buckle);
 
-          if (style === 'voxel') {
+          if (getStyleRules(style).blocky) {
             // Crisp orthogonal voxel backpack straps flush on the shoulders (zero angled tube pokes!)
             const vx = side * m.chestW * 0.76;
             const vzFront = (m.torsoDepth + 0.016 + config.top.fit * 0.02) * 0.96 + 0.012;

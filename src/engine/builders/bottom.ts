@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { getRadialSegments, createBeveledBox, createLoftGeometry, createLimbSegmentGeometry } from '../geometryHelpers';
@@ -85,14 +86,14 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           { y: m.torsoHeight * 0.14, rx: Math.min(m.hipW, m.waistW) * 0.92, rz: m.torsoDepth * 0.78, zOffset: -0.004, squareness: 0.14 },
         ];
     const pelvisGeo =
-      style === 'voxel'
+      getStyleRules(style).blocky
         ? new THREE.BoxGeometry((m.hipW + pad) * 2.04, m.torsoHeight * 0.28, (m.torsoDepth + pad) * 2.02)
         : createLoftGeometry(pelvisRings, getRadialSegments(style, poly, 16), true, true, {
             axialSubdivisions: 1,
             smoothProfile: true,
             smoothUvSeam: true,
           });
-    if (style === 'voxel') pelvisGeo.translate(0, m.torsoHeight * 0.08, 0);
+    if (getStyleRules(style).blocky) pelvisGeo.translate(0, m.torsoHeight * 0.08, 0);
     const pelvisMesh = new THREE.Mesh(pelvisGeo, mainMat);
     pelvisMesh.name = 'Bottom_Pelvis';
     pelvisMesh.castShadow = true;
@@ -125,8 +126,8 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       const skirtLen = resolveSkirtLength(config, m);
 
       const flare = bot.style === 'skirt_long' ? 1.8 : bot.style === 'dress_skirt' ? 1.88 : 1.5;
-      const segs = style === 'voxel' ? 4 : Math.max(24, getRadialSegments(style, poly, 24));
-      const pleatCount = style === 'voxel' ? 0 : bot.style === 'skirt_short' ? 12 : 14;
+      const segs = getStyleRules(style).blocky ? 4 : Math.max(24, getRadialSegments(style, poly, 24));
+      const pleatCount = getStyleRules(style).blocky ? 0 : bot.style === 'skirt_short' ? 12 : 14;
 
       const skirtRings: LoftRing[] = [
         {
@@ -161,7 +162,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         },
       ];
       const skirtGeo = createLoftGeometry(skirtRings, segs, false, true, {
-        axialSubdivisions: style === 'voxel' ? 0 : 2,
+        axialSubdivisions: getStyleRules(style).blocky ? 0 : 2,
         smoothProfile: true,
       });
       const skirtMat = ctx.makeMat(
@@ -201,7 +202,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       skirt.receiveShadow = true;
       pelvisGrp.add(skirt);
 
-      if (style !== 'voxel') {
+      if (!getStyleRules(style).blocky) {
         const trimGeo = createLoftGeometry(
           [
             {
@@ -264,11 +265,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         }
       }
       ctx.addOutline(pelvisSkin, config);
-      ctx.register('bottom', style === 'voxel' ? ctx.rig.hips : ctx.rig.root, style === 'voxel' ? pelvisGrp : pelvisSkin);
+      ctx.register('bottom', getStyleRules(style).blocky ? ctx.rig.hips : ctx.rig.root, getStyleRules(style).blocky ? pelvisGrp : pelvisSkin);
       return;
     }
 
-    if (style === 'voxel') {
+    if (getStyleRules(style).blocky) {
       ctx.addOutline(pelvisGrp, config);
       ctx.register('bottom', ctx.rig.hips, pelvisGrp);
     } else {
@@ -328,7 +329,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       const thighBone = side > 0 ? ctx.rig.thighL : ctx.rig.thighR;
       const shinBone = side > 0 ? ctx.rig.shinL : ctx.rig.shinR;
 
-      if (style !== 'voxel' && !isShorts) {
+      if (!getStyleRules(style).blocky && !isShorts) {
         const shinFrac = Math.min(0.97, 0.92 * bot.length);
         const sLen = m.shinLen * shinFrac;
         const trouserGrp = new THREE.Group();
@@ -404,7 +405,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
 
         if (bot.style === 'cargo_pants') {
           const cargo = new THREE.Mesh(
-            createBeveledBox(0.03, 0.11, 0.088, style === 'voxel' ? 0 : 0.008, style),
+            createBeveledBox(0.03, 0.11, 0.088, getStyleRules(style).blocky ? 0 : 0.008, style),
             secMat
           );
           cargo.position.set(side * (m.legRadius + legPad + 0.01), -m.thighLen * 0.5, 0.008);
@@ -434,7 +435,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           sMesh.receiveShadow = true;
           sGrp.add(sMesh);
 
-          if (bot.cuffDetail && style !== 'voxel') {
+          if (bot.cuffDetail && !getStyleRules(style).blocky) {
             const cuffR = m.legRadius * (bot.style === 'joggers' ? 0.72 : 0.82) + legPad * 0.68;
             const cuff = new THREE.Mesh(new THREE.TorusGeometry(cuffR, 0.013, 8, 16), secMat);
             cuff.rotation.x = Math.PI / 2;

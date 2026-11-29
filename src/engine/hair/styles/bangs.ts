@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createHairCardGeometry } from '../hairCardGeometry';
@@ -12,14 +13,14 @@ export function addBangs(ctx: HairStyleContext): void {
     hs !== 'mohawk' &&
     hs !== 'pompadour' &&
     hs !== 'curly_afro' &&
-    !(style === 'voxel' && config.accessories.headwear !== 'none' && config.accessories.headwear !== 'headband' && config.accessories.headwear !== 'crown');
+    !(getStyleRules(style).blocky && config.accessories.headwear !== 'none' && config.accessories.headwear !== 'headband' && config.accessories.headwear !== 'crown');
 
   if (!allowBangs) return;
 
   const bangsStyle = config.hair.bangs;
   const browClearY = Math.max(landmarks.leftBrow.position.y, landmarks.rightBrow.position.y) + r * 0.075;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const bangW = r * 1.88 * fw;
     const bangH = bangsStyle === 'curtain' ? r * 0.34 : r * 0.28;
     const bangGeo = new THREE.BoxGeometry(bangW, bangH, r * 0.24);

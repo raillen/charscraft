@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId } from '../../types/character';
 import { LoftRing, createLoftGeometry } from './loft';
@@ -34,7 +35,7 @@ export function createLimbSegmentGeometry(params: {
     muscleProfile = 'upperArm',
   } = params;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const w = (topRadius + bottomRadius) * 0.98;
     const geo = new THREE.BoxGeometry(w, length, w);
     geo.translate(0, -length * 0.5, 0);

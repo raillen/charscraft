@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -9,8 +10,8 @@ export function addMohawk(ctx: HairStyleContext): void {
   const { style, poly, r, vol, len, cy, fit, hatScale, hairGroup, primary, secondary, hl, hairCardLockMat, hairSolidMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
 
-  const finCount = style === 'voxel' ? 6 : 11;
-  if (style === 'voxel') {
+  const finCount = getStyleRules(style).blocky ? 6 : 11;
+  if (getStyleRules(style).blocky) {
     for (let i = 0; i < finCount; i++) {
       const t = i / (finCount - 1);
       const el = THREE.MathUtils.lerp(0.68, Math.PI - 0.22, t);

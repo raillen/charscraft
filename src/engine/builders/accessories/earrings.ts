@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { shiftHex } from '../../colorUtils';
@@ -33,7 +34,7 @@ const lm = ctx.landmarks;
         config.hair.style === 'curly_afro';
       const earOutOffset =
         r *
-        (style === 'voxel'
+        (getStyleRules(style).blocky
           ? 0.1
           : 0.075 * config.head.earSize + (hasCurtainHair ? 0.032 : 0));
 

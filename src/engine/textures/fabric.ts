@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import { ArtStyleId, FabricPatternId } from '../../types/character';
 import { getOrCreateTexture } from './textureCache';
 import { shiftHex } from '../colorUtils';
@@ -30,7 +31,7 @@ export function createFabricTexture(params: {
     handPainted,
   } = params;
 
-  const size = artStyle === 'voxel' ? 64 : Math.min(256, resolution);
+  const size = getStyleRules(artStyle).blocky ? 64 : Math.min(256, resolution);
   const key = JSON.stringify({
     pattern,
     primaryColor,
@@ -185,7 +186,7 @@ export function createFabricTexture(params: {
     }
 
     // Tailored subtle vertical side-seam stitching (zero top/bottom cap rings!)
-    if (seamDetail && artStyle !== 'voxel') {
+    if (seamDetail && !getStyleRules(artStyle).blocky) {
       ctx.strokeStyle = pattern === 'denim' ? '#D6A45B' : shiftHex(primaryColor, -0.18);
       ctx.globalAlpha = pattern === 'denim' ? 0.32 : 0.22;
       ctx.lineWidth = Math.max(1, s / 128);
@@ -201,7 +202,7 @@ export function createFabricTexture(params: {
     }
 
     // Voxel crisp pixel bevel border
-    if (artStyle === 'voxel') {
+    if (getStyleRules(artStyle).blocky) {
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
       ctx.fillRect(0, 0, s, Math.max(2, s / 16));
       ctx.fillStyle = 'rgba(0,0,0,0.12)';

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { getRadialSegments, createLoftGeometry, createSculptedHeadGeometry, createSculptedNoseGeometry, createSculptedEarGeometry, createStylizedEyeGroup, createLocalEyebrowGeometry, createLocalMouthGeometry, createHairLockGeometry } from '../geometryHelpers';
@@ -53,7 +54,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
     });
 
     const headMesh =
-      style === 'voxel'
+      getStyleRules(style).blocky
         ? new THREE.Mesh(headGeo, [
             skinPlainMat,
             skinPlainMat,
@@ -68,7 +69,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
     headMesh.receiveShadow = true;
     headGroup.add(headMesh);
 
-    if (style === 'voxel' && config.head.noseStyle !== 'none') {
+    if (getStyleRules(style).blocky && config.head.noseStyle !== 'none') {
       const noseGeo = createSculptedNoseGeometry(config.head.noseStyle, config.head.noseSize, r, style);
       const noseMesh = new THREE.Mesh(noseGeo, skinPlainMat);
       const noseNormal = lm.noseTip.normal.clone().lerp(lm.noseBridge.normal, 0.35).normalize();
@@ -86,10 +87,10 @@ export function buildHead(ctx: ModuleBuildContext): void {
     for (const [side, earAnchor] of earAnchors) {
       const earGeo = createSculptedEarGeometry(config.head.earStyle, config.head.earSize, r, side, style);
       const ear = new THREE.Mesh(earGeo, skinPlainMat);
-      const earOffset = (style === 'voxel' ? r * 0.04 : r * 0.027);
+      const earOffset = (getStyleRules(style).blocky ? r * 0.04 : r * 0.027);
       ear.position.copy(earAnchor.position).addScaledVector(earAnchor.normal, earOffset);
       ear.position.z += config.head.earForward * r * 0.044;
-      ear.rotation.y = side * (style === 'voxel' ? 0 : 0.94 - config.head.earForward * 0.15);
+      ear.rotation.y = side * (getStyleRules(style).blocky ? 0 : 0.94 - config.head.earForward * 0.15);
       ear.rotation.z = side * THREE.MathUtils.degToRad(config.head.earTilt);
       ear.castShadow = true;
       headGroup.add(ear);
@@ -266,7 +267,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
       );
       const fh = config.face.facialHair;
       const upperLipPos = lm.noseTip.position.clone().lerp(lm.mouthCenter.position, 0.56);
-      const zFront = upperLipPos.z + (style === 'voxel' ? r * 0.04 : r * 0.024);
+      const zFront = upperLipPos.z + (getStyleRules(style).blocky ? r * 0.04 : r * 0.024);
       const jawHalfX = Math.max(r * 0.45, Math.abs(lm.jawLeft.position.x));
       const earHalfX = Math.max(jawHalfX, Math.abs(lm.leftEar.position.x) * 0.94);
 

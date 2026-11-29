@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -19,7 +20,7 @@ export function addLongShell(ctx: HairStyleContext): void {
   const isWavy = hs === 'wavy_shoulder' || hs === 'bob_curly' || hTex === 'wavy' || hTex === 'curly';
   const isCurly = hs === 'bob_curly' || hTex === 'curly' || hTex === 'coily';
 
-  if (style !== 'voxel') {
+  if (!getStyleRules(style).blocky) {
     const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5);
     const startAz = 0.72;
     const endAz = Math.PI * 2 - 0.72;

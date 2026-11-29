@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import {
@@ -234,7 +235,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
 export function addScalpMass(ctx: HairStyleContext): void {
   const { config, surfaceParams, hs, style, r, fw, vol, len, cy, fit, hatScale, hairGroup, primary, secondary, hTex, hairSolidMat } = ctx;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     if (hs !== 'mohawk' && hs !== 'curly_afro') {
       const topW = r * 2.12 * fw * THREE.MathUtils.lerp(1.0, vol, 0.35) * hatScale;
       const topH = r * 0.64 * THREE.MathUtils.lerp(1.0, vol, 0.45) * hatScale;

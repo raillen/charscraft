@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -14,7 +15,7 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
   const lockCount = hs === 'undercut' ? 7 : 6;
   const liftMul = hs === 'undercut' ? 0.26 : hs === 'side_part' ? 0.18 : 0.13;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     for (let i = 0; i < lockCount; i++) {
       const t = i / (lockCount - 1);
       const zN = THREE.MathUtils.lerp(0.54, -0.48, t);

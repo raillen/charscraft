@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId, HairTextureType } from '../../types/character';
 
@@ -178,7 +179,7 @@ export function createParallelTransportHairLockGeometry(
     centers.push(center);
   }
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const curve = new THREE.CatmullRomCurve3(centers);
     const geometry = new THREE.TubeGeometry(
       curve,

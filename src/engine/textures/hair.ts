@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId, HairTextureType } from '../../types/character';
 import { getOrCreateTexture } from './textureCache';
@@ -12,7 +13,7 @@ export function createHairStrandTexture(params: {
   resolution: 64 | 128 | 256 | 512;
   filter: 'nearest' | 'linear';
 }): THREE.Texture {
-  const size = params.artStyle === 'voxel' ? 64 : Math.min(256, params.resolution);
+  const size = getStyleRules(params.artStyle).blocky ? 64 : Math.min(256, params.resolution);
   const key = JSON.stringify(params);
   const texture = getOrCreateTexture(`hair-strands:${key}`, size, params.filter, true, (ctx, s) => {
     ctx.fillStyle = '#f4f2ef';

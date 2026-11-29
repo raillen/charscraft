@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { createLoftGeometry, createHandGroup } from '../../geometryHelpers';
@@ -30,10 +31,10 @@ const goldMetalMat = ctx.goldMetalMat;
       if (acc.hands === 'gloves') {
         for (const side of [-1, 1] as const) {
           const handBone = side > 0 ? ctx.rig.handL : ctx.rig.handR;
-          const glove = style === 'voxel'
+          const glove = getStyleRules(style).blocky
             ? createHandGroup(m.handSize * 1.07, wristR * 1.08, side, style, handMat)
             : new THREE.Group();
-          if (style !== 'voxel') {
+          if (!getStyleRules(style).blocky) {
             const mesh = new THREE.SkinnedMesh(createArticulatedGlove(m, side), handMat);
             mesh.name = side > 0 ? 'Glove_L_Skinned' : 'Glove_R_Skinned';
             mesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
@@ -46,12 +47,12 @@ const goldMetalMat = ctx.goldMetalMat;
           const gCuff = new THREE.Mesh(new THREE.TorusGeometry(wristR * 1.1, 0.012, 8, 14), handTrim);
           gCuff.rotation.x = Math.PI / 2;
           gCuff.position.set(0, 0.024, 0);
-          const cuff = style === 'voxel' ? glove : new THREE.Group();
+          const cuff = getStyleRules(style).blocky ? glove : new THREE.Group();
           cuff.add(gCuff);
           ctx.addOutline(cuff, config, 0.75);
           ctx.register(handBone, cuff);
         }
-      } else if (acc.hands === 'fingerless' && style !== 'voxel') {
+      } else if (acc.hands === 'fingerless' && !getStyleRules(style).blocky) {
         for (const side of [-1, 1] as const) {
           const glove = new THREE.Group();
           const mesh = new THREE.SkinnedMesh(createArticulatedGlove(m, side, true), handMat);

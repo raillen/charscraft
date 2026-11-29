@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ArtStyleId } from '../../types/character';
 import { LoftRing, createLoftGeometry } from './loft';
@@ -60,7 +61,7 @@ export function createShoeSilhouette(params: {
   if (shoeType === 'barefoot') {
     const footH = 0.056 * s;
     const mat = skinMat ?? primaryMat;
-    if (style === 'voxel') {
+    if (getStyleRules(style).blocky) {
       const f = new THREE.Mesh(new THREE.BoxGeometry(0.1 * s, footH, 0.21 * s), mat);
       f.position.set(0, -footH * 0.5, 0.045 * s);
       f.castShadow = true;
@@ -112,7 +113,7 @@ export function createShoeSilhouette(params: {
   const upperDrop = 0.068 * s;
   const totalHeight = upperDrop + soleH;
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.122 * s, soleH, 0.25 * s), soleMat);
     sole.position.set(0, -upperDrop - soleH * 0.5, 0.05 * s);
     sole.castShadow = true;

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { createLimbSegmentGeometry, createSculptedNeckGeometry, createTorsoGeometry, createHandGroup } from '../geometryHelpers';
@@ -26,7 +27,7 @@ export function buildBody(ctx: ModuleBuildContext): void {
     wireframe
   );
 
-  if (style !== 'voxel') {
+  if (!getStyleRules(style).blocky) {
     const group = new THREE.Group();
     const mesh = new THREE.SkinnedMesh(createBodySurface(config, m, config.rig.showBaseMesh), skinMat);
     mesh.name = 'Body_Skinned';

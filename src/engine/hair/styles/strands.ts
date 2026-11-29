@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HairStyleContext } from './context';
@@ -39,7 +40,7 @@ function fiberOptions(ctx: HairStyleContext, phase: number) {
 /** Long layered hair-card clumps wrapping back and sides, plus 3D ringlets on long_curly. */
 export function addLongStrands(ctx: HairStyleContext): void {
   const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const density = config.hair.strandDensity;
   const isCurly = ctx.hs === 'long_curly' || ctx.hTex === 'curly' || ctx.hTex === 'coily';
   const baseCount = isCurly ? 16 : ctx.hs === 'shag' || ctx.hs === 'wolf_cut' ? 14 : 12;
@@ -124,7 +125,7 @@ export function addLongStrands(ctx: HairStyleContext): void {
 /** Short curly hair cards for short_curly and surface accents on cohesive afro volume. */
 export function addShortCurls(ctx: HairStyleContext, surfaceAccent = false): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(14, Math.min(30, Math.round((surfaceAccent ? 20 : 22) * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -185,7 +186,7 @@ export function addShortCurls(ctx: HairStyleContext, surfaceAccent = false): voi
 /** Sparse wispy hair cards that break the outer silhouette without adding noise. */
 export function addFlyawayFibers(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel' || ctx.fit.suppressTopLocks || config.hair.flyaways <= 0.15 || ctx.hs === 'bald' || ctx.hs === 'mohawk') return;
+  if (getStyleRules(ctx.style).blocky || ctx.fit.suppressTopLocks || config.hair.flyaways <= 0.15 || ctx.hs === 'bald' || ctx.hs === 'mohawk') return;
   const count = 2 + Math.round(config.hair.flyaways * 4);
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -223,7 +224,7 @@ export function addFlyawayFibers(ctx: HairStyleContext): void {
 /** Swept, layered pixie hair cards with a feathered crown and tapered side locks. */
 export function addPixieLocks(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(8, Math.min(14, Math.round(10 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -258,7 +259,7 @@ export function addPixieLocks(ctx: HairStyleContext): void {
 /** Short cropped layered stubble cards for buzz cuts so the hairline & crown aren't glossy plastic. */
 export function addBuzzStubble(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(28, Math.min(46, Math.round(36 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -299,7 +300,7 @@ export function addBuzzStubble(ctx: HairStyleContext): void {
 /** High swept front volume with layered quiff hair cards. */
 export function addQuiffClumps(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(8, Math.min(14, Math.round(10 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -336,7 +337,7 @@ export function addQuiffClumps(ctx: HairStyleContext): void {
 /** Tall central fauxhawk crest made from overlapping layered hair cards. */
 export function addFauxhawk(ctx: HairStyleContext): void {
   const { config, r, vol, skullPt, primary, secondary, hl } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(8, Math.min(12, Math.round(9 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -369,7 +370,7 @@ export function addFauxhawk(ctx: HairStyleContext): void {
 /** Radial cornrows made from paired low-poly braided fibers plus edge hairline wisps. */
 export function addCornrows(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const rowCount = Math.max(5, Math.min(9, Math.round(7 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let row = 0; row < rowCount; row++) {
@@ -419,7 +420,7 @@ export function addCornrows(ctx: HairStyleContext): void {
 /** Thick segmented low-poly locs with irregular bends and tapered ends. */
 export function addLocs(ctx: HairStyleContext): void {
   const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(10, Math.min(18, Math.round(12 * config.hair.strandDensity)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -458,7 +459,7 @@ export function addLocs(ctx: HairStyleContext): void {
 /** Mullet: short sculpted crown (from scalp mass) + a long layered back curtain. */
 export function addMulletBack(ctx: HairStyleContext): void {
   const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.7, 1.4);
   const count = Math.max(7, Math.round(9 * density));
   const geos: THREE.BufferGeometry[] = [];
@@ -495,7 +496,7 @@ export function addMulletBack(ctx: HairStyleContext): void {
 /** Two-strand rope twists hanging from the sides/back (distinct from locs & braids). */
 export function addTwists(ctx: HairStyleContext): void {
   const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const count = Math.max(8, Math.min(14, Math.round(10 * config.hair.strandDensity)));
   const geos: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
@@ -540,7 +541,7 @@ export function addTwists(ctx: HairStyleContext): void {
 /** A subtle dark part seated above the root liner. */
 export function addPartLine(ctx: HairStyleContext): void {
   const { config, r, vol, skullPt, primary } = ctx;
-  if (ctx.style === 'voxel') return;
+  if (getStyleRules(ctx.style).blocky) return;
   const x = config.hair.sidePart * 0.28;
   const points = [
     skullPt(x, 0.96, 0.56, r * 0.068),
@@ -569,7 +570,7 @@ export function addPartLine(ctx: HairStyleContext): void {
 /** One substantial three-strand braid down the back. */
 export function addSingleBraid(ctx: HairStyleContext): void {
   const { style, poly, r, vol, len, landmarks, hairGroup, primary, secondary, hl, hairVertMat, tieMat } = ctx;
-  if (style === 'voxel') return;
+  if (getStyleRules(style).blocky) return;
   const start = landmarks.napeCenter.position.clone().add(new THREE.Vector3(0, -r * 0.04, -r * 0.14));
   const drop = r * 1.95 * len;
   for (let strand = -1; strand <= 1; strand++) {

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
 import { computeFaceLandmarks, resolveFaceRenderPlan, computeExpressionRigState } from '../anatomy/landmarks';
@@ -12,14 +13,14 @@ import { shiftHex } from '../colorUtils';
 export function createFaceTexture(config: CharacterConfig): THREE.Texture {
   const { artStyle, body, head, face, eyes, materials, shader } = config;
   const isRetroShader = shader.activeShader === 'retro_ps1' || shader.activeShader === 'retro_n64';
-  const pixelMode = artStyle === 'voxel' || materials.textureResolution === 64;
+  const pixelMode = getStyleRules(artStyle).blocky || materials.textureResolution === 64;
   const size =
-    artStyle === 'voxel'
+    getStyleRules(artStyle).blocky
       ? 64
       : isRetroShader
       ? Math.min(128, materials.textureResolution)
       : materials.textureResolution;
-  const filter = artStyle === 'voxel' ? 'nearest' : materials.textureFilter;
+  const filter = getStyleRules(artStyle).blocky ? 'nearest' : materials.textureFilter;
   const renderPlan = resolveFaceRenderPlan(config);
   const exprState = computeExpressionRigState(eyes);
   const landmarks = computeFaceLandmarks(config, 1.0);
@@ -46,7 +47,7 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
     // Map a FaceLandmark UV (u, v) to canvas pixel coords (flipY = true in Three.js CanvasTexture)
     const uvToPx = (uv: THREE.Vector2): [number, number] => [uv.x * s, (1 - uv.y) * s];
 
-    const isVoxel = artStyle === 'voxel';
+    const isVoxel = getStyleRules(artStyle).blocky;
     const faceWidthSpan = isVoxel ? s * 0.84 : s * 0.42;
     const faceHeightSpan = isVoxel ? s * 0.84 : s * 0.5;
 

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../../core/styleRules';
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
@@ -20,7 +21,7 @@ export function addPonytail(ctx: HairStyleContext): void {
     { dx: 0, dz: -r * 0.08, w: r * 0.24, dropMul: 0.96, hlStr: 0.26 },
   ];
 
-  if (style === 'voxel') {
+  if (getStyleRules(style).blocky) {
     for (let ti = 0; ti < tailSpecs.length; ti++) {
       const ts = tailSpecs[ti];
       const grad = resolveLockGradient(primary, secondary, hl, ts.hlStr);

@@ -1,3 +1,4 @@
+import { getStyleRules } from '../../core/styleRules';
 import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { getRadialSegments, createBeveledBox, createLoftGeometry, createLimbSegmentGeometry, createTorsoGeometry, createHairLockGeometry } from '../geometryHelpers';
@@ -49,7 +50,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       handPainted: config.materials.handPaintedShading,
     });
     const bumpTex =
-      config.materials.clothDetailStrength > 0.1 && style !== 'voxel'
+      config.materials.clothDetailStrength > 0.1 && !getStyleRules(style).blocky
         ? createClothBumpTexture(top.pattern)
         : null;
 
@@ -127,7 +128,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
     // Open-front garments get a real cut through the shell instead of a closed
     // loft with a lapel overlay.
     let outerMeshGeo = outerGeo;
-    if (isOpenFront && style !== 'voxel') {
+    if (isOpenFront && !getStyleRules(style).blocky) {
       const openingScale =
         top.style === 'coat' ? 0.16 : top.style === 'vest' ? 0.11 : 0.14;
       const opened = openFrontTorso(outerGeo, {
@@ -144,13 +145,13 @@ export function buildTop(ctx: ModuleBuildContext): void {
       mainMat.side = THREE.DoubleSide;
     }
 
-    const outerMat = isLong && style !== 'voxel' ? mainMat.clone() : mainMat;
-    if (isLong && style !== 'voxel') {
+    const outerMat = isLong && !getStyleRules(style).blocky ? mainMat.clone() : mainMat;
+    if (isLong && !getStyleRules(style).blocky) {
       attachClothLegCollision(outerMat, createClothCollisionState(), m.hipY);
     }
     const outerMesh = new THREE.Mesh(outerMeshGeo, outerMat);
     outerMesh.name = 'Top_OuterTorso';
-    if (isLong && style !== 'voxel') {
+    if (isLong && !getStyleRules(style).blocky) {
       outerMesh.userData.secondaryFlex = 0.55;
       outerMesh.userData.secondaryPivotY = m.hipY + m.torsoHeight * 0.45;
       outerMesh.userData.secondaryLength = m.torsoHeight * 0.55 + silhouette.bottomExtend;
@@ -161,7 +162,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
     torsoClothGrp.add(outerMesh);
 
     // Subtle ribbed hem welt on casual tops (hoodies, sweaters, jackets, jerseys)
-    if (!isLong && !isSkirtBottom && !isOpenFront && style !== 'voxel') {
+    if (!isLong && !isSkirtBottom && !isOpenFront && !getStyleRules(style).blocky) {
       const hemR = createLoftGeometry(
         [
           { y: -0.022, rx: m.hipW + fitPad + 0.011, rz: m.torsoDepth + fitPad + 0.006, squareness: 0.18 },
@@ -232,9 +233,9 @@ export function buildTop(ctx: ModuleBuildContext): void {
 
     // Overall bib & shoulder straps (crisp orthogonal bars in Voxel mode, contoured straps in HQ!)
     if (top.style === 'overall_top') {
-      const zFront = (style === 'voxel' ? (m.torsoDepth + fitPad) * 0.96 : m.torsoDepth + fitPad) + 0.014;
+      const zFront = (getStyleRules(style).blocky ? (m.torsoDepth + fitPad) * 0.96 : m.torsoDepth + fitPad) + 0.014;
       for (const side of [-1, 1] as const) {
-        if (style === 'voxel') {
+        if (getStyleRules(style).blocky) {
           const strapW = 0.046;
           const strapT = 0.022;
           const sx = side * m.chestW * 0.48;
@@ -269,7 +270,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
         }
 
         const clasp = new THREE.Mesh(createBeveledBox(0.032, 0.026, 0.016, 0.004, style), accentMat);
-        clasp.position.set(side * m.chestW * (style === 'voxel' ? 0.48 : 0.42), m.torsoHeight * 0.62, zFront + 0.014);
+        clasp.position.set(side * m.chestW * (getStyleRules(style).blocky ? 0.48 : 0.42), m.torsoHeight * 0.62, zFront + 0.014);
         clasp.userData.noOutline = true;
         torsoClothGrp.add(clasp);
       }
@@ -350,7 +351,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       }
 
       const pocket = new THREE.Mesh(
-        createBeveledBox(m.waistW * 1.3, m.torsoHeight * 0.23, 0.032, style === 'voxel' ? 0 : 0.014, style),
+        createBeveledBox(m.waistW * 1.3, m.torsoHeight * 0.23, 0.032, getStyleRules(style).blocky ? 0 : 0.014, style),
         secMat
       );
       pocket.position.set(0, m.torsoHeight * 0.21, m.torsoDepth + fitPad + 0.006);
@@ -376,10 +377,10 @@ export function buildTop(ctx: ModuleBuildContext): void {
     if (top.collarDetail && top.style !== 'tank') {
       const collarR = neckR * 1.36;
       const collarMat = top.style === 'shirt' || top.style === 'sweater' ? secMat : accentMat;
-      const tube = style === 'voxel'
+      const tube = getStyleRules(style).blocky
         ? (top.style === 'sweater' ? 0.028 : 0.019)
         : (top.style === 'sweater' ? 0.014 : 0.008);
-      const opening = style !== 'voxel' && isOpenFront ? Math.PI * 0.38 : 0;
+      const opening = !getStyleRules(style).blocky && isOpenFront ? Math.PI * 0.38 : 0;
       const collarGeometry = new THREE.TorusGeometry(
         collarR, tube, 8, getRadialSegments(style, poly, 16), Math.PI * 2 - opening
       );
@@ -412,7 +413,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       torsoClothGrp.add(pkt);
     }
 
-    if (style === 'voxel') {
+    if (getStyleRules(style).blocky) {
       ctx.addOutline(torsoClothGrp, config);
       ctx.register('top', ctx.rig.hips, torsoClothGrp);
     } else {
@@ -439,7 +440,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
         const upperBone = side > 0 ? ctx.rig.upperArmL : ctx.rig.upperArmR;
         const foreBone = side > 0 ? ctx.rig.forearmL : ctx.rig.forearmR;
 
-        if (style !== 'voxel' && sleeveFactor > 0.52) {
+        if (!getStyleRules(style).blocky && sleeveFactor > 0.52) {
           const forearmFrac = Math.min(0.95, (sleeveFactor - 0.5) * 1.98);
           const fLen = m.forearmLen * forearmFrac;
           const sleeveGrp = new THREE.Group();
@@ -536,7 +537,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
           uMesh.receiveShadow = true;
           uGrp.add(uMesh);
 
-          if (sleeveFactor <= 0.52 && style !== 'voxel') {
+          if (sleeveFactor <= 0.52 && !getStyleRules(style).blocky) {
             const sHemGeo = new THREE.TorusGeometry(elbowR, 0.01, 6, 14);
             sHemGeo.rotateX(Math.PI / 2);
             sHemGeo.translate(side * m.shoulderX, m.shoulderY - uLen + 0.004, 0);
@@ -572,7 +573,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
           }
 
           ctx.addOutline(uGrp, config);
-          ctx.register('top', style === 'voxel' ? upperBone : ctx.rig.root, uGrp);
+          ctx.register('top', getStyleRules(style).blocky ? upperBone : ctx.rig.root, uGrp);
 
           if (sleeveFactor > 0.52) {
             const fGrp = new THREE.Group();
