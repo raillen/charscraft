@@ -6,16 +6,18 @@ import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addBuns(ctx: HairStyleContext): void {
-  const { hs, style, poly, r, vol, fit, hatScale, hairGroup, primary, secondary, hl, segs, hairVertMat, hairCardCrownMat, hairSolidMat, tieMat, skullPt } = ctx;
+  const { hs, style, poly, r, vol, fit, hatScale, hairGroup, primary, secondary, hl, segs, hairVertMat, hairCardCrownMat, hairCardCurlMat, hairSolidMat, tieMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
+  const isPuff = hs === 'afro_puffs';
+  const isMessy = hs === 'messy_bun';
 
   const anchors =
-    hs === 'space_buns'
+    hs === 'space_buns' || isPuff
       ? [
           { pos: skullPt(-0.78, 0.9, -0.08, r * 0.18 * vol * hatScale), rotY: 0.6 },
           { pos: skullPt(0.78, 0.9, -0.08, r * 0.18 * vol * hatScale), rotY: -0.6 },
         ]
-      : hs === 'high_bun' || hs === 'half_updo'
+      : hs === 'high_bun' || hs === 'half_updo' || isMessy
       ? [
           {
             pos: skullPt(0, 0.94, -0.34, r * (hs === 'half_updo' ? 0.12 : 0.16) * vol * hatScale),
@@ -45,7 +47,7 @@ export function addBuns(ctx: HairStyleContext): void {
       bun.castShadow = true;
       hairGroup.add(bun);
     } else {
-      const br = r * 0.39 * vol * (hs === 'half_updo' ? 0.78 : hs === 'space_buns' ? 1.06 : 1);
+      const br = r * 0.39 * vol * (hs === 'half_updo' ? 0.78 : hs === 'space_buns' ? 1.06 : isPuff ? 1.16 : isMessy ? 1.08 : 1);
       const bunRings: LoftRing[] = [
         { y: -br * 0.45, rx: br * 0.68, rz: br * 0.68 },
         { y: -br * 0.08, rx: br * 0.96, rz: br * 0.94, pleats: 6, pleatAmp: 0.045 },
@@ -78,7 +80,7 @@ export function addBuns(ctx: HairStyleContext): void {
       hairGroup.add(bun);
 
       // Coiled overlapping hair-card petals wrapped around the bun core
-      const petals = 8;
+      const petals = isPuff ? 11 : 8;
       for (let p = 0; p < petals; p++) {
         const baseA = (p / petals) * Math.PI * 2;
         const pts: THREE.Vector3[] = [];
@@ -100,11 +102,11 @@ export function addBuns(ctx: HairStyleContext): void {
           baseWidth: br * 0.72,
           tipWidth: br * 0.26,
           initialNormal: out,
-          camber: 0.36,
+          camber: isPuff ? 0.44 : 0.36,
           polyDensity: poly * 0.85,
-          hairTexture: ctx.hTex,
-          waveAmount: 0.04,
-          curlAmount: 0,
+          hairTexture: isPuff ? 'coily' : ctx.hTex,
+          waveAmount: isMessy ? 0.2 : 0.04,
+          curlAmount: isPuff ? 0.5 : 0,
           strandScale: ctx.config.hair.strandThickness,
           depthShade: p % 2 === 0 ? 1.0 : 0.82,
           widthSegs: 4,
@@ -121,5 +123,5 @@ export function addBuns(ctx: HairStyleContext): void {
     hairGroup.add(band);
   }
 
-  addMergedCards(ctx, wrapCardGeos, hairCardCrownMat, 'Bun_Wrap_Cards');
+  addMergedCards(ctx, wrapCardGeos, isPuff ? hairCardCurlMat : hairCardCrownMat, 'Bun_Wrap_Cards');
 }

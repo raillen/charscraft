@@ -278,6 +278,11 @@ test('all hairstyles, bangs, and headwear combinations build cleanly and determi
     'braids',
     'mohawk',
     'pompadour',
+    'mullet',
+    'afro_puffs',
+    'messy_bun',
+    'twists',
+    'bob_curly',
   ];
   const bangsList: BangsStyle[] = ['none', 'straight', 'side_swept', 'curtain', 'spiky'];
   const headwearList: HeadwearId[] = [

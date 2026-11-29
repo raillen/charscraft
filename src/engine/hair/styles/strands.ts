@@ -455,6 +455,88 @@ export function addLocs(ctx: HairStyleContext): void {
   addMergedFibers(ctx, geometries, 'LowPoly_Locs');
 }
 
+/** Mullet: short sculpted crown (from scalp mass) + a long layered back curtain. */
+export function addMulletBack(ctx: HairStyleContext): void {
+  const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
+  if (ctx.style === 'voxel') return;
+  const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.7, 1.4);
+  const count = Math.max(7, Math.round(9 * density));
+  const geos: THREE.BufferGeometry[] = [];
+  const isCurly = ctx.hTex === 'curly' || ctx.hTex === 'coily';
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0.5 : i / (count - 1);
+    const az = 2.1 + frac * (Math.PI * 2 - 4.2) + rng.range(-0.04, 0.04);
+    const root = sampleSkull(az, 0.5 + Math.sin(frac * Math.PI) * 0.16);
+    const outward = root.normal.clone();
+    const drop = r * (1.5 + Math.sin(frac * Math.PI) * 0.3) * len * rng.range(0.9, 1.08);
+    const side = Math.sin(az);
+    const p0 = root.position.clone().addScaledVector(outward, r * 0.07 * vol);
+    const points = [
+      p0,
+      p0.clone().addScaledVector(outward, r * 0.08).add(new THREE.Vector3(0, -drop * 0.34, -r * 0.04)),
+      p0.clone().add(new THREE.Vector3(side * r * 0.08, -drop * 0.7, -r * 0.05)),
+      p0.clone().add(new THREE.Vector3(side * r * 0.12, -drop, r * 0.03)),
+    ];
+    const grad = resolveLockGradient(primary, secondary, hl, i % 3 === 0 ? 0.4 : 0.12);
+    geos.push(createHairCardGeometry({
+      points,
+      baseWidth: r * 0.3 * vol / Math.sqrt(Math.max(0.7, density)),
+      tipWidth: r * 0.1,
+      initialNormal: outward,
+      camber: 0.28,
+      depthShade: i % 2 === 0 ? 0.95 : 0.78,
+      ...fiberOptions(ctx, rng.range(0, Math.PI * 2)),
+      ...grad,
+    }));
+  }
+  addMergedCards(ctx, geos, isCurly ? ctx.hairCardCurlMat : ctx.hairCardLockMat, 'Mullet_Back_Cards');
+}
+
+/** Two-strand rope twists hanging from the sides/back (distinct from locs & braids). */
+export function addTwists(ctx: HairStyleContext): void {
+  const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
+  if (ctx.style === 'voxel') return;
+  const count = Math.max(8, Math.min(14, Math.round(10 * config.hair.strandDensity)));
+  const geos: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < count; i++) {
+    const frac = i / (count - 1);
+    const az = 0.7 + frac * (Math.PI * 2 - 1.4);
+    const root = sampleSkull(az, 0.5 + Math.sin(frac * Math.PI) * 0.16);
+    const outward = root.normal.clone();
+    const start = root.position.clone().addScaledVector(outward, r * 0.07 * vol);
+    const drop = r * (1.6 + rng.range(-0.15, 0.2)) * len;
+    const sway = rng.range(-0.1, 0.1) * r;
+    for (const strand of [-1, 1] as const) {
+      const pts: THREE.Vector3[] = [];
+      for (let s = 0; s <= 10; s++) {
+        const t = s / 10;
+        const angle = t * Math.PI * 5 + (strand > 0 ? Math.PI : 0);
+        const rad = r * (0.05 - t * 0.016) * vol;
+        pts.push(new THREE.Vector3(
+          start.x + Math.cos(angle) * rad + sway * t,
+          start.y - t * drop,
+          start.z + Math.sin(angle) * rad * 0.8 - t * r * 0.06
+        ));
+      }
+      const grad = resolveLockGradient(primary, secondary, hl, strand > 0 ? 0.34 : 0.1);
+      geos.push(createParallelTransportHairLockGeometry({
+        points: pts,
+        baseWidth: r * 0.075 * vol * config.hair.strandThickness,
+        tipWidth: r * 0.03,
+        thicknessRatio: 0.8,
+        initialNormal: outward,
+        rootTaper: 0.3,
+        ...fiberOptions(ctx, rng.range(0, Math.PI * 2)),
+        hairTexture: 'coily',
+        waveAmount: 0.04,
+        curlAmount: 0.12,
+        ...grad,
+      }));
+    }
+  }
+  addMergedFibers(ctx, geos, 'Rope_Twists');
+}
+
 /** A subtle dark part seated above the root liner. */
 export function addPartLine(ctx: HairStyleContext): void {
   const { config, r, vol, skullPt, primary } = ctx;

@@ -114,11 +114,16 @@ export const HAIR_STYLE_TEXTURE_PRESETS: Partial<
   wavy_shoulder: { texture: 'wavy', waveAmount: 0.62, curlAmount: 0.04 },
   pixie: { texture: 'straight', waveAmount: 0.08, curlAmount: 0.0 },
   single_braid: { texture: 'wavy', waveAmount: 0.2, curlAmount: 0.0 },
+  mullet: { texture: 'wavy', waveAmount: 0.4, curlAmount: 0.08 },
+  afro_puffs: { texture: 'coily', waveAmount: 0.04, curlAmount: 1.0 },
+  messy_bun: { texture: 'wavy', waveAmount: 0.35, curlAmount: 0.1 },
+  twists: { texture: 'coily', waveAmount: 0.05, curlAmount: 0.3 },
+  bob_curly: { texture: 'curly', waveAmount: 0.2, curlAmount: 0.7 },
 };
 
 export const GENDER_ITEM_POOLS = {
   feminine: {
-    hair: ['long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'short_curly', 'bob', 'ponytail', 'single_braid', 'high_bun', 'space_buns', 'half_updo', 'braids', 'cornrows', 'locs', 'curly_afro', 'pixie', 'side_part'] as const,
+    hair: ['long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'short_curly', 'bob', 'bob_curly', 'ponytail', 'single_braid', 'high_bun', 'messy_bun', 'space_buns', 'afro_puffs', 'half_updo', 'braids', 'cornrows', 'locs', 'twists', 'curly_afro', 'pixie', 'side_part', 'mullet'] as const,
     bangs: ['curtain', 'side_swept', 'straight', 'none'] as const,
     top: ['tunic', 'sweater', 'jacket', 'tshirt', 'shirt', 'hoodie', 'coat', 'tank', 'vest', 'overall_top'] as const,
     bottom: ['skirt_short', 'skirt_long', 'dress_skirt', 'jeans', 'pants', 'shorts', 'joggers'] as const,
@@ -134,7 +139,7 @@ export const GENDER_ITEM_POOLS = {
     facialHair: ['none'] as const,
   },
   masculine: {
-    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'spiky', 'undercut', 'pompadour', 'mohawk', 'cornrows', 'locs', 'curly_afro', 'bald'] as const,
+    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'spiky', 'undercut', 'pompadour', 'mohawk', 'mullet', 'cornrows', 'locs', 'twists', 'curly_afro', 'afro_puffs', 'bald'] as const,
     bangs: ['none', 'side_swept', 'spiky', 'straight'] as const,
     top: ['jacket', 'hoodie', 'tshirt', 'shirt', 'coat', 'vest', 'sweater', 'sport_jersey', 'tunic', 'armor_chest', 'overall_top', 'tank'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
@@ -150,7 +155,7 @@ export const GENDER_ITEM_POOLS = {
     facialHair: ['none', 'none', 'stubble', 'mustache', 'goatee', 'full_beard', 'handlebar', 'soul_patch', 'chinstrap', 'van_dyke', 'sideburns'] as const,
   },
   neutral: {
-    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'bob', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'long_curly', 'curly_afro', 'ponytail', 'cornrows', 'locs', 'undercut', 'spiky'] as const,
+    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'bob', 'bob_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'long_curly', 'curly_afro', 'afro_puffs', 'ponytail', 'messy_bun', 'cornrows', 'locs', 'twists', 'undercut', 'spiky', 'mullet'] as const,
     bangs: ['none', 'side_swept', 'curtain', 'straight'] as const,
     top: ['tshirt', 'hoodie', 'jacket', 'sweater', 'shirt', 'tunic', 'coat', 'vest', 'sport_jersey', 'overall_top'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
@@ -339,6 +344,11 @@ export const HAIR_OPTIONS: CatalogOption<HairStyleId>[] = [
   { id: 'pompadour', label: 'Topete Retro' },
   { id: 'mohawk', label: 'Moicano' },
   { id: 'undercut', label: 'Undercut' },
+  { id: 'mullet', label: 'Mullet' },
+  { id: 'afro_puffs', label: 'Puffs Afro' },
+  { id: 'messy_bun', label: 'Coque Despojado' },
+  { id: 'twists', label: 'Twists' },
+  { id: 'bob_curly', label: 'Bob Cacheado' },
   { id: 'bald', label: 'Careca' },
 ];
 

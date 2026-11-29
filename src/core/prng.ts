@@ -497,7 +497,7 @@ export function randomizeCharacter(
   // 10. Accessories (strictly gender-aligned + clipping-avoidance constraints!)
   if (shouldUpdate('accessories')) {
     const rng = accessoriesRng;
-    const tallHair = ['high_bun', 'twin_buns', 'space_buns', 'mohawk', 'fauxhawk', 'quiff', 'curly_afro', 'pompadour'].includes(next.hair.style);
+    const tallHair = ['high_bun', 'twin_buns', 'space_buns', 'mohawk', 'fauxhawk', 'quiff', 'curly_afro', 'pompadour', 'afro_puffs', 'messy_bun'].includes(next.hair.style);
     const headwearCandidates = tallHair
       ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown')
       : genderPool.headwear;

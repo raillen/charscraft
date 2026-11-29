@@ -57,7 +57,12 @@ export type HairStyleId =
   | 'braids'
   | 'mohawk'
   | 'pompadour'
-  | 'undercut';
+  | 'undercut'
+  | 'mullet'
+  | 'afro_puffs'
+  | 'messy_bun'
+  | 'twists'
+  | 'bob_curly';
 
 export type HairTextureType = 'straight' | 'wavy' | 'curly' | 'coily';
 export type BangsStyle = 'none' | 'straight' | 'side_swept' | 'curtain' | 'spiky' | 'blunt' | 'micro' | 'parted' | 'wispy';

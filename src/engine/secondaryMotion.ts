@@ -94,14 +94,21 @@ export function applySecondaryMotion(
     if (rest.length !== position.array.length) return;
 
     const span = Math.max(metrics.headRadius * 0.2, pivotY - minY);
+    const phase = (object.id % 7) * 0.9;
+    const live = isAnimated ? 1 : 0;
     for (let i = 0; i < position.count; i++) {
       const offset = i * 3;
       const restY = rest[offset + 1];
       const t = THREE.MathUtils.clamp((pivotY - restY) / span, 0, 1);
       const bend = t * t * flex;
-      position.array[offset] = rest[offset] + state.hairZ * length * bend;
-      position.array[offset + 1] = restY + Math.abs(state.hairX) * length * 0.08 * bend;
-      position.array[offset + 2] = rest[offset + 2] - state.hairX * length * bend;
+      // Traveling strand ripple + idle breeze keep long hair alive without moving the root.
+      const rippleX = live * Math.sin(restY * 6.0 + time * 3.1 + phase) * 0.014 * bend * length;
+      const rippleZ = live * Math.cos(restY * 5.0 + time * 2.6 + phase) * 0.011 * bend * length;
+      // Gravity sag grows toward the tips so hair drapes instead of staying rigid.
+      const sag = live * bend * bend * length * (0.05 + 0.02 * Math.sin(time * 1.7 + phase));
+      position.array[offset] = rest[offset] + state.hairZ * length * bend + rippleX;
+      position.array[offset + 1] = restY + Math.abs(state.hairX) * length * 0.08 * bend - sag;
+      position.array[offset + 2] = rest[offset + 2] - state.hairX * length * bend + rippleZ;
     }
     position.needsUpdate = true;
     object.geometry.computeVertexNormals();

@@ -135,7 +135,11 @@
     "Hair cards have dense painted fiber detail, jagged alpha tips, dark under-layers and root-to-tip UV orientation.",
     "Crown, curtain, bangs, flyaways, buns and ponytails use overlapping card layers; curly_afro is built from dense layered curl cards.",
     "Headwear cover elevation strips or compresses only covered upper hair; bangs and hair below cap, hat, beanie, fedora and wizard-hat brims stay visible.",
-    "A browser batch of 8 random characters plus 8 targeted hair/headwear closeups completed without console errors."
+    "A browser batch of 8 random characters plus 8 targeted hair/headwear closeups completed without console errors.",
+    "Hair base now conforms to the full natural hairline on all six head shapes, so no bald/skin patch shows between alpha cards.",
+    "Fringe and pulled-back hairlines use jagged alpha tips plus baby-hair edge wisps instead of a smooth helmet band.",
+    "Added hairstyle options: mullet, afro_puffs, messy_bun, twists, bob_curly (catalog, gender pools, texture presets, builders, tests).",
+    "Hair secondary motion adds gravity sag, a traveling strand ripple and an idle breeze while keeping roots fixed."
   ],
   "notClaimed": [
     "Full simulation-grade cloth or hair.",

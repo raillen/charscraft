@@ -16,7 +16,8 @@ O projeto é mantido no repositório `charscraft`. A geração geométrica atual
 
 - Geração determinística por seed, randomização com bloqueios de parâmetros e regras de compatibilidade.
 - Personalização de proporções corporais, cabeça, olhos, expressões, cabelos, roupas, calçados e acessórios.
-- Cabelo procedural low-poly por **cards com textura alpha**, camadas sobrepostas, sombras internas e clumps curvos; ondas/espirais reais, franjas, fios soltos e cortes como lob, shag, wolf cut, buzz, quiff, fauxhawk, cornrows, locs, space buns e half updo.
+- Cabelo procedural low-poly por **cards com textura alpha**, camadas sobrepostas, base de raiz texturizada (sem careca em nenhum formato de cabeça), franjas e baby-hairs com pontas irregulares; ondas/espirais reais e cortes como lob, shag, wolf cut, buzz, quiff, fauxhawk, cornrows, locs, twists, mullet, bob cacheado, puffs afro, coque despojado, space buns e half updo.
+- Física de cabelo com gravidade, ondulação viajante e brisa no idle, raiz fixa e pontas amortecidas.
 - Bonés, chapéus, tocas e boinas escondem apenas a região superior coberta; cabelo, franjas e fios fora do chapéu continuam visíveis.
 - Rosto com controles de órbitas, maçãs do rosto, filtro labial, íris, pupila, cílios, sobrancelhas, lábios, sardas, cicatrizes e maquiagem; piscar físico funciona em olhos 3D e 2D/textura.
 - Estilo geométrico ativo: **High Quality Low Poly**. **Voxel / Blocky** permanece preservado no código, nos presets e na exportação, mas está temporariamente desativado na interface.

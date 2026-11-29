@@ -32,11 +32,13 @@ import {
   addFauxhawk,
   addLongStrands,
   addLocs,
+  addMulletBack,
   addPartLine,
   addPixieLocks,
   addQuiffClumps,
   addShortCurls,
   addSingleBraid,
+  addTwists,
 } from './styles/strands';
 
 
@@ -222,12 +224,16 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     addAfroVoxel(styleCtx);
   } else if (hs === 'spiky') {
     addSpiky(styleCtx);
-  } else if (hs === 'bob' || hs === 'long_straight' || hs === 'lob' || hs === 'wavy_shoulder') {
+  } else if (hs === 'bob' || hs === 'bob_curly' || hs === 'long_straight' || hs === 'lob' || hs === 'wavy_shoulder') {
     addLongShell(styleCtx);
   } else if (hs === 'ponytail') {
     addPonytail(styleCtx);
-  } else if (hs === 'high_bun' || hs === 'twin_buns' || hs === 'space_buns' || hs === 'half_updo') {
+  } else if (hs === 'high_bun' || hs === 'twin_buns' || hs === 'space_buns' || hs === 'half_updo' || hs === 'messy_bun' || hs === 'afro_puffs') {
     addBuns(styleCtx);
+  } else if (hs === 'mullet') {
+    addMulletBack(styleCtx);
+  } else if (hs === 'twists') {
+    addTwists(styleCtx);
   } else if (hs === 'braids') {
     addBraids(styleCtx);
   } else if (hs === 'single_braid') {
@@ -260,7 +266,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
 
   // Secondary motion is vertex-weighted from the crown to the tips. The cap
   // remains rigid; long shells, ponytails and braids lag behind the head.
-  const flexibleStyles = new Set(['bob', 'long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'ponytail', 'single_braid', 'braids', 'pixie', 'half_updo', 'locs']);
+  const flexibleStyles = new Set(['bob', 'bob_curly', 'long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'ponytail', 'single_braid', 'braids', 'pixie', 'half_updo', 'locs', 'mullet', 'twists']);
   if (flexibleStyles.has(hs) && style !== 'voxel' && config.accessories.headwear !== 'helmet') {
     for (const child of hairGroup.children) {
       if (!(child instanceof THREE.Mesh)) continue;

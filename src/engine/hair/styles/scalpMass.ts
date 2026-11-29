@@ -16,6 +16,8 @@ const PULLED_BACK_STYLES = new Set([
   'space_buns',
   'braids',
   'single_braid',
+  'messy_bun',
+  'afro_puffs',
 ]);
 
 function addRecessedRootShadow(
@@ -51,8 +53,8 @@ function addRecessedRootShadow(
 function resolveSweepTarget(ctx: HairStyleContext, az: number): { targetAz: number; targetEl: number } {
   const { hs } = ctx;
   const side = az >= 0 ? 1 : -1;
-  if (hs === 'space_buns' || hs === 'twin_buns') {
-    const el = hs === 'space_buns' ? 1.12 : 0.78;
+  if (hs === 'space_buns' || hs === 'twin_buns' || hs === 'afro_puffs') {
+    const el = hs === 'space_buns' || hs === 'afro_puffs' ? 1.12 : 0.78;
     return { targetAz: side * 1.38, targetEl: el };
   }
   if (hs === 'braids' || hs === 'single_braid') {
@@ -60,7 +62,7 @@ function resolveSweepTarget(ctx: HairStyleContext, az: number): { targetAz: numb
       ? { targetAz: side * 2.25, targetEl: -0.22 }
       : { targetAz: Math.PI, targetEl: -0.26 };
   }
-  if (hs === 'high_bun') {
+  if (hs === 'high_bun' || hs === 'messy_bun') {
     return { targetAz: Math.PI, targetEl: 1.08 };
   }
   return { targetAz: Math.PI, targetEl: 0.42 };
@@ -149,6 +151,39 @@ function addPulledBackCrownCards(ctx: HairStyleContext): void {
     }
   }
 
+  // Baby-hair / edge wisps along the pulled-back hairline so the slicked base reads as
+  // real hair with a broken fringe instead of a smooth helmet band.
+  const edgeCount = 12;
+  for (let i = 0; i < edgeCount; i++) {
+    const frac = i / (edgeCount - 1);
+    const az = -1.35 + frac * 2.7 + rng.range(-0.05, 0.05);
+    const nx = Math.sin(az);
+    const nz = Math.cos(az);
+    const hairlineNy = evaluateHairlineNy(nx, nz, config.hair.sidePart, 'standard');
+    const rootEl = Math.asin(THREE.MathUtils.clamp(hairlineNy + 0.02, -0.6, 0.8));
+    const root = sampleSkull(az, rootEl);
+    const tip = sampleSkull(az + rng.range(-0.06, 0.06), rootEl - rng.range(0.1, 0.2));
+    const p0 = root.position.clone().addScaledVector(root.normal, r * 0.05);
+    const p1 = tip.position.clone().addScaledVector(tip.normal, r * 0.055);
+    const grad = resolveLockGradient(primary, secondary, hl, 0.16);
+    outerGeos.push(createHairCardGeometry({
+      points: [p0, p1],
+      baseWidth: r * 0.11,
+      tipWidth: r * 0.035,
+      initialNormal: root.normal,
+      camber: 0.3,
+      polyDensity: poly * 0.8,
+      hairTexture: hTex,
+      waveAmount: 0.06,
+      curlAmount: 0,
+      strandScale: config.hair.strandThickness,
+      depthShade: 0.95,
+      widthSegs: 3,
+      lengthSegs: 4,
+      ...grad,
+    }));
+  }
+
   for (const side of [-1, 1] as const) {
     const earAnchor = side > 0 ? ctx.landmarks.leftEar : ctx.landmarks.rightEar;
     const templeAnchor = side > 0 ? ctx.landmarks.leftTemple : ctx.landmarks.rightTemple;
@@ -193,10 +228,10 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
   const outerGeos: THREE.BufferGeometry[] = [];
 
   const rings = [
-    { count: Math.round(18 * density), startEl: 1.24, pad: underHat ? 0.058 : 0.068, width: 0.42, tipW: 0.22, shade: 0.72, target: innerGeos },
-    { count: Math.round(16 * density), startEl: 1.48, pad: underHat ? 0.066 : 0.086, width: 0.38, tipW: 0.17, shade: 0.94, target: outerGeos },
+    { count: Math.round(20 * density), startEl: 1.24, pad: underHat ? 0.058 : 0.068, width: 0.46, tipW: 0.24, shade: 0.72, target: innerGeos },
+    { count: Math.round(18 * density), startEl: 1.48, pad: underHat ? 0.066 : 0.086, width: 0.4, tipW: 0.18, shade: 0.94, target: outerGeos },
     ...(underHat ? [] : [
-      { count: Math.round(10 * density), startEl: 1.5, pad: 0.106, width: 0.28, tipW: 0.11, shade: 1.03, target: outerGeos },
+      { count: Math.round(11 * density), startEl: 1.5, pad: 0.106, width: 0.3, tipW: 0.12, shade: 1.03, target: outerGeos },
     ]),
   ];
 
@@ -215,7 +250,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const endAz = az + sweepFront + (isUndercut && Math.abs(nx) > 0.45 ? 0 : rng.range(-0.05, 0.05));
       const endEl = ri === 2
         ? THREE.MathUtils.lerp(ring.startEl, endElBase + 0.16, 0.68)
-        : endElBase + (frontness > 0.45 ? 0.06 : -0.04);
+        : endElBase + (frontness > 0.45 ? -0.12 : -0.1);
 
       const startAz = az + (ri > 0 ? -partX * 0.22 : 0);
       const coverEl = fit.coverElevation;
@@ -404,23 +439,24 @@ export function addScalpMass(ctx: HairStyleContext): void {
   }
 
   if (hs === 'mohawk') {
-    addRecessedRootShadow(ctx, 0.08, 0.44);
+    addRecessedRootShadow(ctx, 0.0, 0.5);
     return;
   }
 
   if (hs === 'buzz_cut') {
-    addRecessedRootShadow(ctx, 0.14, 0.56);
+    addRecessedRootShadow(ctx, 0.0, 0.62);
     return;
   }
 
   if (hs === 'cornrows') {
-    addRecessedRootShadow(ctx, 0.08, 0.42);
+    addRecessedRootShadow(ctx, 0.0, 0.5);
     return;
   }
 
-  // Deep interior shadow anchor keeps skin from peeking through overlapping hair cards
-  // while staying hidden beneath the cards along the hairline and silhouette.
-  addRecessedRootShadow(ctx, PULLED_BACK_STYLES.has(hs) ? 0.14 : 0.34, 0.42);
+  // Full-hairline hair-textured base (the tutorial's painted scalp layer). It conforms to
+  // every head shape down to the natural hairline so NO skin/bald patch can show through
+  // gaps between the outer alpha cards; the cards above supply the broken silhouette.
+  addRecessedRootShadow(ctx, 0.02, 0.55);
 
   if (PULLED_BACK_STYLES.has(hs)) {
     addPulledBackCrownCards(ctx);

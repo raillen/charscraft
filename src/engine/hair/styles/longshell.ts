@@ -17,8 +17,8 @@ export function addLongShell(ctx: HairStyleContext): void {
       : hs === 'lob'
       ? r * 1.12 * len
       : r * 0.92 * len;
-  const isWavy = hs === 'wavy_shoulder' || hTex === 'wavy' || hTex === 'curly';
-  const isCurly = hTex === 'curly' || hTex === 'coily';
+  const isWavy = hs === 'wavy_shoulder' || hs === 'bob_curly' || hTex === 'wavy' || hTex === 'curly';
+  const isCurly = hs === 'bob_curly' || hTex === 'curly' || hTex === 'coily';
   const cardMat = isCurly ? hairCardCurlMat : hairCardLockMat;
 
   if (style !== 'voxel') {

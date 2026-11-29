@@ -18,6 +18,7 @@ Every movement/fit correction is checked twice:
 | `hair-face-v2/` | Sculpted hair clumps, new cuts, skull/torso/face clearance and expanded facial controls | 8 random characters, idle |
 | `face-blink/` | Universal physical blink over 3D and textured/2D eyes | closed/open captures for both techniques |
 | `hair-cards/` | Layered alpha hair cards, no smooth HQ cap, face clearance and partial headwear occlusion | 8 random characters + 8 targeted hair/headwear closeups |
+| `hair-excellence/` | Full-hairline base (no bald patches on any head shape), broken fringe/edge wisps, 5 new styles, gravity+ripple hair physics | 6 head-shape checks + 5 new styles + 3 pulled-back + 6 random |
 
 ## Reproduce a browser batch
 
