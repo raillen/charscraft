@@ -1,15 +1,15 @@
 import { resolveHeadCenterY } from '../core/headProfiles';
 import * as THREE from 'three';
 import { CharacterConfig } from '../types/character';
-import { BodyMetrics, computeBodyMetrics } from './anatomy/bodyMetrics';
-import { FaceLandmarks, computeFaceLandmarks } from './anatomy/landmarks';
+import { BodyMetrics } from './anatomy/bodyMetrics';
+import { FaceLandmarks } from './anatomy/landmarks';
 import {
   HumanoidRig,
   captureRigPose,
-  createHumanoidRig,
   resetRigToRestPose,
   restoreRigPose,
 } from './rigSystem';
+import { getStyleModule } from './styles/registry';
 import {
   DEFAULT_SCENE_LIGHT_STATE,
   MaterialSpec,
@@ -110,10 +110,11 @@ export class ModularCharacterAssembly {
     wireframe = false,
     lightState: SceneLightState = DEFAULT_SCENE_LIGHT_STATE
   ) {
-    this.rig = createHumanoidRig();
+    const style = getStyleModule(initialConfig.artStyle);
+    this.rig = style.createRig();
     this.lightState = lightState;
-    this.metrics = computeBodyMetrics(initialConfig);
-    this.faceLandmarks = computeFaceLandmarks(initialConfig, this.metrics.headRadius);
+    this.metrics = style.computeMetrics(initialConfig);
+    this.faceLandmarks = style.computeFaceLandmarks(initialConfig, this.metrics.headRadius);
     this.lastWireframe = wireframe;
     resetRigToRestPose(this.rig, this.metrics);
     this.rebuildAll(initialConfig, wireframe);
@@ -147,7 +148,8 @@ export class ModularCharacterAssembly {
 
   public syncConfig(config: CharacterConfig, wireframe: boolean, elapsed = 0): boolean {
     const styleKey = `${config.artStyle}|${config.materials.polyDensity}|${config.materials.textureResolution}|${config.materials.textureFilter}|${config.materials.seamDetail}|${config.materials.handPaintedShading}|${config.shader.activeShader}|${config.shader.outlineEnabled}|${config.shader.outlineThickness}|${config.shader.outlineColor}|${wireframe}`;
-    const baseMesh = config.artStyle !== 'voxel' && config.rig.showBaseMesh;
+    const style = getStyleModule(config.artStyle);
+    const baseMesh = style.rules.baseMeshPreview && config.rig.showBaseMesh;
     const headConfig = baseMesh ? {
       ...config,
       accessories: { ...config.accessories, back: 'none' as const, headwear: 'none' as const, facewear: 'none' as const },
@@ -181,10 +183,10 @@ export class ModularCharacterAssembly {
       const poseSnapshot = captureRigPose(this.rig);
 
       if (bodyChanged || needHead) {
-        this.metrics = computeBodyMetrics(config);
+        this.metrics = style.computeMetrics(config);
       }
       if (needBody || needHead || needHair || needAcc) {
-        this.faceLandmarks = computeFaceLandmarks(config, this.metrics.headRadius);
+        this.faceLandmarks = style.computeFaceLandmarks(config, this.metrics.headRadius);
       }
 
       // Bind all new/updated SkinnedMeshes in canonical rest pose with fresh boneInverses

@@ -1,5 +1,6 @@
 import { ColorPalette } from './catalog';
 import { CharacterConfig, MaterialSettings, ShaderId, ShaderParams } from '../types/character';
+import { getStyleRules } from './styleRules';
 
 /**
  * Keys of {@link CharacterConfig} whose value is itself an object that can be
@@ -68,7 +69,7 @@ function resolveRetroMaterials(
     return { ...config.materials, textureResolution: 128, textureFilter: 'linear' };
   }
   const leavingRetro =
-    config.artStyle === 'highpoly' &&
+    getStyleRules(config.artStyle).restoreHiResOnLeaveRetro &&
     (config.shader.activeShader === 'retro_ps1' || config.shader.activeShader === 'retro_n64');
   if (leavingRetro) {
     return { ...config.materials, textureResolution: 512, textureFilter: 'linear' };

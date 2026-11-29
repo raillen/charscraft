@@ -2,7 +2,14 @@
 
 Lista viva de pendências. Itens marcados como **PENDENTE** não são o foco atual; o foco atual está em "Em andamento".
 
-## Em andamento — Corpo (rosto, pescoço, braços, mãos, tronco/torso)
+## Em andamento — Style packs (ADR-001)
+
+- [x] F1: contrato de estilo — `core/styleRules.ts` (pools de sorteio, identidade, capabilities) + `engine/styles/` (`StyleModule`: rig/metrics/landmarks); `prng`, `configUpdate` e `characterBuilder` consomem o contrato; highpoly/voxel como módulos exaustivos sobre `ArtStyleId`.
+- [ ] F2: capability routing de cabelo/roupa/acessório — mover os `style === 'voxel'` internos de `hair/*`/textures para variantes dentro dos módulos.
+- [ ] F3: módulo `makehuman` — base hm08 + targets CC0 (bake CPU na edição), rig mapeado aos nomes canônicos via joint cubes/pesos, helpers morphados → metrics/landmarks/colliders; rosto por micro-targets.
+- [ ] F4: perfis de aleatoriedade por estilo + parâmetros extras namespaced no inspetor; export validado com SkinnedMesh + morphs.
+
+## Pendente — Corpo (rosto, pescoço, braços, mãos, tronco/torso)
 
 Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 

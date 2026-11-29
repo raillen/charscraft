@@ -9,8 +9,6 @@ import {
   CharacterConfig,
   EarringId,
   EarStyle,
-  EyebrowStyle,
-  EyeStyle,
   EyewearId,
   FaceExpression,
   FacewearId,
@@ -20,7 +18,6 @@ import {
   HairStyleId,
   HairTextureType,
   HandAccessoryId,
-  HeadShape,
   HeadwearId,
   LockableSection,
   LocksMap,
@@ -37,6 +34,7 @@ import { ART_STYLES, COLOR_PALETTES, GENDER_ITEM_POOLS, HAIR_TEXTURE_CONTROLS, S
 import { ARCHETYPE_LABELS, ARCHETYPE_POOL, ARCHETYPE_PROFILES, THEME_POOL } from './archetypes';
 import type { OutfitTheme, SilhouetteArchetype } from './archetypes';
 import { clamp, round2 } from './math';
+import { getStyleRules } from './styleRules';
 
 /**
  * Version of the procedural generator. Seed reproducibility is guaranteed only
@@ -350,14 +348,7 @@ export function randomizeCharacter(
   // 3. Head
   if (shouldUpdate('head')) {
     const rng = headRng;
-    const shapes: HeadShape[] =
-      next.artStyle === 'voxel'
-        ? ['blocky', 'square']
-        : next.body.gender === 'feminine'
-        ? ['oval', 'heart', 'round', 'diamond', 'oblong']
-        : next.body.gender === 'masculine'
-        ? ['oval', 'square', 'diamond', 'rectangle', 'triangle', 'oblong']
-        : ['oval', 'round', 'square', 'diamond', 'heart', 'oblong', 'rectangle', 'triangle'];
+    const shapes = getStyleRules(next.artStyle).headShapePool(next.body.gender);
     next.head.headShape = pickOrKeep(locks, 'head', 'headShape', current.head.headShape, rng.pick(shapes));
     next.head.faceWidth = pickOrKeep(locks, 'head', 'faceWidth', current.head.faceWidth, round2(rng.range(0.92, 1.08)));
     next.head.jawWidth = pickOrKeep(locks, 'head', 'jawWidth', current.head.jawWidth, round2(next.body.gender === 'feminine' ? rng.range(0.8, 0.92) : rng.range(0.92, 1.12)));
@@ -411,18 +402,8 @@ export function randomizeCharacter(
   // 5. Eyes & Expressions
   if (shouldUpdate('eyes')) {
     const rng = eyesRng;
-    const eyePool: EyeStyle[] =
-      next.artStyle === 'voxel'
-        ? ['pixel', 'minimal', 'expressive']
-        : next.body.gender === 'feminine'
-        ? ['expressive', 'anime', 'large_cartoon']
-        : ['expressive', 'determined', 'minimal', 'half_closed', 'large_cartoon'];
-    const browPool: EyebrowStyle[] =
-      next.artStyle === 'voxel'
-        ? ['pixel']
-        : next.body.gender === 'feminine'
-        ? ['arched', 'natural', 'thin']
-        : ['natural', 'thick', 'angry', 'arched'];
+    const eyePool = getStyleRules(next.artStyle).eyeStylePool(next.body.gender);
+    const browPool = getStyleRules(next.artStyle).eyebrowStylePool(next.body.gender);
     next.eyes.eyeStyle = pickOrKeep(locks, 'eyes', 'eyeStyle', current.eyes.eyeStyle, rng.pick(eyePool));
     next.eyes.eyeColor = pickOrKeep(locks, 'eyes', 'eyeColor', current.eyes.eyeColor, rng.pick(EYE_COLORS));
     next.eyes.eyeScale = pickOrKeep(locks, 'eyes', 'eyeScale', current.eyes.eyeScale, round2(next.body.gender === 'feminine' ? rng.range(1.0, 1.2) : rng.range(0.9, 1.12)));
@@ -558,30 +539,7 @@ export function applyArtStyleIdentity(config: CharacterConfig, styleId: ArtStyle
   const next = structuredClone(config);
   next.artStyle = styleId;
 
-  if (styleId === 'voxel') {
-    next.materials.textureResolution = 64;
-    next.materials.textureFilter = 'nearest';
-    next.materials.polyDensity = 0.85;
-    next.shader.activeShader = 'standard';
-    next.shader.ps1VertexSnap = 0;
-    next.shader.ps1AffineWarp = 0;
-    next.shader.dithering = 0;
-    next.shader.posterize = 0;
-    next.shader.outlineEnabled = false;
-    next.eyes.eyeStyle = 'pixel';
-    next.eyes.eyebrowStyle = 'pixel';
-  } else {
-    next.materials.textureResolution = 512;
-    next.materials.textureFilter = 'linear';
-    next.materials.polyDensity = 1.25;
-    next.materials.handPaintedShading = 0.62;
-    if (next.shader.activeShader === 'standard' && config.artStyle === 'voxel') {
-      next.shader.activeShader = 'hand_painted';
-    }
-    next.shader.aoStrength = 0.48;
-    if (next.eyes.eyeStyle === 'pixel') next.eyes.eyeStyle = 'expressive';
-    if (next.eyes.eyebrowStyle === 'pixel') next.eyes.eyebrowStyle = 'natural';
-  }
+  getStyleRules(styleId).applyIdentity(next, config.artStyle);
 
   return enforceCompatibility(next);
 }
