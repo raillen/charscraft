@@ -86,6 +86,30 @@ export function buildHead(ctx: ModuleBuildContext): void {
       noseMesh.castShadow = true;
       noseMesh.userData.noOutline = true;
       headGroup.add(noseMesh);
+
+      if (style !== 'voxel' && config.head.noseStyle !== 'flat') {
+        const nostrilMat = ctx.makeMat(
+          { color: shiftHex(config.body.skinColor, -0.42), roughness: 0.9 },
+          config,
+          wireframe
+        );
+        for (const side of [-1, 1] as const) {
+          const nostril = new THREE.Mesh(
+            new THREE.SphereGeometry(r * 0.017 * config.head.noseSize, 8, 6),
+            nostrilMat
+          );
+          nostril.scale.set(1.15, 0.52, 0.42);
+          nostril.position.copy(lm.noseTip.position).add(
+            new THREE.Vector3(
+              side * r * 0.035 * config.head.noseSize,
+              -r * 0.032,
+              r * 0.006
+            )
+          );
+          nostril.userData.noOutline = true;
+          headGroup.add(nostril);
+        }
+      }
     }
 
     // 2. Landmark-fitted ears following the exact side skull contour for any headShape/faceWidth
@@ -96,14 +120,19 @@ export function buildHead(ctx: ModuleBuildContext): void {
     for (const [side, earAnchor] of earAnchors) {
       const earGeo = createSculptedEarGeometry(config.head.earStyle, config.head.earSize, r, side, style);
       const ear = new THREE.Mesh(earGeo, skinPlainMat);
-      const earOffset = style === 'voxel' ? r * 0.04 : r * 0.022;
+      const earOffset = (style === 'voxel' ? r * 0.04 : r * 0.022) + config.head.earForward * r * 0.028;
       ear.position.copy(earAnchor.position).addScaledVector(earAnchor.normal, earOffset);
       ear.rotation.y = -side * (style === 'voxel' ? 0.0 : 0.26);
+      ear.rotation.z = side * THREE.MathUtils.degToRad(config.head.earTilt);
       ear.castShadow = true;
       headGroup.add(ear);
     }
 
     // 3. Fitted stylized 3D eyes + curved eyelids seated in sculpted orbital sockets (zero texture duplication!)
+    const eyeRadius = r * 0.145 * config.eyes.eyeScale;
+    const eyeRotRad = (config.eyes.eyeRotation * Math.PI) / 180;
+    const feminineLashes = config.body.gender === 'feminine' || config.face.makeup === 'eyeliner';
+
     if (renderPlan.build3DEyes) {
       const scleraMat = ctx.makeMat({ color: '#F8FAFC', roughness: 0.18, metalness: 0.0 }, config, wireframe);
       const irisMat = ctx.makeMat({ color: config.eyes.eyeColor, roughness: 0.14, metalness: 0.04 }, config, wireframe);
@@ -126,10 +155,6 @@ export function buildHead(ctx: ModuleBuildContext): void {
         wireframe
       );
 
-      const eyeRadius = r * 0.145 * config.eyes.eyeScale;
-      const eyeRotRad = (config.eyes.eyeRotation * Math.PI) / 180;
-      const feminineLashes = config.body.gender === 'feminine' || config.face.makeup === 'eyeliner';
-
       const eyeSpecs: Array<[-1 | 1, typeof lm.rightEye, number, number]> = [
         [-1, lm.rightEye, exprState.upperLidDropR, exprState.upperLidTiltR],
         [1, lm.leftEye, exprState.upperLidDropL, exprState.upperLidTiltL],
@@ -149,6 +174,10 @@ export function buildHead(ctx: ModuleBuildContext): void {
           upperLidDrop: lidDrop,
           upperLidTilt: lidTilt,
           lowerLidLift: exprState.lowerLidLift,
+          irisSize: config.eyes.irisSize,
+          pupilSize: config.eyes.pupilSize,
+          eyeRoundness: config.eyes.eyeRoundness,
+          lashLength: config.eyes.lashLength,
           scleraMat,
           irisMat,
           limbalMat,
@@ -164,6 +193,27 @@ export function buildHead(ctx: ModuleBuildContext): void {
       }
     }
 
+    // Universal physical blink lid. It also covers texture/2D eyes, so blinking
+    // is consistent across Auto, Texture, Hybrid and Geometry techniques.
+    for (const [side, anchor] of [
+      [-1, lm.rightEye],
+      [1, lm.leftEye],
+    ] as const) {
+      const blinkPivot = new THREE.Group();
+      blinkPivot.position.copy(anchor.position).addScaledVector(anchor.normal, eyeRadius * 0.54);
+      blinkPivot.quaternion.copy(createSurfaceFrameQuaternion(anchor));
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skinPlainMat);
+      lid.scale.set(eyeRadius * 1.06, 0.001, eyeRadius * 0.18);
+      lid.position.y = eyeRadius * 0.94;
+      lid.userData.noOutline = true;
+      lid.userData.blinkLid = true;
+      lid.userData.blinkBaseY = eyeRadius * 0.98;
+      lid.userData.blinkTopY = eyeRadius * 0.94;
+      lid.userData.blinkPhase = side > 0 ? 0 : 0.065;
+      blinkPivot.add(lid);
+      headGroup.add(blinkPivot);
+    }
+
     // 4. Sculpted 3D eyebrows positioned on brow landmarks & rotated around each brow's LOCAL pivot!
     if (renderPlan.build3DBrows) {
       const browMat = ctx.makeMat(
@@ -171,7 +221,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
         config,
         wireframe
       );
-      const browWidth = r * 0.3 * THREE.MathUtils.lerp(1.0, config.eyes.eyeScale, 0.55);
+      const browWidth = r * 0.3 * THREE.MathUtils.lerp(1.0, config.eyes.eyeScale, 0.55) * config.eyes.eyebrowLength;
       const browSpecs: Array<[-1 | 1, typeof lm.rightBrow, number, number]> = [
         [-1, lm.rightBrow, exprState.rightBrowTilt, exprState.browLiftR],
         [1, lm.leftBrow, exprState.leftBrowTilt, exprState.browLiftL],
@@ -190,6 +240,8 @@ export function buildHead(ctx: ModuleBuildContext): void {
           eyebrowStyle: config.eyes.eyebrowStyle,
           width: browWidth,
           thickness: config.eyes.eyebrowThickness,
+          archAmount: config.eyes.eyebrowArch,
+          lengthScale: config.eyes.eyebrowLength,
           side,
           style,
           polyDensity: poly,
@@ -211,7 +263,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
 
       const mouthW = Math.max(
         r * 0.24,
-        lm.leftMouthCorner.position.distanceTo(lm.rightMouthCorner.position) * 1.05
+        lm.leftMouthCorner.position.distanceTo(lm.rightMouthCorner.position) * 1.05 * config.eyes.mouthWidth
       );
       const mouthPivot = new THREE.Group();
       mouthPivot.position.copy(lm.mouthCenter.position).addScaledVector(lm.mouthCenter.normal, r * 0.006);
@@ -222,6 +274,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
           smileCurve: exprState.mouthSmileCurve,
           openness: exprState.mouthOpenness,
           fullLips: config.body.gender === 'feminine' || config.face.makeup === 'lipstick',
+          lipFullness: config.eyes.lipFullness,
           lipMat,
           cavityMat,
           teethMat,
@@ -248,7 +301,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
       const jawHalfX = Math.max(r * 0.45, Math.abs(lm.jawLeft.position.x));
       const earHalfX = Math.max(jawHalfX, Math.abs(lm.leftEar.position.x) * 0.94);
 
-      if (fh === 'mustache' || fh === 'handlebar' || fh === 'full_beard' || fh === 'long_beard') {
+      if (fh === 'mustache' || fh === 'handlebar' || fh === 'van_dyke' || fh === 'full_beard' || fh === 'long_beard') {
         for (const side of [-1, 1] as const) {
           const corner = side > 0 ? lm.leftMouthCorner.position : lm.rightMouthCorner.position;
           const pts =
@@ -273,7 +326,59 @@ export function buildHead(ctx: ModuleBuildContext): void {
         }
       }
 
-      if (fh === 'goatee') {
+      if (fh === 'sideburns') {
+        for (const side of [-1, 1] as const) {
+          const ear = side > 0 ? lm.leftEar : lm.rightEar;
+          const jaw = side > 0 ? lm.jawLeft : lm.jawRight;
+          const burn = new THREE.Mesh(
+            createHairLockGeometry(
+              [
+                ear.position.clone().add(new THREE.Vector3(side * r * 0.01, r * 0.08, -r * 0.02)),
+                ear.position.clone().add(new THREE.Vector3(side * r * 0.02, -r * 0.08, r * 0.01)),
+                jaw.position.clone().add(new THREE.Vector3(side * r * 0.015, r * 0.02, r * 0.02)),
+              ],
+              r * 0.07,
+              r * 0.025,
+              style,
+              poly,
+              0.55
+            ),
+            beardMat
+          );
+          burn.castShadow = true;
+          headGroup.add(burn);
+        }
+      }
+
+      if (fh === 'soul_patch') {
+        const patch = new THREE.Mesh(new THREE.SphereGeometry(r * 0.07, 10, 6), beardMat);
+        patch.scale.set(0.9, 1.15, 0.32);
+        patch.position.copy(lm.mouthCenter.position).add(new THREE.Vector3(0, -r * 0.11, r * 0.02));
+        patch.userData.noOutline = true;
+        headGroup.add(patch);
+      }
+
+      if (fh === 'chinstrap') {
+        const strap = new THREE.Mesh(
+          createHairLockGeometry(
+            [
+              lm.jawRight.position.clone().add(new THREE.Vector3(0, -r * 0.02, r * 0.025)),
+              lm.chinTip.position.clone().add(new THREE.Vector3(0, -r * 0.05, r * 0.035)),
+              lm.jawLeft.position.clone().add(new THREE.Vector3(0, -r * 0.02, r * 0.025)),
+            ],
+            r * 0.075,
+            r * 0.035,
+            style,
+            poly,
+            0.5
+          ),
+          beardMat
+        );
+        strap.castShadow = true;
+        headGroup.add(strap);
+      }
+
+      if (fh === 'goatee' || fh === 'van_dyke') {
         const chinPos = lm.chinTip.position;
         const gRings: LoftRing[] = [
           { y: chinPos.y - r * 0.07, rx: r * 0.13, rz: r * 0.11, zOffset: chinPos.z - r * 0.04 },

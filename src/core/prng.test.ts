@@ -8,11 +8,25 @@ import {
   hashSeed,
   randomizeCharacter,
 } from './prng';
-import { ART_STYLES, DEFAULT_CHARACTER_CONFIG, GENDER_ITEM_POOLS } from './catalog';
+import { ART_STYLES, DEFAULT_CHARACTER_CONFIG, GENDER_ITEM_POOLS, isArtStyleAvailable } from './catalog';
 
-test('only High Quality Low Poly and Voxel art styles exist', () => {
+test('art styles preserve Voxel data while only HQ is available', () => {
   const ids = ART_STYLES.map((s) => s.id);
   assert.deepEqual(ids, ['highpoly', 'voxel']);
+  assert.equal(isArtStyleAvailable('highpoly'), true);
+  assert.equal(isArtStyleAvailable('voxel'), false);
+});
+
+test('random art-style generation never selects disabled Voxel', () => {
+  for (let i = 0; i < 24; i++) {
+    const config = randomizeCharacter(
+      structuredClone(DEFAULT_CHARACTER_CONFIG),
+      `ART-STYLE-QC-${i}`,
+      {},
+      'artStyle'
+    );
+    assert.equal(config.artStyle, 'highpoly');
+  }
 });
 
 test('hashSeed produces deterministic unsigned integers', () => {
@@ -41,6 +55,17 @@ test('randomizeCharacter is strictly deterministic for a given seed', () => {
   const c1 = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, 'PF-DETERMINISTIC-01');
   const c2 = randomizeCharacter(DEFAULT_CHARACTER_CONFIG, 'PF-DETERMINISTIC-01');
   assert.deepEqual(c1, c2);
+});
+
+test('generating characters resets playback to idle', () => {
+  for (let i = 0; i < 12; i++) {
+    const current = structuredClone(DEFAULT_CHARACTER_CONFIG);
+    current.rig.animation = 'run';
+    current.rig.isPlaying = false;
+    const generated = randomizeCharacter(current, `IDLE-RESET-QC-${i}`);
+    assert.equal(generated.rig.animation, 'idle');
+    assert.equal(generated.rig.isPlaying, true);
+  }
 });
 
 test('randomizeCharacter respects section and property locks', () => {

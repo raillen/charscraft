@@ -73,11 +73,11 @@ const goldMetalMat = ctx.goldMetalMat;
           const domeBaseY = browBandY - r * 0.22;
           const domeH = Math.max(r * 1.04, domeTopClearY - domeBaseY);
           const capRings: LoftRing[] = [
-            { y: 0, rx: envRx * 1.05, rz: envRz * 1.06 },
-            { y: domeH * 0.28, rx: envRx * 1.04, rz: envRz * 1.05 },
-            { y: domeH * 0.62, rx: envRx * 0.88, rz: envRz * 0.9 },
-            { y: domeH * 0.88, rx: envRx * 0.52, rz: envRz * 0.54 },
-            { y: domeH, rx: envRx * 0.14, rz: envRz * 0.14 },
+            { y: 0, rx: envRx * 1.12, rz: envRz * 1.12 },
+            { y: domeH * 0.28, rx: envRx * 1.11, rz: envRz * 1.11 },
+            { y: domeH * 0.62, rx: envRx * 0.93, rz: envRz * 0.95 },
+            { y: domeH * 0.88, rx: envRx * 0.55, rz: envRz * 0.57 },
+            { y: domeH, rx: envRx * 0.16, rz: envRz * 0.16 },
           ];
           const dome = new THREE.Mesh(
             createLoftGeometry(capRings, segs, true, true, { axialSubdivisions: 1, smoothProfile: true }),

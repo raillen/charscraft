@@ -15,6 +15,7 @@ export interface MaterialSpec {
   isSkin?: boolean;
   isHair?: boolean;
   vertexColors?: boolean;
+  alphaTest?: number;
 }
 
 export interface SceneLightState {

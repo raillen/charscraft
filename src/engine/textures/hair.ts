@@ -37,7 +37,7 @@ export function createHairStrandTexture(params: {
         if (y === -4) ctx.moveTo(px, y);
         else ctx.lineTo(px, y);
       }
-      ctx.strokeStyle = i % 4 === 0 ? 'rgba(70,62,58,0.24)' : 'rgba(92,82,76,0.15)';
+      ctx.strokeStyle = i % 4 === 0 ? 'rgba(70,62,58,0.13)' : 'rgba(92,82,76,0.08)';
       ctx.lineWidth = Math.max(1, step * (i % 4 === 0 ? 0.2 : 0.11));
       ctx.stroke();
 
@@ -49,12 +49,12 @@ export function createHairStrandTexture(params: {
           if (y === -4) ctx.moveTo(px, y);
           else ctx.lineTo(px, y);
         }
-        ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.24)';
         ctx.lineWidth = Math.max(1, step * 0.08);
         ctx.stroke();
       }
     }
   });
-  texture.repeat.set(2, 2);
+  texture.repeat.set(1.5, 1.5);
   return texture;
 }

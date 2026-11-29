@@ -11,4 +11,5 @@ export { generateFacialAtlasCanvas } from './textures/facialAtlas';
 export { createFabricTexture } from './textures/fabric';
 export { createClothBumpTexture } from './textures/clothBump';
 export { createHairStrandTexture } from './textures/hair';
+export { createHairCardTexture } from './textures/hairCards';
 export { createMatCapTexture, createContactShadowTexture } from './textures/studio';

@@ -10,7 +10,7 @@ import {
 import { FaceLandmarks } from '../anatomy/landmarks';
 import { getRadialSegments } from '../geometryHelpers';
 import { MaterialSpec } from '../shaderSystem';
-import { createHairStrandTexture } from '../textureGenerator';
+import { createHairCardTexture, createHairStrandTexture } from '../textureGenerator';
 import { getHeadwearHairFit } from './scalp';
 import { HairStyleContext } from './styles/context';
 import { blendHex } from './palette';
@@ -25,6 +25,19 @@ import { addBuns } from './styles/buns';
 import { addBraids } from './styles/braids';
 import { addPompadour } from './styles/pompadour';
 import { addBangs } from './styles/bangs';
+import {
+  addBuzzStubble,
+  addCornrows,
+  addFlyawayFibers,
+  addFauxhawk,
+  addLongStrands,
+  addLocs,
+  addPartLine,
+  addPixieLocks,
+  addQuiffClumps,
+  addShortCurls,
+  addSingleBraid,
+} from './styles/strands';
 
 
 export interface BuildHairContext {
@@ -59,6 +72,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const fit = getHeadwearHairFit(config.accessories.headwear);
   const hatScale = fit.crownScale;
   const hairGroup = new THREE.Group();
+  hairGroup.name = 'Hair';
 
   if (fit.suppressAllHair) {
     // Closed helmet completely encloses the cranium
@@ -97,6 +111,37 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     vertexColors: true,
     side: THREE.DoubleSide,
   });
+
+  const hairShadowMat = makeMat({
+    color: '#ffffff',
+    map: strandTex,
+    roughness: 0.96,
+    metalness: 0.0,
+    isHair: false,
+    vertexColors: true,
+  });
+
+  const makeCardMat = (variant: 'lock' | 'crown' | 'curl') =>
+    makeMat({
+      color: '#ffffff',
+      map: createHairCardTexture({
+        texture: hTex,
+        artStyle: style,
+        resolution: config.materials.textureResolution,
+        filter: config.materials.textureFilter,
+        variant,
+      }),
+      roughness: 0.56,
+      metalness: 0.04,
+      isHair: true,
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      alphaTest: 0.42,
+    });
+
+  const hairCardLockMat = makeCardMat('lock');
+  const hairCardCrownMat = makeCardMat('crown');
+  const hairCardCurlMat = makeCardMat('curl');
 
   // Flat hair material for Voxel cubes & simple accessories
   const hairSolidMat = makeMat({
@@ -151,6 +196,10 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     segs,
     hairVertMat,
     hairDoubleVertMat,
+    hairShadowMat,
+    hairCardLockMat,
+    hairCardCrownMat,
+    hairCardCurlMat,
     hairSolidMat,
     tieMat,
     sampleSkull,
@@ -162,34 +211,60 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   // =========================================================================
   // 2. STYLE-SPECIFIC SECONDARY VOLUMES & FINISHING LOCKS
   // =========================================================================
-  if (hs === 'short_crop' || hs === 'side_part' || hs === 'undercut') {
+  if (hs === 'short_crop' || hs === 'side_part' || hs === 'undercut' || hs === 'pixie' || hs === 'quiff') {
     addCropSidePartUndercut(styleCtx);
+    if (hs === 'side_part') addPartLine(styleCtx);
   } else if (hs === 'mohawk') {
     addMohawk(styleCtx);
+  } else if (hs === 'fauxhawk') {
+    addFauxhawk(styleCtx);
   } else if (hs === 'curly_afro' && style === 'voxel') {
     addAfroVoxel(styleCtx);
   } else if (hs === 'spiky') {
     addSpiky(styleCtx);
-  } else if (hs === 'bob' || hs === 'long_straight' || hs === 'wavy_shoulder') {
+  } else if (hs === 'bob' || hs === 'long_straight' || hs === 'lob' || hs === 'wavy_shoulder') {
     addLongShell(styleCtx);
   } else if (hs === 'ponytail') {
     addPonytail(styleCtx);
-  } else if (hs === 'high_bun' || hs === 'twin_buns') {
+  } else if (hs === 'high_bun' || hs === 'twin_buns' || hs === 'space_buns' || hs === 'half_updo') {
     addBuns(styleCtx);
   } else if (hs === 'braids') {
     addBraids(styleCtx);
+  } else if (hs === 'single_braid') {
+    addSingleBraid(styleCtx);
+  } else if (hs === 'cornrows') {
+    addCornrows(styleCtx);
+  } else if (hs === 'locs') {
+    addLocs(styleCtx);
   } else if (hs === 'pompadour') {
     addPompadour(styleCtx);
   }
 
+  if (hs === 'long_straight' || hs === 'long_curly' || hs === 'lob' || hs === 'shag' || hs === 'wolf_cut' || hs === 'wavy_shoulder' || hs === 'half_updo') {
+    addLongStrands(styleCtx);
+    if (hs === 'wolf_cut') addPixieLocks(styleCtx);
+  } else if (hs === 'short_curly') {
+    addShortCurls(styleCtx);
+  } else if (hs === 'curly_afro' && style !== 'voxel') {
+    addShortCurls(styleCtx, true);
+  } else if (hs === 'pixie') {
+    addPixieLocks(styleCtx);
+  } else if (hs === 'buzz_cut') {
+    addBuzzStubble(styleCtx);
+  } else if (hs === 'quiff') {
+    addQuiffClumps(styleCtx);
+  }
+
   addBangs(styleCtx);
+  addFlyawayFibers(styleCtx);
 
   // Secondary motion is vertex-weighted from the crown to the tips. The cap
   // remains rigid; long shells, ponytails and braids lag behind the head.
-  const flexibleStyles = new Set(['bob', 'long_straight', 'wavy_shoulder', 'ponytail', 'braids']);
+  const flexibleStyles = new Set(['bob', 'long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'ponytail', 'single_braid', 'braids', 'pixie', 'half_updo', 'locs']);
   if (flexibleStyles.has(hs) && style !== 'voxel' && config.accessories.headwear !== 'helmet') {
     for (const child of hairGroup.children) {
       if (!(child instanceof THREE.Mesh)) continue;
+      if (child.name === 'Hair_Root_Shadow' || child.name.startsWith('Crown_Cards')) continue;
       child.geometry.computeBoundingBox();
       const bounds = child.geometry.boundingBox;
       if (!bounds || bounds.min.y >= cy - r * 0.3) continue;
@@ -199,7 +274,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
           ? 0.45
           : 0.75;
       child.userData.secondaryFlex = flex * THREE.MathUtils.clamp(len, 0.6, 1.5);
-      child.name = `Hair_Dynamic_${hs}_${hairGroup.children.indexOf(child)}`;
+      if (!child.name) child.name = `Hair_Dynamic_${hs}_${hairGroup.children.indexOf(child)}`;
       child.userData.secondaryPivotY = r * 0.72;
       child.userData.secondaryLength = Math.max(r * 0.4, bounds.max.y - bounds.min.y);
       child.userData.secondaryMinY = bounds.min.y;

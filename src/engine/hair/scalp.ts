@@ -22,6 +22,8 @@ export interface HeadwearHairFit {
   suppressBangs: boolean;
   /** Forward/downward tuck amount for bangs peeking cleanly under a cap/fedora/beret brim */
   bangsTuck: number;
+  /** Spherical elevation (radians) above which the hat covers and hides top hair, or null when open */
+  coverElevation: number | null;
 }
 
 /**
@@ -38,51 +40,57 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         afroScale: 0.65,
         suppressBangs: true,
         bangsTuck: 1.0,
+        coverElevation: null,
       };
     case 'beanie':
       return {
         crownScale: 0.935,
         suppressTopLocks: true,
         suppressAllHair: false,
-        afroScale: 0.72,
-        suppressBangs: true,
-        bangsTuck: 0.9,
+        afroScale: 0.84,
+        suppressBangs: false,
+        bangsTuck: 0.68,
+        coverElevation: 0.32,
       };
     case 'cap':
       return {
         crownScale: 0.945,
         suppressTopLocks: true,
         suppressAllHair: false,
-        afroScale: 0.74,
+        afroScale: 0.84,
         suppressBangs: false,
         bangsTuck: 0.55,
+        coverElevation: 0.28,
       };
     case 'fedora':
       return {
         crownScale: 0.95,
         suppressTopLocks: true,
         suppressAllHair: false,
-        afroScale: 0.78,
+        afroScale: 0.86,
         suppressBangs: false,
         bangsTuck: 0.38,
+        coverElevation: 0.38,
       };
     case 'wizard_hat':
       return {
         crownScale: 0.95,
         suppressTopLocks: true,
         suppressAllHair: false,
-        afroScale: 0.78,
+        afroScale: 0.86,
         suppressBangs: false,
         bangsTuck: 0.32,
+        coverElevation: 0.38,
       };
     case 'beret':
       return {
         crownScale: 0.975,
         suppressTopLocks: false,
         suppressAllHair: false,
-        afroScale: 0.86,
+        afroScale: 0.92,
         suppressBangs: false,
         bangsTuck: 0.18,
+        coverElevation: 0.68,
       };
     case 'crown':
       return {
@@ -92,6 +100,7 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         afroScale: 0.96,
         suppressBangs: false,
         bangsTuck: 0.0,
+        coverElevation: null,
       };
     case 'headband':
       return {
@@ -101,6 +110,7 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         afroScale: 0.98,
         suppressBangs: false,
         bangsTuck: 0.0,
+        coverElevation: null,
       };
     default:
       return {
@@ -110,6 +120,7 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         afroScale: 1.0,
         suppressBangs: false,
         bangsTuck: 0.0,
+        coverElevation: null,
       };
   }
 }
@@ -157,16 +168,37 @@ export function getHairCrownEnvelope(
   const isSpiky = hs === 'spiky' && !fit.suppressTopLocks;
   const isHighBun = hs === 'high_bun' && !fit.suppressTopLocks;
   const isMohawk = hs === 'mohawk' && !fit.suppressTopLocks;
+  const isShortCurl = hs === 'short_curly';
+  const isLongCurl = hs === 'long_curly';
+  const isQuiff = hs === 'quiff';
+  const isFauxhawk = hs === 'fauxhawk';
+  const isSpaceBuns = hs === 'space_buns';
+  const isLocs = hs === 'locs';
 
   let extraTop = isBald ? r * 0.015 : r * (0.07 + Math.max(0, vol - 0.85) * 0.14) * fit.crownScale;
   let extraRad = isBald ? r * 0.015 : r * (0.065 + Math.max(0, vol - 0.85) * 0.1) * fit.crownScale;
 
-  if (isAfro) {
+  if (fit.coverElevation !== null) {
+    extraTop = isAfro ? r * 0.11 : r * 0.065;
+    extraRad = isAfro ? r * (0.14 * vol) : r * 0.075;
+  } else if (isAfro) {
     const afroVol = THREE.MathUtils.clamp(vol, 0.72, 1.38) * fit.afroScale;
     extraTop = r * (0.34 * afroVol + 0.06);
     extraRad = r * (0.28 * afroVol + 0.06);
   } else if (isPomp && !fit.suppressTopLocks) {
     extraTop = r * (0.24 * vol);
+  } else if (isShortCurl) {
+    extraTop = r * (0.14 * vol);
+    extraRad = r * (0.11 * vol);
+  } else if (isLongCurl || isLocs) {
+    extraTop = r * (0.12 * vol);
+    extraRad = r * (0.1 * vol);
+  } else if (isQuiff || isFauxhawk) {
+    extraTop = r * (0.2 * vol);
+    extraRad = r * (0.08 * vol);
+  } else if (isSpaceBuns) {
+    extraTop = r * (0.26 * vol);
+    extraRad = r * (0.16 * vol);
   } else if (isHighBun) {
     extraTop = r * (0.2 * vol);
   } else if (isSpiky || isMohawk) {
@@ -274,6 +306,12 @@ export interface ConformingHairCapParams {
   highlights?: number;
   /** Optional variant: standard cap or shaved center strip for mohawk */
   variant?: 'standard' | 'mohawk_base';
+  /** Optional upward hairline inset (0..0.3) so an interior shadow under-base stays hidden beneath outer hair cards */
+  hairlineInset?: number;
+  /** Optional vertex-color shade multiplier (default 1.0) for deep under-layer shadow */
+  depthShade?: number;
+  /** Optional base radial thickness override */
+  baseOffset?: number;
 }
 
 /**
@@ -297,6 +335,9 @@ export function createConformingHairCapGeometry(
     secondaryColor,
     highlights = 0,
     variant = 'standard',
+    hairlineInset = 0,
+    depthShade = 1.0,
+    baseOffset,
   } = params;
 
   const widthSegs = Math.max(20, segments);
@@ -351,7 +392,10 @@ export function createConformingHairCapGeometry(
     // Remap latitude uy in [-1, 1] onto [hairlineNy, 1.0] so ALL rings cover the hair scalp
     // with a clean volumetric tucked hem at the bottom edge (t near 0)
     const rimFrac = THREE.MathUtils.clamp((uy + 1.0) * 0.5, 0, 1); // 0 at hairline hem, 1 at crown pole
-    const hairlineNy = evaluateHairlineNy(nxH, nzH, sidePart, variant);
+    const hairlineNy = Math.min(
+      0.86,
+      evaluateHairlineNy(nxH, nzH, sidePart, variant) + hairlineInset
+    );
 
     // Reserve bottom 10% of remapped rows for a clean inward-tucked hairline rim
     const isRim = rimFrac < 0.1;
@@ -387,7 +431,11 @@ export function createConformingHairCapGeometry(
     const flowRidge = Math.sin(flowAngle * 16 + partShift * 3.0) * radius * 0.01 * edgeSoft * (1 - sy * 0.7);
 
     let offset: number;
-    if (isRim) {
+    if (baseOffset !== undefined) {
+      offset = isRim
+        ? THREE.MathUtils.lerp(-radius * 0.012, baseOffset * 0.85, rimFrac / 0.1)
+        : baseOffset * hatScale;
+    } else if (isRim) {
       // Tuck the rim inward right into the skull surface so there is ZERO floating gap or raw thin edge!
       const tuck = rimFrac / 0.1; // 0 at deepest tucked inner edge, 1 at hairline crest
       offset = THREE.MathUtils.lerp(-radius * 0.028, volPad * 0.55, tuck);
@@ -420,9 +468,9 @@ export function createConformingHairCapGeometry(
           (0.45 + 0.55 * Math.exp(-Math.pow((sx - partShift) / 0.45, 2)));
         blendCol.lerp(secCol, THREE.MathUtils.clamp(highlights * 0.28 * sheenBand, 0, 0.34));
       }
-      colors[i * 3] = blendCol.r;
-      colors[i * 3 + 1] = blendCol.g;
-      colors[i * 3 + 2] = blendCol.b;
+      colors[i * 3] = Math.min(1, blendCol.r * depthShade);
+      colors[i * 3 + 1] = Math.min(1, blendCol.g * depthShade);
+      colors[i * 3 + 2] = Math.min(1, blendCol.b * depthShade);
     }
   }
 
@@ -447,6 +495,7 @@ export interface CohesiveAfroParams {
   secondaryColor: string;
   highlights: number;
   hairTexture: HairTextureType;
+  coverElevation?: number | null;
 }
 
 /**
@@ -468,6 +517,7 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     secondaryColor,
     highlights,
     hairTexture,
+    coverElevation = null,
   } = params;
 
   const r = surfaceParams.radius;
@@ -508,15 +558,18 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
   const baseCol = new THREE.Color(primaryColor);
   const secCol = new THREE.Color(secondaryColor);
   const creviceCol = baseCol.clone().multiplyScalar(0.58);
-  const peakCol = baseCol.clone().lerp(new THREE.Color('#ffffff'), 0.1);
+  const peakCol = afroScale < 0.35
+    ? baseCol.clone().multiplyScalar(0.75)
+    : baseCol.clone().lerp(new THREE.Color('#ffffff'), 0.1);
   const vertCol = new THREE.Color();
 
   const skullPt = new THREE.Vector3();
   const center = new THREE.Vector3(0, r * 0.96, 0);
   const outDir = new THREE.Vector3();
 
-  const effectiveVol = THREE.MathUtils.clamp(volume * THREE.MathUtils.lerp(0.92, 1.12, length - 0.5), 0.72, 1.42) * afroScale;
-  const maxThick = r * (0.24 + 0.17 * effectiveVol);
+  const effectiveVol = THREE.MathUtils.clamp(volume * THREE.MathUtils.lerp(0.92, 1.12, length - 0.5), 0.72, 1.42);
+  const scaleFactor = Math.max(0.08, afroScale);
+  const maxThick = r * (0.2 + 0.14 * effectiveVol) * scaleFactor;
 
   for (let i = 0; i < pos.count; i++) {
     const ux = pos.getX(i);
@@ -578,22 +631,28 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     let offset: number;
     if (isRim) {
       const tuck = rimFrac / 0.08;
-      offset = THREE.MathUtils.lerp(-r * 0.03, r * 0.065 * effectiveVol, tuck);
+      offset = THREE.MathUtils.lerp(-r * 0.025, r * 0.052 * Math.min(1, scaleFactor * 2.2) * effectiveVol, tuck);
     } else {
-      const baseMass = maxThick * haloBias * (0.24 + 0.76 * edgeFade);
-      const bumpAmp = r * (0.145 + 0.055 * effectiveVol) * edgeFade;
-      offset = (baseMass + (curlHeight - 0.32) * bumpAmp) * hatScale;
+    const baseMass = maxThick * haloBias * (0.24 + 0.76 * edgeFade);
+    const bumpAmp = r * (0.11 + 0.045 * effectiveVol) * scaleFactor * edgeFade;
+    offset = (baseMass + (curlHeight - 0.32) * bumpAmp) * hatScale;
     }
 
-    // Extra crown compression when wearing cap/beanie/fedora so afro stays cleanly tucked beneath brim
+    // Extra crown compression when wearing cap/beanie/fedora so afro stays cleanly tucked inside
+    // the hat while lower sides/nape remain visible beneath the rim.
+    const coverSy = coverElevation !== null ? Math.sin(coverElevation) : 2.0;
+    const hatMask = coverElevation !== null
+      ? 1 - THREE.MathUtils.smoothstep(sy, coverSy - 0.12, coverSy + 0.12)
+      : 1;
+    offset = THREE.MathUtils.lerp(r * 0.048, offset, hatMask);
     const hatSquash =
       hatScale < 0.99
-        ? Math.max(0, sy - 0.18) * (1.0 - hatScale) * r * 1.35
+        ? Math.max(0, sy - 0.18) * (1.0 - hatScale) * r * 1.25
         : 0;
 
     const px = skullPt.x + outDir.x * offset;
-    const py = skullPt.y + outDir.y * offset + (isRim ? 0 : r * 0.045 * effectiveVol * edgeFade) - hatSquash;
-    const pz = skullPt.z + outDir.z * offset - (isRim ? 0 : r * 0.025 * edgeFade);
+    const py = skullPt.y + outDir.y * offset + (isRim ? 0 : r * 0.025 * scaleFactor * effectiveVol * edgeFade) - hatSquash;
+    const pz = skullPt.z + outDir.z * offset - (isRim ? 0 : r * 0.018 * scaleFactor * effectiveVol * edgeFade);
 
     pos.setXYZ(i, px, py, pz);
 

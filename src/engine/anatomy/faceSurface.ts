@@ -13,7 +13,7 @@ export interface HeadSurfaceParams {
   gender: GenderPresentation;
   eyes?: Pick<
     EyesAndExpressionParams,
-    'eyeSpacing' | 'eyeHeight' | 'eyeScale' | 'mouthHeight' | 'mouthScale'
+    'eyeSpacing' | 'eyeHeight' | 'eyeScale' | 'mouthHeight' | 'mouthScale' | 'mouthWidth' | 'lipFullness'
   >;
 }
 
@@ -45,12 +45,13 @@ export function getHeadFeatureAngles(
   const eyeScale = eyes?.eyeScale ?? 1.0;
   const mouthHeight = eyes?.mouthHeight ?? 0.0;
   const mouthScale = eyes?.mouthScale ?? 1.0;
+  const mouthWidth = eyes?.mouthWidth ?? 1.0;
 
   // Keep eye & mouth angles inside anatomically appealing facial bounds across all sliders
   const eyeYaw = THREE.MathUtils.clamp(0.355 * eyeSpacing, 0.24, 0.48);
   const eyePitch = THREE.MathUtils.clamp(0.08 + eyeHeight * 0.72, -0.06, 0.24);
   const mouthPitch = THREE.MathUtils.clamp(-0.345 + mouthHeight * 0.75, -0.47, -0.2);
-  const mouthHalfYaw = THREE.MathUtils.clamp(0.21 * mouthScale, 0.13, 0.31);
+  const mouthHalfYaw = THREE.MathUtils.clamp(0.21 * mouthScale * mouthWidth, 0.13, 0.34);
   const noseBridgePitch = THREE.MathUtils.clamp(eyePitch + 0.04, 0.04, 0.28);
   const noseTipPitch = THREE.MathUtils.clamp(
     THREE.MathUtils.lerp(eyePitch, mouthPitch, 0.56) - (head.noseStyle === 'button' ? 0.01 : 0.02),
@@ -113,10 +114,15 @@ export function deformHeadPoint(
   const { radius, head, gender, eyes } = params;
   const isFem = gender === 'feminine';
   const isMasc = gender === 'masculine';
+  const faceDepth = head.faceDepth ?? 1;
+  const cheekbone = head.cheekbone ?? 0.45;
+  const browProminence = head.browProminence ?? 0.45;
+  const eyeSocketDepth = head.eyeSocketDepth ?? 0.5;
+  const philtrum = head.philtrum ?? 0.45;
 
   let x = nx * radius;
   let y = ny * radius;
-  let z = nz * radius;
+  let z = nz * radius * faceDepth;
 
   // Overall face width & gentle back-of-head cranial depth
   const faceW = head.faceWidth * (isFem ? 0.96 : 1.0);
@@ -189,7 +195,9 @@ export function deformHeadPoint(
     const cheekY = Math.max(0, 1 - Math.abs(ny + 0.085) / 0.245);
     const cheekX = Math.max(0, Math.sin(Math.min(1, Math.abs(nx) * 1.15) * Math.PI));
     const shapeCheek = head.headShape === 'diamond' ? 1.25 : head.headShape === 'heart' ? 1.12 : 1.0;
-    const puff = cheekY * cheekX * (0.45 + head.cheekFullness * 0.72) * shapeCheek * radius * 0.048;
+    const puff = cheekY * cheekX *
+      (0.28 + head.cheekFullness * 0.48 + cheekbone * 0.42) *
+      shapeCheek * radius * 0.052;
     x += Math.sign(x) * puff * 0.55;
     z += puff * 0.55;
   }
@@ -209,14 +217,14 @@ export function deformHeadPoint(
     const orbitL = Math.exp(-0.5 * (dYawL * dYawL + dPitchE * dPitchE));
     const orbitR = Math.exp(-0.5 * (dYawR * dYawR + dPitchE * dPitchE));
     const orbitMask = Math.min(1, orbitL + orbitR);
-    z -= radius * 0.044 * orbitMask;
+    z -= radius * (0.02 + eyeSocketDepth * 0.052) * orbitMask;
 
     // 2. Sculpted supraorbital brow arch cleanly above both eye sockets
     const browPitch = angles.eyePitch + 0.21;
     const dPitchB = (pitch - browPitch) / 0.11;
     const browSpan = Math.exp(-0.5 * Math.pow(yaw / (angles.eyeYaw + 0.24), 4));
     const browMask = Math.exp(-0.5 * dPitchB * dPitchB) * browSpan;
-    z += radius * (isMasc ? 0.036 : 0.022) * browMask;
+    z += radius * ((isMasc ? 0.018 : 0.012) + browProminence * 0.038) * browMask;
 
     // 3. Integrated nasal bridge transition between the sockets (only when nose is enabled)
     if (head.noseStyle !== 'none') {
@@ -228,11 +236,18 @@ export function deformHeadPoint(
       z += radius * noseAmt * bridgeMask;
     }
 
-    // 4. Subtle sculpted upper-lip/mouth muzzle mound + gentle labiomental crease below mouth
+    // 4. Philtrum ridges give the upper lip a seated, sculpted transition.
+    const philtrumPitch = THREE.MathUtils.lerp(angles.noseTipPitch, angles.mouthPitch, 0.48);
+    const dPitchP = (pitch - philtrumPitch) / 0.052;
+    const philtrumMask = Math.exp(-0.5 * (Math.pow(yaw / 0.085, 2) + dPitchP * dPitchP));
+    z += radius * (0.006 + philtrum * 0.02) * philtrumMask;
+
+    // Subtle sculpted upper-lip/mouth muzzle mound + gentle labiomental crease below mouth
     const dYawM = yaw / (angles.mouthHalfYaw * 1.18);
     const dPitchM = (pitch - angles.mouthPitch) / 0.11;
     const muzzleMask = Math.exp(-0.5 * (dYawM * dYawM + dPitchM * dPitchM));
-    z += radius * (isFem ? 0.024 : 0.02) * muzzleMask;
+    const lipFullness = eyes?.lipFullness ?? 0.45;
+    z += radius * ((isFem ? 0.018 : 0.014) + lipFullness * 0.022) * muzzleMask;
 
     const creasePitch = angles.mouthPitch - 0.145;
     const dPitchC = (pitch - creasePitch) / 0.065;

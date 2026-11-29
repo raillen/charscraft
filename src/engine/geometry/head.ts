@@ -28,8 +28,8 @@ export function createSculptedHeadGeometry(params: {
     return geo;
   }
 
-  const widthSegs = Math.max(24, Math.round(28 * polyDensity));
-  const heightSegs = Math.max(18, Math.round(22 * polyDensity));
+  const widthSegs = Math.max(28, Math.round(32 * polyDensity));
+  const heightSegs = Math.max(22, Math.round(26 * polyDensity));
 
   // phiStart = -PI/2 puts u=0.5 squarely on +Z (front face) and the UV seam at -Z (back of head)
   // so ZERO triangles wrap across u=0 <-> u=1!

@@ -99,6 +99,7 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   uniform float uAoStrength;
   uniform float uAffineWarp;
   uniform float uOpacity;
+  uniform float uAlphaTest;
 
   varying vec3 vNormalView;
   varying vec3 vNormalWorld;
@@ -182,11 +183,13 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     }
 
     vec4 tex = texture2D(uMap, sampleUv);
+    if (uAlphaTest > 0.001 && tex.a < uAlphaTest) discard;
     // In WebGL2 with SRGBColorSpace, both uColor and tex.rgb are linear RGB!
     vec3 albedo = mix(uColor, uColor * tex.rgb, uHasMap) * vVertColor;
 
-    vec3 N = normalize(vNormalWorld);
-    vec3 Nv = normalize(vNormalView);
+    float faceSign = gl_FrontFacing ? 1.0 : -1.0;
+    vec3 N = normalize(vNormalWorld) * faceSign;
+    vec3 Nv = normalize(vNormalView) * faceSign;
 
     // Subtle procedural bump relief for non-skin cloth/leather in custom shaders
     // Uses UV-offset bilinear sampling instead of dFdx(hCenter) to avoid 2x2 pixel quad stepping
@@ -239,12 +242,13 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       vec3 shadowCol = albedo * shadowShift * (0.65 + hemiEnv * 0.55);
       vec3 litCol = albedo * (uKeyColor * (0.88 + 0.28 * uLightIntensity) + hemiEnv * 0.18);
 
-      // Crisp graphic specular highlight (and stylized hair sheen band)
-      float specThresh = uIsHair > 0.5 ? 0.42 : 0.62;
-      float specSoft = uMode == 1 ? 0.12 : 0.04;
-      float specAtten = uIsSkin > 0.5 ? 0.45 : 1.0;
-      float specMask = smoothstep(specThresh - specSoft, specThresh + specSoft, specRaw) * uSpecular * metalBoost * (1.0 - uRoughness * 0.55) * specAtten;
-      vec3 specCol = mix(uKeyColor, albedo * 1.4 + vec3(0.35), uMetalness) * specMask * 0.65;
+      // Crisp graphic specular highlight (soft, texture-modulated sheen on hair; no flat polygon blotches)
+      float specThresh = uIsHair > 0.5 ? 0.68 : 0.62;
+      float specSoft = uIsHair > 0.5 ? 0.24 : (uMode == 1 ? 0.12 : 0.04);
+      float specAtten = uIsSkin > 0.5 ? 0.45 : (uIsHair > 0.5 ? 0.28 : 1.0);
+      float roughAtten = clamp((0.9 - uRoughness) * 5.0, 0.0, 1.0);
+      float specMask = smoothstep(specThresh - specSoft, specThresh + specSoft, specRaw) * uSpecular * metalBoost * (1.0 - uRoughness * 0.55) * specAtten * roughAtten;
+      vec3 specCol = mix(uKeyColor, albedo * 1.4 + vec3(0.35), uMetalness) * specMask * (uIsHair > 0.5 ? 0.32 : 0.65);
 
       // Clean key-gated rim light
       float rimGate = smoothstep(-0.2, 0.6, ndlRaw + 0.35);

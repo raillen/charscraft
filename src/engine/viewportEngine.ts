@@ -20,6 +20,7 @@ import { disposeObject3D } from './dispose';
 import { computeMeshStats } from './sceneStats';
 import { applySecondaryMotion, createMotionState, hairMotionTarget, stepHairMotion } from './secondaryMotion';
 import { updateRegisteredClothCollisions } from './garments/clothCollision';
+import { updateBlinkLids } from './animation/faceAnimation';
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -393,6 +394,15 @@ export class StudioViewportEngine {
     this.renderer.render(this.scene, this.activeCamera);
   }
 
+  public previewBlink(timeSec: number): void {
+    this.continuousRunning = false;
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+    updateBlinkLids(this.character.rig.root, this.currentConfig, Math.max(0, timeSec), true);
+    this.character.rig.root.updateMatrixWorld(true);
+    this.renderer.render(this.scene, this.activeCamera);
+  }
+
   public benchmarkBuildAndRender(config: CharacterConfig): {
     buildTimeMs: number;
     renderTimeMs: number;
@@ -629,6 +639,7 @@ export class StudioViewportEngine {
       motionDt
     );
     updateRegisteredClothCollisions(this.character.rig.root, this.character.rig, this.character.metrics);
+    updateBlinkLids(this.character.rig.root, this.currentConfig, this.animTime);
     this.character.rig.root.updateMatrixWorld(true);
   }
 

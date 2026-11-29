@@ -32,7 +32,7 @@ import {
   ShoeStyleId,
   TopStyleId,
 } from '../types/character';
-import { ART_STYLES, COLOR_PALETTES, GENDER_ITEM_POOLS, SKIN_TONES } from './catalog';
+import { ART_STYLES, COLOR_PALETTES, GENDER_ITEM_POOLS, HAIR_TEXTURE_CONTROLS, SKIN_TONES } from './catalog';
 import { ARCHETYPE_LABELS, ARCHETYPE_POOL, ARCHETYPE_PROFILES, THEME_POOL } from './archetypes';
 import type { OutfitTheme, SilhouetteArchetype } from './archetypes';
 import { clamp, round2 } from './math';
@@ -42,9 +42,10 @@ import { clamp, round2 } from './math';
  * within the same version.
  *
  * v2 introduced independent per-module PRNG streams; v3 adds silhouette
- * archetypes and coordinated outfit themes.
+ * archetypes and coordinated outfit themes; v4 adds sculpted hair clumps,
+ * real wave/curl fibers and expanded facial controls.
  */
-export const GENERATOR_VERSION = 3;
+export const GENERATOR_VERSION = 4;
 
 export interface CharacterDna {
   archetype: SilhouetteArchetype;
@@ -290,11 +291,13 @@ export function randomizeCharacter(
   const next: CharacterConfig = structuredClone(current);
   if (!onlySection) {
     next.seed = seed;
+    next.rig.animation = 'idle';
+    next.rig.isPlaying = true;
   }
 
   // 1. Art style
   if (shouldUpdate('artStyle') && onlySection === 'artStyle') {
-    const style = styleRng.pick(ART_STYLES);
+    const style = styleRng.pick(ART_STYLES.filter((entry) => entry.available));
     next.artStyle = style.id;
   }
 
@@ -348,10 +351,17 @@ export function randomizeCharacter(
     next.head.jawWidth = pickOrKeep(locks, 'head', 'jawWidth', current.head.jawWidth, round2(next.body.gender === 'feminine' ? rng.range(0.8, 0.92) : rng.range(0.92, 1.12)));
     next.head.chinLength = pickOrKeep(locks, 'head', 'chinLength', current.head.chinLength, round2(rng.range(0.9, 1.08)));
     next.head.cheekFullness = pickOrKeep(locks, 'head', 'cheekFullness', current.head.cheekFullness, round2(next.body.gender === 'feminine' ? rng.range(0.38, 0.7) : rng.range(0.2, 0.55)));
+    next.head.cheekbone = pickOrKeep(locks, 'head', 'cheekbone', current.head.cheekbone, round2(rng.range(0.25, 0.75)));
+    next.head.faceDepth = pickOrKeep(locks, 'head', 'faceDepth', current.head.faceDepth, round2(rng.range(0.92, 1.08)));
+    next.head.browProminence = pickOrKeep(locks, 'head', 'browProminence', current.head.browProminence, round2(rng.range(0.25, 0.75)));
+    next.head.eyeSocketDepth = pickOrKeep(locks, 'head', 'eyeSocketDepth', current.head.eyeSocketDepth, round2(rng.range(0.3, 0.7)));
+    next.head.philtrum = pickOrKeep(locks, 'head', 'philtrum', current.head.philtrum, round2(rng.range(0.25, 0.7)));
     next.head.noseStyle = pickOrKeep(locks, 'head', 'noseStyle', current.head.noseStyle, rng.pick<NoseStyle>(next.body.gender === 'feminine' ? ['button', 'straight'] : ['straight', 'pointed', 'wide', 'button']));
     next.head.noseSize = pickOrKeep(locks, 'head', 'noseSize', current.head.noseSize, round2(next.body.gender === 'feminine' ? rng.range(0.78, 1.0) : rng.range(0.9, 1.16)));
     next.head.earStyle = pickOrKeep(locks, 'head', 'earStyle', current.head.earStyle, rng.pick<EarStyle>(['normal', 'round', 'pointed', 'minimal']));
     next.head.earSize = pickOrKeep(locks, 'head', 'earSize', current.head.earSize, round2(rng.range(0.85, 1.12)));
+    next.head.earTilt = pickOrKeep(locks, 'head', 'earTilt', current.head.earTilt, Math.round(rng.range(-8, 8)));
+    next.head.earForward = pickOrKeep(locks, 'head', 'earForward', current.head.earForward, round2(rng.range(-0.5, 0.5)));
   }
 
   const randomHairColor = next.body.age === 'elder' ? '#D6D8DE' : hairRng.pick(HAIR_COLORS);
@@ -368,7 +378,10 @@ export function randomizeCharacter(
       : 'none';
     const makeup = rng.pick(genderPool.makeup) as MakeupStyle;
     next.face.freckles = pickOrKeep(locks, 'face', 'freckles', current.face.freckles, rng.chance(0.32) ? round2(rng.range(0.2, 0.7)) : 0);
-    next.face.scar = pickOrKeep(locks, 'face', 'scar', current.face.scar, next.body.gender === 'masculine' && rng.chance(0.22) ? rng.pick<ScarStyle>(['eye_slash', 'cheek_cross', 'nose_bridge', 'chin_nick']) : 'none');
+    next.face.freckleDensity = pickOrKeep(locks, 'face', 'freckleDensity', current.face.freckleDensity, round2(rng.range(0.7, 1.3)));
+    next.face.scarIntensity = pickOrKeep(locks, 'face', 'scarIntensity', current.face.scarIntensity, round2(rng.range(0.45, 0.95)));
+    next.face.makeupIntensity = pickOrKeep(locks, 'face', 'makeupIntensity', current.face.makeupIntensity, round2(rng.range(0.45, 0.9)));
+    next.face.scar = pickOrKeep(locks, 'face', 'scar', current.face.scar, next.body.gender === 'masculine' && rng.chance(0.22) ? rng.pick<ScarStyle>(['eye_slash', 'cheek_cross', 'nose_bridge', 'chin_nick', 'diagonal', 'lip_cut', 'temple']) : 'none');
     next.face.makeup = pickOrKeep(locks, 'face', 'makeup', current.face.makeup, makeup);
     next.face.makeupColor = pickOrKeep(locks, 'face', 'makeupColor', current.face.makeupColor, rng.pick(['#E58A7E', '#C95D63', '#8B3A62', '#B84A58', '#D97706']));
     next.face.facialHair = pickOrKeep(locks, 'face', 'facialHair', current.face.facialHair, facialHair);
@@ -396,12 +409,22 @@ export function randomizeCharacter(
     next.eyes.eyeSpacing = pickOrKeep(locks, 'eyes', 'eyeSpacing', current.eyes.eyeSpacing, round2(rng.range(0.92, 1.08)));
     next.eyes.eyeHeight = pickOrKeep(locks, 'eyes', 'eyeHeight', current.eyes.eyeHeight, round2(rng.range(-0.04, 0.05)));
     next.eyes.eyeRotation = pickOrKeep(locks, 'eyes', 'eyeRotation', current.eyes.eyeRotation, Math.round(rng.range(-5, 5)));
+    next.eyes.irisSize = pickOrKeep(locks, 'eyes', 'irisSize', current.eyes.irisSize, round2(rng.range(0.85, 1.15)));
+    next.eyes.pupilSize = pickOrKeep(locks, 'eyes', 'pupilSize', current.eyes.pupilSize, round2(rng.range(0.85, 1.15)));
+    next.eyes.eyeRoundness = pickOrKeep(locks, 'eyes', 'eyeRoundness', current.eyes.eyeRoundness, round2(rng.range(0.85, 1.15)));
+    next.eyes.lashLength = pickOrKeep(locks, 'eyes', 'lashLength', current.eyes.lashLength, round2(rng.range(0.2, 0.8)));
+    next.eyes.blinkSpeed = pickOrKeep(locks, 'eyes', 'blinkSpeed', current.eyes.blinkSpeed, round2(rng.range(0.8, 1.25)));
+    next.eyes.blinkAmount = pickOrKeep(locks, 'eyes', 'blinkAmount', current.eyes.blinkAmount, round2(rng.range(0.75, 1)));
     next.eyes.eyebrowStyle = pickOrKeep(locks, 'eyes', 'eyebrowStyle', current.eyes.eyebrowStyle, rng.pick(browPool));
     next.eyes.eyebrowColor = pickOrKeep(locks, 'eyes', 'eyebrowColor', current.eyes.eyebrowColor, chosenHairColor);
     next.eyes.eyebrowThickness = pickOrKeep(locks, 'eyes', 'eyebrowThickness', current.eyes.eyebrowThickness, round2(next.body.gender === 'feminine' ? rng.range(0.75, 1.05) : rng.range(0.95, 1.3)));
+    next.eyes.eyebrowArch = pickOrKeep(locks, 'eyes', 'eyebrowArch', current.eyes.eyebrowArch, round2(rng.range(0.25, 0.8)));
+    next.eyes.eyebrowLength = pickOrKeep(locks, 'eyes', 'eyebrowLength', current.eyes.eyebrowLength, round2(rng.range(0.9, 1.1)));
     next.eyes.mouthStyle = pickOrKeep(locks, 'eyes', 'mouthStyle', current.eyes.mouthStyle, rng.pick<MouthStyle>(['smile', 'grin', 'neutral', 'smirk', 'open_happy']));
     next.eyes.mouthScale = pickOrKeep(locks, 'eyes', 'mouthScale', current.eyes.mouthScale, round2(rng.range(0.88, 1.12)));
     next.eyes.mouthHeight = pickOrKeep(locks, 'eyes', 'mouthHeight', current.eyes.mouthHeight, round2(rng.range(-0.03, 0.04)));
+    next.eyes.mouthWidth = pickOrKeep(locks, 'eyes', 'mouthWidth', current.eyes.mouthWidth, round2(rng.range(0.9, 1.1)));
+    next.eyes.lipFullness = pickOrKeep(locks, 'eyes', 'lipFullness', current.eyes.lipFullness, round2(rng.range(0.25, 0.75)));
     next.eyes.expression = pickOrKeep(locks, 'eyes', 'expression', current.eyes.expression, rng.pick<FaceExpression>(['neutral', 'happy', 'confident', 'playful']));
   }
 
@@ -409,11 +432,20 @@ export function randomizeCharacter(
   if (shouldUpdate('hair')) {
     const rng = hairRng;
     next.hair.style = pickOrKeep(locks, 'hair', 'style', current.hair.style, rng.pick(genderPool.hair) as HairStyleId);
-    next.hair.texture = pickOrKeep(locks, 'hair', 'texture', current.hair.texture, rng.pick<HairTextureType>(['straight', 'wavy', 'curly', 'coily']));
+    const hairTexture = pickOrKeep(locks, 'hair', 'texture', current.hair.texture, rng.pick<HairTextureType>(['straight', 'wavy', 'curly', 'coily']));
+    const textureControls = HAIR_TEXTURE_CONTROLS[hairTexture];
+    next.hair.texture = hairTexture;
     next.hair.bangs = pickOrKeep(locks, 'hair', 'bangs', current.hair.bangs, rng.pick(genderPool.bangs) as BangsStyle);
     next.hair.sidePart = pickOrKeep(locks, 'hair', 'sidePart', current.hair.sidePart, round2(rng.range(-0.65, 0.65)));
     next.hair.length = pickOrKeep(locks, 'hair', 'length', current.hair.length, round2(rng.range(0.88, 1.2)));
     next.hair.volume = pickOrKeep(locks, 'hair', 'volume', current.hair.volume, round2(rng.range(0.92, 1.15)));
+    next.hair.waveAmount = pickOrKeep(locks, 'hair', 'waveAmount', current.hair.waveAmount, round2(clamp(textureControls.waveAmount + rng.range(-0.08, 0.08), 0, 1)));
+    next.hair.curlAmount = pickOrKeep(locks, 'hair', 'curlAmount', current.hair.curlAmount, round2(clamp(textureControls.curlAmount + rng.range(-0.08, 0.08), 0, 1)));
+    next.hair.strandThickness = pickOrKeep(locks, 'hair', 'strandThickness', current.hair.strandThickness, round2(rng.range(0.82, 1.18)));
+    next.hair.strandDensity = pickOrKeep(locks, 'hair', 'strandDensity', current.hair.strandDensity, round2(rng.range(0.82, 1.2)));
+    next.hair.bangsLength = pickOrKeep(locks, 'hair', 'bangsLength', current.hair.bangsLength, round2(rng.range(0.4, 0.9)));
+    next.hair.bangsSweep = pickOrKeep(locks, 'hair', 'bangsSweep', current.hair.bangsSweep, round2(rng.range(-0.8, 0.8)));
+    next.hair.flyaways = pickOrKeep(locks, 'hair', 'flyaways', current.hair.flyaways, round2(rng.chance(0.55) ? rng.range(0.15, 0.65) : 0));
     next.hair.primaryColor = pickOrKeep(locks, 'hair', 'primaryColor', current.hair.primaryColor, chosenHairColor);
     next.hair.secondaryColor = pickOrKeep(locks, 'hair', 'secondaryColor', current.hair.secondaryColor, palette.colors.hairSecondary);
     next.hair.highlights = pickOrKeep(locks, 'hair', 'highlights', current.hair.highlights, round2(rng.chance(0.5) ? rng.range(0.28, 0.65) : 0));
@@ -465,7 +497,7 @@ export function randomizeCharacter(
   // 10. Accessories (strictly gender-aligned + clipping-avoidance constraints!)
   if (shouldUpdate('accessories')) {
     const rng = accessoriesRng;
-    const tallHair = ['high_bun', 'twin_buns', 'mohawk', 'curly_afro', 'pompadour'].includes(next.hair.style);
+    const tallHair = ['high_bun', 'twin_buns', 'space_buns', 'mohawk', 'fauxhawk', 'quiff', 'curly_afro', 'pompadour'].includes(next.hair.style);
     const headwearCandidates = tallHair
       ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown')
       : genderPool.headwear;
@@ -545,6 +577,50 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   out.body.headRatio = clampFinite(out.body.headRatio, 0.75, 1.45, 1);
   out.body.shoulderWidth = clampFinite(out.body.shoulderWidth, 0.75, 1.35, 1);
   out.body.hipWidth = clampFinite(out.body.hipWidth, 0.75, 1.35, 1);
+  out.hair.sidePart = clampFinite(out.hair.sidePart, -1, 1, 0.35);
+  out.hair.length = clampFinite(out.hair.length, 0.6, 1.4, 1);
+  out.hair.volume = clampFinite(out.hair.volume, 0.7, 1.4, 1.05);
+  out.hair.waveAmount = clampFinite(out.hair.waveAmount, 0, 1, 0);
+  out.hair.curlAmount = clampFinite(out.hair.curlAmount, 0, 1, 0);
+  out.hair.strandThickness = clampFinite(out.hair.strandThickness, 0.6, 1.5, 1);
+  out.hair.strandDensity = clampFinite(out.hair.strandDensity, 0.6, 1.5, 1);
+  out.hair.bangsLength = clampFinite(out.hair.bangsLength, 0, 1, 0.6);
+  out.hair.bangsSweep = clampFinite(out.hair.bangsSweep, -1, 1, 0);
+  out.hair.flyaways = clampFinite(out.hair.flyaways, 0, 1, 0);
+  out.head.faceWidth = clampFinite(out.head.faceWidth, 0.8, 1.2, 1);
+  out.head.jawWidth = clampFinite(out.head.jawWidth, 0.7, 1.25, 0.95);
+  out.head.chinLength = clampFinite(out.head.chinLength, 0.75, 1.25, 1);
+  out.head.cheekFullness = clampFinite(out.head.cheekFullness, 0, 1, 0.4);
+  out.head.cheekbone = clampFinite(out.head.cheekbone, 0, 1, 0.45);
+  out.head.faceDepth = clampFinite(out.head.faceDepth, 0.85, 1.15, 1);
+  out.head.browProminence = clampFinite(out.head.browProminence, 0, 1, 0.45);
+  out.head.eyeSocketDepth = clampFinite(out.head.eyeSocketDepth, 0, 1, 0.5);
+  out.head.philtrum = clampFinite(out.head.philtrum, 0, 1, 0.45);
+  out.head.noseSize = clampFinite(out.head.noseSize, 0.6, 1.4, 1);
+  out.head.earSize = clampFinite(out.head.earSize, 0.6, 1.4, 1);
+  out.head.earTilt = clampFinite(out.head.earTilt, -15, 15, 0);
+  out.head.earForward = clampFinite(out.head.earForward, -1, 1, 0);
+  out.face.freckles = clampFinite(out.face.freckles, 0, 1, 0);
+  out.face.freckleDensity = clampFinite(out.face.freckleDensity, 0.4, 1.6, 1);
+  out.face.scarIntensity = clampFinite(out.face.scarIntensity, 0, 1, 0.7);
+  out.face.makeupIntensity = clampFinite(out.face.makeupIntensity, 0, 1, 0.7);
+  out.eyes.eyeScale = clampFinite(out.eyes.eyeScale, 0.65, 1.4, 1);
+  out.eyes.eyeSpacing = clampFinite(out.eyes.eyeSpacing, 0.75, 1.3, 1);
+  out.eyes.eyeHeight = clampFinite(out.eyes.eyeHeight, -0.15, 0.15, 0);
+  out.eyes.eyeRotation = clampFinite(out.eyes.eyeRotation, -20, 20, 0);
+  out.eyes.irisSize = clampFinite(out.eyes.irisSize, 0.6, 1.4, 1);
+  out.eyes.pupilSize = clampFinite(out.eyes.pupilSize, 0.6, 1.3, 1);
+  out.eyes.eyeRoundness = clampFinite(out.eyes.eyeRoundness, 0.7, 1.3, 1);
+  out.eyes.lashLength = clampFinite(out.eyes.lashLength, 0, 1, 0.45);
+  out.eyes.blinkSpeed = clampFinite(out.eyes.blinkSpeed, 0.5, 2, 1);
+  out.eyes.blinkAmount = clampFinite(out.eyes.blinkAmount, 0, 1, 0.9);
+  out.eyes.eyebrowThickness = clampFinite(out.eyes.eyebrowThickness, 0.6, 1.5, 1);
+  out.eyes.eyebrowArch = clampFinite(out.eyes.eyebrowArch, 0, 1, 0.45);
+  out.eyes.eyebrowLength = clampFinite(out.eyes.eyebrowLength, 0.8, 1.2, 1);
+  out.eyes.mouthScale = clampFinite(out.eyes.mouthScale, 0.65, 1.4, 1);
+  out.eyes.mouthWidth = clampFinite(out.eyes.mouthWidth, 0.8, 1.2, 1);
+  out.eyes.mouthHeight = clampFinite(out.eyes.mouthHeight, -0.15, 0.15, 0);
+  out.eyes.lipFullness = clampFinite(out.eyes.lipFullness, 0, 1, 0.45);
 
   if (out.top.style === 'overall_top' && out.bottom.style === 'dress_skirt') {
     out.bottom.style = 'overalls';

@@ -16,12 +16,15 @@ O projeto é mantido no repositório `charscraft`. A geração geométrica atual
 
 - Geração determinística por seed, randomização com bloqueios de parâmetros e regras de compatibilidade.
 - Personalização de proporções corporais, cabeça, olhos, expressões, cabelos, roupas, calçados e acessórios.
-- Dois estilos geométricos: **High Quality Low Poly** e **Voxel / Blocky**.
+- Cabelo procedural low-poly por **cards com textura alpha**, camadas sobrepostas, sombras internas e clumps curvos; ondas/espirais reais, franjas, fios soltos e cortes como lob, shag, wolf cut, buzz, quiff, fauxhawk, cornrows, locs, space buns e half updo.
+- Bonés, chapéus, tocas e boinas escondem apenas a região superior coberta; cabelo, franjas e fios fora do chapéu continuam visíveis.
+- Rosto com controles de órbitas, maçãs do rosto, filtro labial, íris, pupila, cílios, sobrancelhas, lábios, sardas, cicatrizes e maquiagem; piscar físico funciona em olhos 3D e 2D/textura.
+- Estilo geométrico ativo: **High Quality Low Poly**. **Voxel / Blocky** permanece preservado no código, nos presets e na exportação, mas está temporariamente desativado na interface.
 - Presets de personagens, paletas harmoniosas, presets personalizados e persistência local.
 - Histórico de alterações com desfazer e refazer.
 - Viewport interativo com vistas frontal, lateral, traseira, superior, três quartos e close facial.
 - Materiais e texturas procedurais; shaders Standard, Hand Painted, Toon, Clay, MatCap e variantes retrô PS1/N64, entre outros.
-- Esqueleto hierárquico, poses e animações, incluindo idle, caminhada, corrida, aceno e salto.
+- Esqueleto hierárquico, poses e animações, incluindo idle, caminhada, corrida, aceno e salto. Novos personagens, seeds e randomizações começam com **idle reproduzindo**.
 - Exportação de modelos 3D, configurações JSON, capturas PNG e atlas facial.
 
 > **Estado atual:** protótipo funcional em evolução. A anatomia, a continuidade das malhas, os encaixes, o sombreamento e a qualidade da exportação ainda precisam de refinamento. A hierarquia de ossos atual utiliza principalmente peças rígidas vinculadas a ossos; não deve ser confundida com skinning contínuo de produção.

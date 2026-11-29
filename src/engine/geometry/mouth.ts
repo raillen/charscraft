@@ -11,11 +11,12 @@ export function createLocalMouthGeometry(params: {
   smileCurve: number;
   openness: number;
   fullLips: boolean;
+  lipFullness?: number;
   lipMat: THREE.Material;
   cavityMat: THREE.Material;
   teethMat: THREE.Material;
 }): THREE.Group {
-  const { width, smileCurve, openness, fullLips, lipMat, cavityMat, teethMat } = params;
+  const { width, smileCurve, openness, fullLips, lipFullness = 0.45, lipMat, cavityMat, teethMat } = params;
   const group = new THREE.Group();
   const hw = width * 0.5;
   const cornerY = smileCurve * width * 0.14;
@@ -29,7 +30,7 @@ export function createLocalMouthGeometry(params: {
     new THREE.Vector3(hw * 0.35, width * (openness > 0.15 ? 0.09 : 0.045), width * 0.03),
     new THREE.Vector3(hw, cornerY, zCurve),
   ];
-  const lipThickness = width * (fullLips ? 0.095 : 0.062);
+  const lipThickness = width * (0.05 + lipFullness * 0.085 + (fullLips ? 0.015 : 0));
   const upperLip = new THREE.Mesh(
     createHairLockGeometry(upperPts, lipThickness, lipThickness * 0.45, 'highpoly', 0.9, 0.55),
     lipMat

@@ -17,6 +17,7 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
       onChange={(technique) => onPatch({ technique })}
     />
     <SliderField label="Sardas" value={value.freckles} min={0} max={1} defaultValue={0.25} onChange={(freckles) => onPatch({ freckles })} />
+    <SliderField label="Densidade das sardas" value={value.freckleDensity} min={0.4} max={1.6} defaultValue={1} onChange={(freckleDensity) => onPatch({ freckleDensity })} />
     <SelectField
       label="Cicatrizes"
       value={value.scar}
@@ -26,9 +27,15 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
         { id: 'cheek_cross', label: 'Cruz na Bochecha' },
         { id: 'nose_bridge', label: 'Ponte do Nariz' },
         { id: 'chin_nick', label: 'Queixo' },
+        { id: 'diagonal', label: 'Diagonal' },
+        { id: 'vertical', label: 'Vertical' },
+        { id: 'lip_cut', label: 'Corte no Lábio' },
+        { id: 'temple', label: 'Têmpora' },
+        { id: 'cleft', label: 'Marca de Nascença' },
       ]}
       onChange={(scar) => onPatch({ scar })}
     />
+    <SliderField label="Intensidade da cicatriz" value={value.scarIntensity} min={0} max={1} defaultValue={0.7} onChange={(scarIntensity) => onPatch({ scarIntensity })} />
     <SelectField
       label="Maquiagem / Pintura"
       value={value.makeup}
@@ -40,9 +47,13 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
         { id: 'warrior_paint', label: 'Pintura Tribal' },
         { id: 'cyber_lines', label: 'Linhas Tech' },
         { id: 'star_cheek', label: 'Marca Bochecha' },
+        { id: 'glitter', label: 'Glitter' },
+        { id: 'star_eye', label: 'Estrela no Olho' },
+        { id: 'half_mask', label: 'Meia Máscara' },
       ]}
       onChange={(makeup) => onPatch({ makeup })}
     />
+    <SliderField label="Intensidade da maquiagem" value={value.makeupIntensity} min={0} max={1} defaultValue={0.7} onChange={(makeupIntensity) => onPatch({ makeupIntensity })} />
     <ColorField label="Cor da maquiagem" value={value.makeupColor} onChange={(makeupColor) => onPatch({ makeupColor })} />
     <SelectField
       label="Barba e bigode"
@@ -52,6 +63,10 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
         { id: 'stubble', label: 'Barba por fazer' },
         { id: 'mustache', label: 'Bigode' },
         { id: 'handlebar', label: 'Bigode Curvado' },
+        { id: 'soul_patch', label: 'Soul Patch' },
+        { id: 'chinstrap', label: 'Chinstrap' },
+        { id: 'van_dyke', label: 'Van Dyke' },
+        { id: 'sideburns', label: 'Costeletas' },
         { id: 'goatee', label: 'Cavanhaque' },
         { id: 'full_beard', label: 'Barba Cheia' },
         { id: 'long_beard', label: 'Barba Longa' },

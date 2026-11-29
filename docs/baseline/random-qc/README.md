@@ -14,6 +14,10 @@ Every movement/fit correction is checked twice:
 | `accessory-fit/` | Curved cape shell, torso-skinned belt, lower fitted fedora | 6 random characters, fedora + cape + utility belt + long skirt, run |
 | `geometry-mixed/` | Procedural hair grain, stronger hair/skirt/capa folds, smoother torso | 8 fully random characters, run |
 | `hair-headband/` | Headband radius fitted to the cranial envelope | 6 random characters, headband, run |
+| `idle-default/` | New random characters default to High Quality + playing idle; Voxel stays preserved but disabled | 6 random characters, idle |
+| `hair-face-v2/` | Sculpted hair clumps, new cuts, skull/torso/face clearance and expanded facial controls | 8 random characters, idle |
+| `face-blink/` | Universal physical blink over 3D and textured/2D eyes | closed/open captures for both techniques |
+| `hair-cards/` | Layered alpha hair cards, no smooth HQ cap, face clearance and partial headwear occlusion | 8 random characters + 8 targeted hair/headwear closeups |
 
 ## Reproduce a browser batch
 
@@ -38,4 +42,4 @@ for (const row of rows) {
 }
 ```
 
-The suite in this revision has **87 tests** passing. The random batches are regression evidence, not a claim that every possible configuration is visually perfect.
+The suite in this revision has **103 tests** passing. The random batches are regression evidence, not a claim that every possible configuration is visually perfect.

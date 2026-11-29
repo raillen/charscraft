@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { buildModularHairGroup } from '../hair/hairstyles';
 import { captureSecondaryMotion } from '../secondaryMotion';
+import { applyHairClearance } from '../hair/clearance';
 import { HeadSurfaceParams } from '../anatomy/faceSurface';
 export function buildHair(ctx: ModuleBuildContext): void {
   const { config, wireframe } = ctx;
@@ -25,6 +26,14 @@ export function buildHair(ctx: ModuleBuildContext): void {
 
     if (!hairGroup) return;
     ctx.addOutline(hairGroup, config, 0.78);
+    if (config.artStyle !== 'voxel') {
+      applyHairClearance(hairGroup, {
+        metrics: ctx.metrics,
+        landmarks: ctx.landmarks,
+        surfaceParams,
+        topFit: config.top.fit,
+      });
+    }
     const dynamicMeshes: THREE.Mesh[] = [];
     hairGroup.traverse((object) => {
       if (object instanceof THREE.Mesh && object.userData.secondaryFlex) dynamicMeshes.push(object);

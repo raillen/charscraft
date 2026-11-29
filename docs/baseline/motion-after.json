@@ -1,9 +1,9 @@
 {
   "schema": "polyforge-baseline/1",
-  "focus": "accessory fitting, torso skinning, skirt collision, hair and cape secondary motion",
-  "generatorVersion": 3,
+  "focus": "accessory fitting, torso skinning, skirt collision, facial controls, alpha hair cards and partial headwear occlusion, hair/cape secondary motion",
+  "generatorVersion": 4,
   "unitTests": {
-    "passed": 87,
+    "passed": 103,
     "failed": 0
   },
   "renderer": {
@@ -75,6 +75,43 @@
       "shader": "standard",
       "pose": "run @ 0.28s",
       "capture": "skirt-standard.jpeg"
+    },
+    "hairCards": {
+      "preset": "preset_urban_fem",
+      "camera": "face",
+      "pose": "idle @ 0.40s",
+      "hair": "long_curly",
+      "triangles": 36434,
+      "vertices": 40468,
+      "materials": 33,
+      "meshes": 90,
+      "drawCalls": 180,
+      "capture": "../random-qc/hair-cards/long-curly.jpeg"
+    },
+    "hairCardsHeadwear": {
+      "preset": "preset_urban_fem",
+      "camera": "face",
+      "pose": "idle @ 0.40s",
+      "hair": "long_straight",
+      "headwear": "beanie",
+      "triangles": 35192,
+      "vertices": 40238,
+      "materials": 34,
+      "meshes": 96,
+      "drawCalls": 192,
+      "capture": "../random-qc/hair-cards/beanie.jpeg"
+    },
+    "afroCards": {
+      "preset": "preset_urban_fem",
+      "camera": "face",
+      "pose": "idle @ 0.40s",
+      "hair": "curly_afro",
+      "triangles": 35150,
+      "vertices": 40041,
+      "materials": 31,
+      "meshes": 88,
+      "drawCalls": 176,
+      "capture": "../random-qc/hair-cards/afro.jpeg"
     }
   },
   "verified": [
@@ -86,12 +123,26 @@
     "Body legs are filtered below pants, shorts and skirt hems; covered skin cannot flash through cloth.",
     "Coats share skirt-style hem collision and secondary motion.",
     "Capes use a curved back shell; belts are torso-skinned; headbands hug the cranial envelope.",
-    "Hair uses procedural strand grain and stronger sculpted flow ridges."
+    "Hair uses procedural strand grain and stronger sculpted flow ridges.",
+    "New characters default to a playing idle animation.",
+    "Voxel remains preserved/importable but is disabled in the UI and excluded from random art-style selection.",
+    "Randomization and seed generation reset playback to idle even from a paused/run state.",
+    "Hair uses broad sculpted clumps, real wave/curl centerlines and distinct classic/popular haircut structures.",
+    "Hair vertices are projected outside the deformed skull, clothed torso, shoulders and eye/mouth window.",
+    "Face geometry and texture controls cover sockets, cheekbones, philtrum, iris, pupil, lashes, brows, lips, scars and makeup.",
+    "Universal blink lids animate both 3D and textured/2D eyes.",
+    "HQ hair uses layered cambered alpha-tested procedural hair cards instead of an exposed smooth spherical scalp cap.",
+    "Hair cards have dense painted fiber detail, jagged alpha tips, dark under-layers and root-to-tip UV orientation.",
+    "Crown, curtain, bangs, flyaways, buns and ponytails use overlapping card layers; curly_afro is built from dense layered curl cards.",
+    "Headwear cover elevation strips or compresses only covered upper hair; bangs and hair below cap, hat, beanie, fedora and wizard-hat brims stay visible.",
+    "A browser batch of 8 random characters plus 8 targeted hair/headwear closeups completed without console errors."
   ],
   "notClaimed": [
     "Full simulation-grade cloth or hair.",
     "Secondary-motion curves baked into exported GLB/glTF animations.",
     "A complete visual remodel of every primitive-based asset.",
-    "Every asset has been fully remodeled; low-poly primitive reads remain in some styles."
+    "Every asset has been fully remodeled; low-poly primitive reads remain in some styles.",
+    "Hair/face quality is still an iterative low-poly art direction, not a finalized production sculpt.",
+    "Every possible hairstyle/headwear silhouette is visually perfect; the random and targeted batches are regression evidence, not exhaustive art-direction approval."
   ]
 }

@@ -13,8 +13,13 @@ export function drawEyeFeature(
   irisColor: string,
   side: -1 | 1,
   pixelMode: boolean,
-  feminineLashes = false
+  feminineLashes = false,
+  controls?: { irisSize?: number; pupilSize?: number; eyeRoundness?: number; lashLength?: number }
 ): void {
+  const irisSize = controls?.irisSize ?? 1;
+  const pupilSize = controls?.pupilSize ?? 1;
+  const eyeRoundness = controls?.eyeRoundness ?? 1;
+  const lashLength = controls?.lashLength ?? 0.45;
   ctx.save();
   ctx.translate(cx, cy);
 
@@ -65,7 +70,7 @@ export function drawEyeFeature(
   }
 
   const rx = style === 'large_cartoon' ? r * 1.1 : style === 'anime' ? r * 1.06 : r * 0.96;
-  const ry =
+  const ry = (
     style === 'large_cartoon'
       ? r * 1.2
       : style === 'anime'
@@ -74,7 +79,7 @@ export function drawEyeFeature(
       ? r * 0.64
       : style === 'determined'
       ? r * 0.8
-      : r * 1.0;
+      : r * 1.0) * eyeRoundness;
 
   // Soft socket ambient shadow around sclera
   ctx.save();
@@ -100,7 +105,7 @@ export function drawEyeFeature(
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
 
-  const irisR = style === 'anime' ? r * 0.78 : r * 0.66;
+  const irisR = (style === 'anime' ? r * 0.78 : r * 0.66) * irisSize;
   // Dark outer limbal ring
   ctx.fillStyle = shiftHex(irisColor, -0.32);
   ctx.beginPath();
@@ -128,7 +133,7 @@ export function drawEyeFeature(
   // Pupil
   ctx.fillStyle = '#11141B';
   ctx.beginPath();
-  ctx.ellipse(0, r * 0.05, irisR * 0.46, irisR * 0.52, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, r * 0.05, irisR * 0.46 * pupilSize, irisR * 0.52 * pupilSize, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Upper eyelid soft cast shadow inside eye
@@ -149,7 +154,7 @@ export function drawEyeFeature(
 
   // Tapered upper lash line + optional feminine winged lashes
   ctx.strokeStyle = '#161820';
-  ctx.lineWidth = Math.max(2.2, r * (style === 'anime' || feminineLashes ? 0.24 : 0.17));
+  ctx.lineWidth = Math.max(2.2, r * (style === 'anime' || feminineLashes ? 0.24 : 0.17) * (0.45 + lashLength * 0.9));
   ctx.lineCap = 'round';
   ctx.beginPath();
   if (style === 'determined') {
@@ -191,13 +196,16 @@ export function drawEyebrowFeature(
   thickness: number,
   color: string,
   side: -1 | 1,
-  pixelMode: boolean
+  pixelMode: boolean,
+  archAmount = 0.45,
+  lengthScale = 1
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
   ctx.lineCap = 'round';
+  w *= lengthScale;
 
   if (style === 'pixel' || pixelMode) {
     const h = Math.max(3, Math.round(w * 0.24 * thickness));
@@ -218,12 +226,12 @@ export function drawEyebrowFeature(
   const midX = side * w * 0.06;
 
   let innerY = w * 0.04;
-  let midY = -w * 0.1;
+  let midY = -w * (0.04 + archAmount * 0.12);
   let outerY = w * 0.05;
 
   if (style === 'arched') {
     innerY = w * 0.06;
-    midY = -w * 0.22;
+    midY = -w * (0.1 + archAmount * 0.2);
     outerY = w * 0.04;
   } else if (style === 'angry') {
     innerY = w * 0.18;
@@ -253,7 +261,8 @@ export function drawMouthFeature(
   w: number,
   lipColor: string,
   pixelMode: boolean,
-  fullLips = false
+  fullLips = false,
+  lipFullness = 0.45
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
@@ -284,7 +293,8 @@ export function drawMouthFeature(
   ctx.lineJoin = 'round';
 
   // Soft lower-lip shadow / fullness for refined cartoon mouths
-  if (fullLips && (style === 'smile' || style === 'neutral' || style === 'smirk')) {
+  const sculptedLips = fullLips || lipFullness > 0.55;
+  if (sculptedLips && (style === 'smile' || style === 'neutral' || style === 'smirk')) {
     ctx.fillStyle = lipColor;
     ctx.globalAlpha = 0.88;
     // Upper cupid's bow lip
@@ -309,7 +319,7 @@ export function drawMouthFeature(
     ctx.moveTo(-w * 0.54, -w * 0.04);
     ctx.quadraticCurveTo(0, w * 0.32, w * 0.54, -w * 0.04);
     ctx.stroke();
-    if (!fullLips) {
+    if (!sculptedLips) {
       // Subtle lower lip crease shadow
       ctx.strokeStyle = 'rgba(90, 42, 34, 0.26)';
       ctx.lineWidth = Math.max(1.5, w * 0.06);

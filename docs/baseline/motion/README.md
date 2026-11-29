@@ -34,7 +34,7 @@ Métricas e limites desta validação estão em `../motion-after.json`.
 4. Para a capa, use `preset_hq_knight`, câmera `side`, `setPoseCase('run')` e compare `setAnimTime(0.12)` com `setAnimTime(0.34)`.
 5. Para o cabelo, use `preset_urban_fem`, `hair.style = 'ponytail'`, câmera `side` e compare `setAnimTime(0.12)` com `setAnimTime(0.28)`.
 
-A suíte desta rodada tem **87 testes** passando. `bun run lint` e `bun run build` também passam.
+A suíte desta rodada tem **103 testes** passando. `bun run lint` e `bun run build` também passam.
 
 ## Limites
 

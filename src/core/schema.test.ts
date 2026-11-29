@@ -19,6 +19,23 @@ test('mergeCharacterConfig fills missing sections with defaults', () => {
   assert.deepEqual(merged.rig.customJoints, DEFAULT_CHARACTER_CONFIG.rig.customJoints);
 });
 
+test('new characters default to a playing idle animation', () => {
+  const merged = mergeCharacterConfig({ seed: 'IDLE-DEFAULT' });
+  assert.equal(merged.rig.animation, 'idle');
+  assert.equal(merged.rig.isPlaying, true);
+});
+
+test('Voxel remains importable even while disabled in the interface', () => {
+  const merged = mergeCharacterConfig({ artStyle: 'voxel' });
+  assert.equal(merged.artStyle, 'voxel');
+});
+
+test('legacy hair textures receive matching wave/curl defaults', () => {
+  const merged = mergeCharacterConfig({ hair: { texture: 'curly' } });
+  assert.equal(merged.hair.waveAmount, 0.18);
+  assert.equal(merged.hair.curlAmount, 0.76);
+});
+
 test('mergeCharacterConfig survives corrupt values and clamps NaN', () => {
   const merged = mergeCharacterConfig({
     body: { height: Number.NaN, weight: 'huge' },

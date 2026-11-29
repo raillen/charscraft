@@ -176,7 +176,9 @@ test('createParallelTransportHairLockGeometry produces twist-free finite meshes 
       style: 'highpoly',
       polyDensity: 1.0,
       initialNormal: p.initN,
-      hairTexture: 'wavy',
+      hairTexture: 'straight',
+      waveAmount: 0,
+      curlAmount: 0,
       rootColor: '#3B2314',
       midColor: '#5B3A23',
       tipColor: '#B8793E',
@@ -204,6 +206,47 @@ test('createParallelTransportHairLockGeometry produces twist-free finite meshes 
   }
 });
 
+test('wave and curl controls create real low-poly fiber deformation', () => {
+  const points = [
+    new THREE.Vector3(0, 0.2, 0),
+    new THREE.Vector3(0, 0.02, 0),
+    new THREE.Vector3(0, -0.18, 0),
+  ];
+  const make = (texture: 'straight' | 'wavy' | 'curly' | 'coily', curlAmount?: number) =>
+    createParallelTransportHairLockGeometry({
+      points,
+      baseWidth: 0.04,
+      tipWidth: 0.008,
+      style: 'highpoly',
+      polyDensity: 1,
+      hairTexture: texture,
+      curlAmount,
+      rootColor: '#3B2314',
+    });
+  const straight = make('straight');
+  const wavy = make('wavy');
+  const curly = make('curly');
+  const coily = make('coily');
+  try {
+    const width = (geometry: THREE.BufferGeometry) => {
+      geometry.computeBoundingBox();
+      const size = geometry.boundingBox!.getSize(new THREE.Vector3());
+      return Math.max(size.x, size.z);
+    };
+    assert.ok(width(wavy) > width(straight) * 1.25, 'wavy fiber must bend beyond its ribbon width');
+    assert.ok(width(curly) > width(straight) * 1.35, 'curly fiber must form a visible coil');
+    assert.ok(coily.attributes.position.count > curly.attributes.position.count, 'coily fiber needs more coil segments');
+    assertFiniteGeometry(wavy, 'wavy');
+    assertFiniteGeometry(curly, 'curly');
+    assertFiniteGeometry(coily, 'coily');
+  } finally {
+    straight.dispose();
+    wavy.dispose();
+    curly.dispose();
+    coily.dispose();
+  }
+});
+
 test('all hairstyles, bangs, and headwear combinations build cleanly and deterministically in HQ and Voxel', () => {
   const styles: HairStyleId[] = [
     'bald',
@@ -213,6 +256,20 @@ test('all hairstyles, bangs, and headwear combinations build cleanly and determi
     'undercut',
     'bob',
     'long_straight',
+    'long_curly',
+    'lob',
+    'shag',
+    'wolf_cut',
+    'buzz_cut',
+    'quiff',
+    'fauxhawk',
+    'cornrows',
+    'locs',
+    'space_buns',
+    'half_updo',
+    'short_curly',
+    'single_braid',
+    'pixie',
     'wavy_shoulder',
     'curly_afro',
     'ponytail',
@@ -306,6 +363,60 @@ test('all hairstyles, bangs, and headwear combinations build cleanly and determi
     assert.ok(vStats.triangles > 0 && vStats.triangles < 5000, `Voxel ${hs}: unexpected polycount ${vStats.triangles}`);
   }
 
+});
+
+test('strand density changes layered fiber density without changing the hairstyle', () => {
+  const triangles = (density: number) => {
+    const config = structuredClone(DEFAULT_CHARACTER_CONFIG);
+    config.hair.style = 'long_straight';
+    config.hair.texture = 'straight';
+    config.hair.waveAmount = 0;
+    config.hair.curlAmount = 0;
+    config.hair.bangs = 'none';
+    config.hair.flyaways = 0;
+    config.hair.strandDensity = density;
+    config.accessories.headwear = 'none';
+    const assembly = new ModularCharacterAssembly(config, false);
+    let count = 0;
+    try {
+      const fibers = assembly.rig.root.getObjectByName('Long_Layered_Fibers');
+      assert.ok(fibers instanceof THREE.Mesh);
+      const index = fibers.geometry.index;
+      if (index) count += index.count / 3;
+    } finally {
+      assembly.dispose();
+    }
+    return count;
+  };
+  assert.ok(triangles(1.5) > triangles(0.6) * 1.2);
+});
+
+test('new haircut styles produce distinct procedural structures', () => {
+  const cases: Array<[HairStyleId, string]> = [
+    ['long_straight', 'Long_Layered_Fibers'],
+    ['lob', 'Long_Layered_Fibers'],
+    ['shag', 'Long_Layered_Fibers'],
+    ['wolf_cut', 'Pixie_Layered_Locks'],
+    ['buzz_cut', 'Buzz_Stubble'],
+    ['quiff', 'Quiff_Clumps'],
+    ['fauxhawk', 'Fauxhawk_Crest'],
+    ['cornrows', 'Cornrow_Braids'],
+    ['locs', 'LowPoly_Locs'],
+  ];
+  for (const [style, meshName] of cases) {
+    const config = structuredClone(DEFAULT_CHARACTER_CONFIG);
+    config.hair.style = style;
+    config.accessories.headwear = 'none';
+    const assembly = new ModularCharacterAssembly(config, false);
+    try {
+      assert.ok(assembly.rig.root.getObjectByName(meshName), `${style}: missing ${meshName}`);
+    } finally {
+      assembly.dispose();
+    }
+  }
+});
+
+test('headwear fit envelope keeps crowns above voluminous hair', () => {
   // Headwear fit envelope sanity check: crown elevates cleanly over curly_afro
   const cfgAfroCrown = structuredClone(DEFAULT_CHARACTER_CONFIG);
   cfgAfroCrown.hair.style = 'curly_afro';
@@ -324,4 +435,36 @@ test('all hairstyles, bangs, and headwear combinations build cleanly and determi
   assert.ok(envAfro.topY > envBald.topY + 0.04, 'Afro crown envelope must sit clearly above bald crown');
   assert.equal(getHeadwearHairFit('helmet').suppressAllHair, true);
   assert.equal(getHeadwearHairFit('beanie').suppressTopLocks, true);
+});
+
+test('headwear hides covered upper crown hair while keeping visible lower hair and bangs', () => {
+  const cfg = structuredClone(DEFAULT_CHARACTER_CONFIG);
+  cfg.hair.style = 'long_straight';
+  cfg.hair.bangs = 'curtain';
+  cfg.accessories.headwear = 'none';
+  const assembly = new ModularCharacterAssembly(cfg, false);
+  const countHairTris = () => {
+    const hair = assembly.rig.root.getObjectByName('Hair');
+    let tris = 0;
+    hair?.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry.index) {
+        tris += obj.geometry.index.count / 3;
+      }
+    });
+    return tris;
+  };
+  try {
+    const openTris = countHairTris();
+    for (const hat of ['cap', 'beanie', 'fedora'] as HeadwearId[]) {
+      const hCfg = structuredClone(cfg);
+      hCfg.accessories.headwear = hat;
+      assembly.syncConfig(hCfg, false);
+      const hatTris = countHairTris();
+      assert.ok(hatTris > 0 && hatTris < openTris, `${hat}: expected covered crown stripped (${hatTris} < ${openTris})`);
+      assert.ok(assembly.rig.root.getObjectByName('Bangs_Cards'), `${hat}: bangs below brim must stay visible`);
+      assert.ok(assembly.rig.root.getObjectByName('Long_Layered_Fibers'), `${hat}: long hair below brim must stay visible`);
+    }
+  } finally {
+    assembly.dispose();
+  }
 });

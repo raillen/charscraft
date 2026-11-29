@@ -135,8 +135,8 @@ test('createSculptedHeadGeometry and createSculptedHairCapGeometry reconcile UV 
     gender: 'feminine',
   });
   assertValidBufferGeometry(headGeo, 'createSculptedHeadGeometry');
-  const widthSegs = Math.max(24, Math.round(28 * 1.25));
-  const heightSegs = Math.max(18, Math.round(22 * 1.25));
+  const widthSegs = Math.max(28, Math.round(32 * 1.25));
+  const heightSegs = Math.max(22, Math.round(26 * 1.25));
   assertSeamNormalsMatch(headGeo, heightSegs + 1, widthSegs, 'createSculptedHeadGeometry');
 
   const capSegs = 28;

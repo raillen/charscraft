@@ -14,6 +14,7 @@ import {
   FabricPatternId,
   FacewearId,
   HairStyleId,
+  HairTextureType,
   HandAccessoryId,
   HeadwearId,
   MouthStyle,
@@ -29,6 +30,7 @@ export interface CatalogOption<T extends string = string> {
   id: T;
   label: string;
   description?: string;
+  disabled?: boolean;
 }
 
 export interface AssetCategoryMeta {
@@ -57,6 +59,7 @@ export const ART_STYLES: Array<{
   defaultShader: ShaderId;
   defaultTexRes: 64 | 128 | 256 | 512;
   defaultFilter: 'nearest' | 'linear';
+  available: boolean;
 }> = [
   {
     id: 'highpoly',
@@ -66,6 +69,7 @@ export const ART_STYLES: Array<{
     defaultShader: 'hand_painted',
     defaultTexRes: 512,
     defaultFilter: 'linear',
+    available: true,
   },
   {
     id: 'voxel',
@@ -75,12 +79,46 @@ export const ART_STYLES: Array<{
     defaultShader: 'standard',
     defaultTexRes: 64,
     defaultFilter: 'nearest',
+    available: false,
   },
 ];
 
+export function isArtStyleAvailable(id: ArtStyleId): boolean {
+  return ART_STYLES.find((style) => style.id === id)?.available ?? false;
+}
+
+export const HAIR_TEXTURE_CONTROLS: Record<
+  HairTextureType,
+  { waveAmount: number; curlAmount: number }
+> = {
+  straight: { waveAmount: 0.0, curlAmount: 0.0 },
+  wavy: { waveAmount: 0.62, curlAmount: 0.04 },
+  curly: { waveAmount: 0.18, curlAmount: 0.76 },
+  coily: { waveAmount: 0.04, curlAmount: 1.0 },
+};
+
+export const HAIR_STYLE_TEXTURE_PRESETS: Partial<
+  Record<HairStyleId, { texture: HairTextureType; waveAmount: number; curlAmount: number }>
+> = {
+  long_straight: { texture: 'straight', waveAmount: 0.0, curlAmount: 0.0 },
+  long_curly: { texture: 'curly', waveAmount: 0.18, curlAmount: 0.76 },
+  lob: { texture: 'straight', waveAmount: 0.05, curlAmount: 0.0 },
+  shag: { texture: 'wavy', waveAmount: 0.45, curlAmount: 0.08 },
+  wolf_cut: { texture: 'wavy', waveAmount: 0.55, curlAmount: 0.12 },
+  buzz_cut: { texture: 'coily', waveAmount: 0.0, curlAmount: 0.18 },
+  quiff: { texture: 'straight', waveAmount: 0.08, curlAmount: 0.0 },
+  fauxhawk: { texture: 'straight', waveAmount: 0.12, curlAmount: 0.0 },
+  cornrows: { texture: 'coily', waveAmount: 0.0, curlAmount: 0.12 },
+  locs: { texture: 'coily', waveAmount: 0.0, curlAmount: 0.16 },
+  short_curly: { texture: 'coily', waveAmount: 0.04, curlAmount: 1.0 },
+  wavy_shoulder: { texture: 'wavy', waveAmount: 0.62, curlAmount: 0.04 },
+  pixie: { texture: 'straight', waveAmount: 0.08, curlAmount: 0.0 },
+  single_braid: { texture: 'wavy', waveAmount: 0.2, curlAmount: 0.0 },
+};
+
 export const GENDER_ITEM_POOLS = {
   feminine: {
-    hair: ['long_straight', 'wavy_shoulder', 'bob', 'ponytail', 'high_bun', 'twin_buns', 'braids', 'curly_afro', 'side_part'] as const,
+    hair: ['long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'short_curly', 'bob', 'ponytail', 'single_braid', 'high_bun', 'space_buns', 'half_updo', 'braids', 'cornrows', 'locs', 'curly_afro', 'pixie', 'side_part'] as const,
     bangs: ['curtain', 'side_swept', 'straight', 'none'] as const,
     top: ['tunic', 'sweater', 'jacket', 'tshirt', 'shirt', 'hoodie', 'coat', 'tank', 'vest', 'overall_top'] as const,
     bottom: ['skirt_short', 'skirt_long', 'dress_skirt', 'jeans', 'pants', 'shorts', 'joggers'] as const,
@@ -92,11 +130,11 @@ export const GENDER_ITEM_POOLS = {
     hands: ['none', 'bracelets', 'gloves', 'watch'] as const,
     earrings: ['studs', 'hoops', 'drops', 'none'] as const,
     belt: ['sash', 'classic', 'none'] as const,
-    makeup: ['blush', 'eyeliner', 'lipstick', 'none'] as const,
+    makeup: ['blush', 'eyeliner', 'lipstick', 'glitter', 'star_eye', 'none'] as const,
     facialHair: ['none'] as const,
   },
   masculine: {
-    hair: ['short_crop', 'side_part', 'spiky', 'undercut', 'pompadour', 'mohawk', 'curly_afro', 'bald'] as const,
+    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'spiky', 'undercut', 'pompadour', 'mohawk', 'cornrows', 'locs', 'curly_afro', 'bald'] as const,
     bangs: ['none', 'side_swept', 'spiky', 'straight'] as const,
     top: ['jacket', 'hoodie', 'tshirt', 'shirt', 'coat', 'vest', 'sweater', 'sport_jersey', 'tunic', 'armor_chest', 'overall_top', 'tank'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
@@ -108,11 +146,11 @@ export const GENDER_ITEM_POOLS = {
     hands: ['none', 'watch', 'gloves', 'fingerless'] as const,
     earrings: ['none', 'none', 'none', 'studs'] as const,
     belt: ['classic', 'utility', 'none'] as const,
-    makeup: ['none', 'none', 'none', 'warrior_paint'] as const,
-    facialHair: ['none', 'none', 'stubble', 'mustache', 'goatee', 'full_beard', 'handlebar'] as const,
+    makeup: ['none', 'none', 'warrior_paint', 'half_mask'] as const,
+    facialHair: ['none', 'none', 'stubble', 'mustache', 'goatee', 'full_beard', 'handlebar', 'soul_patch', 'chinstrap', 'van_dyke', 'sideburns'] as const,
   },
   neutral: {
-    hair: ['short_crop', 'side_part', 'bob', 'wavy_shoulder', 'curly_afro', 'ponytail', 'undercut', 'spiky'] as const,
+    hair: ['short_crop', 'buzz_cut', 'short_curly', 'side_part', 'pixie', 'quiff', 'fauxhawk', 'bob', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'long_curly', 'curly_afro', 'ponytail', 'cornrows', 'locs', 'undercut', 'spiky'] as const,
     bangs: ['none', 'side_swept', 'curtain', 'straight'] as const,
     top: ['tshirt', 'hoodie', 'jacket', 'sweater', 'shirt', 'tunic', 'coat', 'vest', 'sport_jersey', 'overall_top'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
@@ -278,6 +316,20 @@ export const HAIR_OPTIONS: CatalogOption<HairStyleId>[] = [
   { id: 'spiky', label: 'Espetado' },
   { id: 'bob', label: 'Chanel / Bob' },
   { id: 'long_straight', label: 'Longo Liso' },
+  { id: 'long_curly', label: 'Longo Cacheado' },
+  { id: 'lob', label: 'Lob / Ombro' },
+  { id: 'shag', label: 'Shag Repicado' },
+  { id: 'wolf_cut', label: 'Wolf Cut' },
+  { id: 'buzz_cut', label: 'Buzz Cut' },
+  { id: 'quiff', label: 'Quiff' },
+  { id: 'fauxhawk', label: 'Fauxhawk' },
+  { id: 'cornrows', label: 'Cornrows' },
+  { id: 'locs', label: 'Locs / Dreadlocks' },
+  { id: 'space_buns', label: 'Space Buns' },
+  { id: 'half_updo', label: 'Half Updo' },
+  { id: 'short_curly', label: 'Curto Cacheado' },
+  { id: 'single_braid', label: 'Trança Única' },
+  { id: 'pixie', label: 'Pixie' },
   { id: 'wavy_shoulder', label: 'Ondulado Médio' },
   { id: 'curly_afro', label: 'Black Power / Afro' },
   { id: 'ponytail', label: 'Rabo de Cavalo' },
@@ -486,15 +538,25 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     jawWidth: 0.96,
     chinLength: 0.98,
     cheekFullness: 0.38,
+    cheekbone: 0.45,
+    faceDepth: 1.0,
+    browProminence: 0.45,
+    eyeSocketDepth: 0.5,
+    philtrum: 0.45,
     noseStyle: 'straight',
     noseSize: 0.96,
     earStyle: 'normal',
     earSize: 0.96,
+    earTilt: 0,
+    earForward: 0,
   },
   face: {
     freckles: 0.12,
+    freckleDensity: 1.0,
     scar: 'none',
+    scarIntensity: 0.7,
     makeup: 'none',
+    makeupIntensity: 0.7,
     makeupColor: '#E58A7E',
     facialHair: 'none',
     facialHairColor: '#4A2C1D',
@@ -507,12 +569,22 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     eyeSpacing: 1.0,
     eyeHeight: 0.0,
     eyeRotation: 0,
+    irisSize: 1.0,
+    pupilSize: 1.0,
+    eyeRoundness: 1.0,
+    lashLength: 0.45,
+    blinkSpeed: 1.0,
+    blinkAmount: 0.9,
     eyebrowStyle: 'natural',
     eyebrowColor: '#3E2519',
     eyebrowThickness: 1.05,
+    eyebrowArch: 0.45,
+    eyebrowLength: 1.0,
     mouthStyle: 'smile',
     mouthScale: 1.0,
+    mouthWidth: 1.0,
     mouthHeight: 0.0,
+    lipFullness: 0.45,
     lipColor: '#C46C5E',
     expression: 'happy',
   },
@@ -523,6 +595,13 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     sidePart: 0.35,
     length: 1.0,
     volume: 1.04,
+    waveAmount: 0.62,
+    curlAmount: 0.04,
+    strandThickness: 1.0,
+    strandDensity: 1.0,
+    bangsLength: 0.62,
+    bangsSweep: 0.35,
+    flyaways: 0.25,
     primaryColor: '#3E2417',
     secondaryColor: '#6B402A',
     highlights: 0.4,
@@ -608,7 +687,7 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     pose: 'neutral',
     animation: 'idle',
     animationSpeed: 1.0,
-    isPlaying: false,
+    isPlaying: true,
     showSkeleton: false,
     customJoints: { ...DEFAULT_CUSTOM_JOINTS },
   },

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkSimple, Copy, Trash, UploadSimple } from '@phosphor-icons/react';
-import { ART_STYLES, BUILTIN_PRESETS, COLOR_PALETTES } from '../../../core/catalog';
+import { ART_STYLES, BUILTIN_PRESETS, COLOR_PALETTES, isArtStyleAvailable } from '../../../core/catalog';
 import { resolveCharacterDna } from '../../../core/prng';
 import { CharacterPreset } from '../../../types/character';
 import { PresetsSectionProps } from '../types';
@@ -151,22 +151,31 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
           Presets predefinidos
         </span>
         <div className="grid grid-cols-2 gap-1.5">
-          {BUILTIN_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => onApplyPreset(preset)}
-              title={preset.description}
-              className="p-2 rounded border border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23] hover:border-[#2563EB] text-left transition-colors"
-            >
-              <div className="text-[11px] font-semibold text-[#181A1F] dark:text-[#F1F3F5] truncate">
-                {preset.name}
-              </div>
-              <div className="text-[10px] text-[#64748B] dark:text-[#8A94A6] truncate">
-                {ART_STYLES.find((style) => style.id === preset.artStyle)?.shortLabel}
-              </div>
-            </button>
-          ))}
+          {BUILTIN_PRESETS.map((preset) => {
+            const disabled = !isArtStyleAvailable(preset.artStyle);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={disabled}
+                aria-disabled={disabled || undefined}
+                onClick={() => onApplyPreset(preset)}
+                title={disabled ? `${preset.description} — indisponível no momento` : preset.description}
+                className={`p-2 rounded border text-left transition-colors ${
+                  disabled
+                    ? 'border-dashed border-[#D7DCE3] dark:border-[#303744] bg-[#F7F8FA] dark:bg-[#151920] text-[#94A3B8] dark:text-[#64748B] cursor-not-allowed opacity-70'
+                    : 'border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23] hover:border-[#2563EB]'
+                }`}
+              >
+                <div className="text-[11px] font-semibold text-[#181A1F] dark:text-[#F1F3F5] truncate">
+                  {preset.name}
+                </div>
+                <div className="text-[10px] text-[#64748B] dark:text-[#8A94A6] truncate">
+                  {ART_STYLES.find((style) => style.id === preset.artStyle)?.shortLabel}
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -225,28 +234,38 @@ const CustomPresetList: React.FC<CustomPresetListProps> = ({ presets, onApply, o
 
   return (
     <div className="space-y-1 pt-1">
-      {presets.map((preset: CharacterPreset) => (
-        <div
-          key={preset.id}
-          className="flex items-center justify-between gap-1 px-2 py-1 rounded border border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23]"
-        >
-          <button
-            type="button"
-            onClick={() => onApply(preset)}
-            className="flex-1 text-left text-[11px] font-medium text-[#181A1F] dark:text-[#F1F3F5] hover:text-[#2563EB] truncate"
+      {presets.map((preset: CharacterPreset) => {
+        const disabled = !isArtStyleAvailable(preset.config.artStyle);
+        return (
+          <div
+            key={preset.id}
+            className="flex items-center justify-between gap-1 px-2 py-1 rounded border border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23]"
           >
-            {preset.name}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(preset.id)}
-            aria-label={`Excluir preset ${preset.name}`}
-            className="p-1 text-[#8A94A6] hover:text-[#DC2626] transition-colors"
-          >
-            <Trash size={12} />
-          </button>
-        </div>
-      ))}
+            <button
+              type="button"
+              disabled={disabled}
+              aria-disabled={disabled || undefined}
+              onClick={() => onApply(preset)}
+              title={disabled ? 'Preset Voxel preservado, mas indisponível no momento' : preset.name}
+              className={`flex-1 text-left text-[11px] font-medium truncate ${
+                disabled
+                  ? 'text-[#94A3B8] dark:text-[#64748B] cursor-not-allowed'
+                  : 'text-[#181A1F] dark:text-[#F1F3F5] hover:text-[#2563EB]'
+              }`}
+            >
+              {preset.name}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(preset.id)}
+              aria-label={`Excluir preset ${preset.name}`}
+              className="p-1 text-[#8A94A6] hover:text-[#DC2626] transition-colors"
+            >
+              <Trash size={12} />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 };

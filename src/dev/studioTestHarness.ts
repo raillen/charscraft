@@ -1,4 +1,10 @@
-import { BUILTIN_PRESETS, DEFAULT_CHARACTER_CONFIG, DEFAULT_CUSTOM_JOINTS } from '../core/catalog';
+import {
+  BUILTIN_PRESETS,
+  DEFAULT_CHARACTER_CONFIG,
+  DEFAULT_CUSTOM_JOINTS,
+  HAIR_STYLE_TEXTURE_PRESETS,
+  HAIR_TEXTURE_CONTROLS,
+} from '../core/catalog';
 import { enforceCompatibility, randomizeCharacter } from '../core/prng';
 import { StudioViewportEngine } from '../engine/viewportEngine';
 import {
@@ -22,6 +28,11 @@ export interface RandomBatchOptions {
   backStyle?: CharacterConfig['accessories']['back'];
   headwearStyle?: CharacterConfig['accessories']['headwear'];
   beltStyle?: CharacterConfig['accessories']['belt'];
+  hairStyle?: CharacterConfig['hair']['style'];
+  hairTexture?: CharacterConfig['hair']['texture'];
+  waveAmount?: number;
+  curlAmount?: number;
+  strandDensity?: number;
 }
 
 export interface StudioTestHarness {
@@ -54,6 +65,7 @@ export interface StudioTestHarness {
   ): ReturnType<StudioViewportEngine['benchmarkBuildAndRender']> | null;
   setPoseCase(caseId: PoseCaseId): { caseId: PoseCaseId; animTime: number };
   setAnimTime(timeSec: number): { animTime: number };
+  previewBlink(timeSec: number): { animTime: number };
   randomBatch(options?: RandomBatchOptions): Array<{
     seed: string;
     stats: ModelStats;
@@ -186,6 +198,10 @@ export function createStudioTestHarness(context: HarnessContext): StudioTestHarn
       context.getEngine()?.setAnimTimeImmediate(timeSec);
       return { animTime: timeSec };
     },
+    previewBlink: (timeSec) => {
+      context.getEngine()?.previewBlink(timeSec);
+      return { animTime: timeSec };
+    },
     randomBatch: (options = {}) => {
       const count = Math.max(1, Math.min(50, Math.floor(options.count ?? 12)));
       const prefix = options.seedPrefix ?? 'RANDOM-QC';
@@ -199,6 +215,18 @@ export function createStudioTestHarness(context: HarnessContext): StudioTestHarn
         if (options.backStyle) next.accessories.back = options.backStyle;
         if (options.headwearStyle) next.accessories.headwear = options.headwearStyle;
         if (options.beltStyle) next.accessories.belt = options.beltStyle;
+        if (options.hairStyle) {
+          next.hair.style = options.hairStyle;
+          const preset = HAIR_STYLE_TEXTURE_PRESETS[options.hairStyle];
+          if (preset) Object.assign(next.hair, preset);
+        }
+        if (options.hairTexture) {
+          next.hair.texture = options.hairTexture;
+          Object.assign(next.hair, HAIR_TEXTURE_CONTROLS[options.hairTexture]);
+        }
+        if (options.waveAmount !== undefined) next.hair.waveAmount = options.waveAmount;
+        if (options.curlAmount !== undefined) next.hair.curlAmount = options.curlAmount;
+        if (options.strandDensity !== undefined) next.hair.strandDensity = options.strandDensity;
         const result = loadConfig(next, options.camera ?? 'threeQuarter');
         if (!result) continue;
         if (options.poseCase) setPoseCase(options.poseCase);

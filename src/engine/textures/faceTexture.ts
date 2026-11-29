@@ -151,7 +151,7 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
     // Blush / makeup
     if (face.makeup === 'blush' || body.gender === 'feminine') {
       ctx.save();
-      ctx.globalAlpha = face.makeup === 'blush' ? 0.34 : 0.15;
+      ctx.globalAlpha = (face.makeup === 'blush' ? 0.34 : 0.15) * face.makeupIntensity;
       const blushColor = face.makeup === 'blush' ? face.makeupColor : '#E58A7E';
       for (const side of [-1, 1] as const) {
         const bx = cx + side * cheekOffsetX;
@@ -166,6 +166,8 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       ctx.restore();
     }
 
+    ctx.save();
+    ctx.globalAlpha = face.makeupIntensity;
     if (face.makeup === 'warrior_paint') {
       ctx.fillStyle = face.makeupColor;
       const bw = cheekOffsetX * 0.62;
@@ -183,12 +185,43 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       ctx.moveTo(cx + cheekOffsetX * 1.15, cheekY - s * 0.01);
       ctx.lineTo(cx + cheekOffsetX * 0.62, cheekY + s * 0.04);
       ctx.stroke();
-    } else if (face.makeup === 'star_cheek') {
+    } else if (face.makeup === 'star_cheek' || face.makeup === 'star_eye') {
+      ctx.fillStyle = face.makeupColor;
+      const star = (x: number, y: number, radius: number) => {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rr = i % 2 === 0 ? radius : radius * 0.42;
+          const px = x + Math.cos(angle) * rr;
+          const py = y + Math.sin(angle) * rr;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      };
+      if (face.makeup === 'star_cheek') star(cx + cheekOffsetX * 0.92, cheekY + s * 0.01, s * 0.022);
+      else star(cx + eyeSpanPx * 0.82, eyeMidY - eyeR * 0.18, s * 0.018);
+    } else if (face.makeup === 'glitter') {
+      ctx.fillStyle = face.makeupColor;
+      for (let i = 0; i < 26; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const x = cx + side * cheekOffsetX * (0.55 + ((i * 37) % 10) / 22);
+        const y = cheekY + (((i * 53) % 13) / 13 - 0.5) * s * 0.075;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1, s * (0.0025 + (i % 3) * 0.0015)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (face.makeup === 'half_mask') {
       ctx.fillStyle = face.makeupColor;
       ctx.beginPath();
-      ctx.arc(cx + cheekOffsetX * 0.92, cheekY + s * 0.01, Math.max(2, s * 0.015), 0, Math.PI * 2);
+      ctx.moveTo(cx, eyeMidY - eyeR * 1.25);
+      ctx.quadraticCurveTo(cx + eyeSpanPx * 1.25, eyeMidY - eyeR, cx + eyeSpanPx * 1.05, cheekY + s * 0.035);
+      ctx.quadraticCurveTo(cx + eyeSpanPx * 0.35, cheekY + s * 0.08, cx, cheekY + s * 0.045);
+      ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
 
     // Freckles anchored across cheek & nasal bridge landmarks
     if (face.freckles > 0.05) {
@@ -196,19 +229,13 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       ctx.fillStyle = shiftHex(body.skinColor, -0.26);
       ctx.globalAlpha = 0.24 + face.freckles * 0.48;
       const dotR = Math.max(1, s * 0.0048);
-      const offsets = [
-        [-0.85, -0.02],
-        [-0.64, 0.012],
-        [-0.98, 0.018],
-        [-0.48, -0.012],
-        [0.85, -0.02],
-        [0.64, 0.012],
-        [0.98, 0.018],
-        [0.48, -0.012],
-      ];
-      for (const [ox, oy] of offsets) {
+      const freckleCount = Math.max(4, Math.round(8 * face.freckleDensity));
+      for (let i = 0; i < freckleCount; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const ox = side * (0.46 + ((i * 17) % 10) / 18);
+        const oy = (((i * 29) % 11) / 11 - 0.5) * 0.055;
         ctx.beginPath();
-        ctx.arc(cx + ox * cheekOffsetX, cheekY + oy * s, dotR, 0, Math.PI * 2);
+        ctx.arc(cx + ox * cheekOffsetX, cheekY + oy * s, dotR * (0.7 + (i % 3) * 0.18), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -237,8 +264,9 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
     // Scars anchored to eye / cheek / noseBridge / chin landmarks
     if (face.scar !== 'none') {
       ctx.save();
-      ctx.strokeStyle = shiftHex(body.skinColor, -0.26);
-      ctx.lineWidth = Math.max(1.5, s * 0.007);
+      ctx.strokeStyle = shiftHex(body.skinColor, -0.3);
+      ctx.globalAlpha = 0.35 + face.scarIntensity * 0.6;
+      ctx.lineWidth = Math.max(1.2, s * (0.004 + face.scarIntensity * 0.004));
       ctx.lineCap = 'round';
       ctx.beginPath();
       if (face.scar === 'eye_slash') {
@@ -256,6 +284,21 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       } else if (face.scar === 'chin_nick') {
         ctx.moveTo(chinX - eyeR * 0.42, chinY - eyeR * 0.55);
         ctx.lineTo(chinX + eyeR * 0.46, chinY - eyeR * 0.15);
+      } else if (face.scar === 'diagonal') {
+        ctx.moveTo(cx - cheekOffsetX * 1.05, leftBrowY + eyeR * 0.1);
+        ctx.lineTo(cx + cheekOffsetX * 0.95, chinY - eyeR * 0.35);
+      } else if (face.scar === 'vertical') {
+        ctx.moveTo(cx + cheekOffsetX * 0.55, leftBrowY);
+        ctx.lineTo(cx + cheekOffsetX * 0.42, cheekY + eyeR * 0.8);
+      } else if (face.scar === 'lip_cut') {
+        ctx.moveTo(cx - eyeR * 0.2, mouthY - eyeR * 0.18);
+        ctx.lineTo(cx + eyeR * 0.32, mouthY + eyeR * 0.24);
+      } else if (face.scar === 'temple') {
+        ctx.moveTo(cx + eyeSpanPx * 1.12, leftBrowY - eyeR * 0.35);
+        ctx.lineTo(cx + eyeSpanPx * 0.92, leftBrowY + eyeR * 0.5);
+      } else if (face.scar === 'cleft') {
+        ctx.moveTo(chinX, chinY - eyeR * 0.15);
+        ctx.quadraticCurveTo(chinX + eyeR * 0.12, chinY, chinX, chinY + eyeR * 0.2);
       }
       ctx.stroke();
       ctx.restore();
@@ -274,7 +317,23 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
         ctx.save();
         ctx.translate(ex, ey);
         ctx.rotate(side * rotRad);
-        drawEyeFeature(ctx, eyes.eyeStyle, 0, 0, eyeR, eyes.eyeColor, side, pixelMode, feminineLashes);
+        drawEyeFeature(
+          ctx,
+          eyes.eyeStyle,
+          0,
+          0,
+          eyeR,
+          eyes.eyeColor,
+          side,
+          pixelMode,
+          feminineLashes,
+          {
+            irisSize: eyes.irisSize,
+            pupilSize: eyes.pupilSize,
+            eyeRoundness: eyes.eyeRoundness,
+            lashLength: eyes.lashLength,
+          }
+        );
         ctx.restore();
       }
     }
@@ -299,7 +358,9 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
           eyes.eyebrowThickness,
           eyes.eyebrowColor,
           side,
-          pixelMode
+          pixelMode,
+          eyes.eyebrowArch,
+          eyes.eyebrowLength
         );
         ctx.restore();
       }
@@ -310,7 +371,7 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       const [lmx] = isVoxel ? [mouthX + faceWidthSpan * 0.11 * eyes.mouthScale] : uvToPx(landmarks.leftMouthCorner.uv);
       const [rmx] = isVoxel ? [mouthX - faceWidthSpan * 0.11 * eyes.mouthScale] : uvToPx(landmarks.rightMouthCorner.uv);
       const mouthW = isVoxel
-        ? faceWidthSpan * 0.215 * eyes.mouthScale
+        ? faceWidthSpan * 0.215 * eyes.mouthScale * eyes.mouthWidth
         : Math.max(s * 0.045, Math.abs(lmx - rmx) * 1.05);
 
       drawMouthFeature(
@@ -321,7 +382,8 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
         mouthW,
         face.makeup === 'lipstick' ? face.makeupColor : eyes.lipColor,
         pixelMode,
-        body.gender === 'feminine' || face.makeup === 'lipstick'
+        body.gender === 'feminine' || face.makeup === 'lipstick',
+        eyes.lipFullness
       );
     }
   });

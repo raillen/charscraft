@@ -18,9 +18,9 @@ export type PostureType = 'upright' | 'heroic' | 'relaxed' | 'slouched';
 export type HeadShape = 'oval' | 'round' | 'square' | 'diamond' | 'heart' | 'blocky';
 export type NoseStyle = 'button' | 'straight' | 'pointed' | 'wide' | 'flat' | 'none';
 export type EarStyle = 'normal' | 'round' | 'pointed' | 'large' | 'minimal';
-export type FacialHairStyle = 'none' | 'stubble' | 'mustache' | 'goatee' | 'full_beard' | 'long_beard' | 'handlebar';
-export type MakeupStyle = 'none' | 'blush' | 'eyeliner' | 'lipstick' | 'warrior_paint' | 'cyber_lines' | 'star_cheek';
-export type ScarStyle = 'none' | 'eye_slash' | 'cheek_cross' | 'nose_bridge' | 'chin_nick';
+export type FacialHairStyle = 'none' | 'stubble' | 'mustache' | 'goatee' | 'full_beard' | 'long_beard' | 'handlebar' | 'soul_patch' | 'chinstrap' | 'van_dyke' | 'sideburns';
+export type MakeupStyle = 'none' | 'blush' | 'eyeliner' | 'lipstick' | 'warrior_paint' | 'cyber_lines' | 'star_cheek' | 'glitter' | 'star_eye' | 'half_mask';
+export type ScarStyle = 'none' | 'eye_slash' | 'cheek_cross' | 'nose_bridge' | 'chin_nick' | 'diagonal' | 'vertical' | 'lip_cut' | 'temple' | 'cleft';
 
 export type EyeStyle = 'expressive' | 'minimal' | 'large_cartoon' | 'anime' | 'pixel' | 'half_closed' | 'button' | 'determined';
 export type EyebrowStyle = 'natural' | 'arched' | 'thick' | 'thin' | 'angry' | 'worried' | 'pixel';
@@ -35,6 +35,20 @@ export type HairStyleId =
   | 'side_part'
   | 'bob'
   | 'long_straight'
+  | 'long_curly'
+  | 'lob'
+  | 'shag'
+  | 'wolf_cut'
+  | 'buzz_cut'
+  | 'quiff'
+  | 'fauxhawk'
+  | 'cornrows'
+  | 'locs'
+  | 'space_buns'
+  | 'half_updo'
+  | 'short_curly'
+  | 'single_braid'
+  | 'pixie'
   | 'wavy_shoulder'
   | 'curly_afro'
   | 'ponytail'
@@ -46,7 +60,7 @@ export type HairStyleId =
   | 'undercut';
 
 export type HairTextureType = 'straight' | 'wavy' | 'curly' | 'coily';
-export type BangsStyle = 'none' | 'straight' | 'side_swept' | 'curtain' | 'spiky';
+export type BangsStyle = 'none' | 'straight' | 'side_swept' | 'curtain' | 'spiky' | 'blunt' | 'micro' | 'parted' | 'wispy';
 
 export type TopStyleId =
   | 'tshirt'
@@ -170,16 +184,26 @@ export interface HeadParams {
   jawWidth: number; // 0.7 - 1.25
   chinLength: number; // 0.75 - 1.25
   cheekFullness: number; // 0 - 1
+  cheekbone: number; // 0 - 1
+  faceDepth: number; // 0.85 - 1.15
+  browProminence: number; // 0 - 1
+  eyeSocketDepth: number; // 0 - 1
+  philtrum: number; // 0 - 1
   noseStyle: NoseStyle;
   noseSize: number; // 0.6 - 1.4
   earStyle: EarStyle;
   earSize: number; // 0.6 - 1.4
+  earTilt: number; // -15 - 15 deg
+  earForward: number; // -1 - 1
 }
 
 export interface FaceDetailsParams {
   freckles: number; // 0 - 1
+  freckleDensity: number; // 0.4 - 1.6
   scar: ScarStyle;
+  scarIntensity: number; // 0 - 1
   makeup: MakeupStyle;
+  makeupIntensity: number; // 0 - 1
   makeupColor: string;
   facialHair: FacialHairStyle;
   facialHairColor: string;
@@ -193,12 +217,22 @@ export interface EyesAndExpressionParams {
   eyeSpacing: number; // 0.75 - 1.3
   eyeHeight: number; // -0.15 - 0.15
   eyeRotation: number; // -20 - 20 deg
+  irisSize: number; // 0.6 - 1.4
+  pupilSize: number; // 0.6 - 1.3
+  eyeRoundness: number; // 0.7 - 1.3
+  lashLength: number; // 0 - 1
+  blinkSpeed: number; // 0.5 - 2
+  blinkAmount: number; // 0 - 1
   eyebrowStyle: EyebrowStyle;
   eyebrowColor: string;
   eyebrowThickness: number; // 0.6 - 1.5
+  eyebrowArch: number; // 0 - 1
+  eyebrowLength: number; // 0.8 - 1.2
   mouthStyle: MouthStyle;
   mouthScale: number; // 0.65 - 1.4
+  mouthWidth: number; // 0.8 - 1.2
   mouthHeight: number; // -0.15 - 0.15
+  lipFullness: number; // 0 - 1
   lipColor: string;
   expression: FaceExpression;
 }
@@ -210,6 +244,13 @@ export interface HairParams {
   sidePart: number; // -1 to 1
   length: number; // 0.6 - 1.4
   volume: number; // 0.7 - 1.4
+  waveAmount: number; // 0 - 1
+  curlAmount: number; // 0 - 1
+  strandThickness: number; // 0.6 - 1.5
+  strandDensity: number; // 0.6 - 1.5
+  bangsLength: number; // 0 - 1
+  bangsSweep: number; // -1 - 1
+  flyaways: number; // 0 - 1
   primaryColor: string;
   secondaryColor: string;
   highlights: number; // 0 - 1

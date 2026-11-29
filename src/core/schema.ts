@@ -12,6 +12,7 @@ import {
   DEFAULT_CUSTOM_JOINTS,
   DEFAULT_SHORTCUTS,
   DEFAULT_VIEWPORT_SETTINGS,
+  HAIR_TEXTURE_CONTROLS,
 } from './catalog';
 import { enforceCompatibility } from './prng';
 
@@ -98,6 +99,13 @@ export function mergeCharacterConfig(value: unknown): CharacterConfig {
     return structuredClone(DEFAULT_CHARACTER_CONFIG);
   }
 
+  const hair = mergeSection(DEFAULT_CHARACTER_CONFIG.hair, partial.hair);
+  if (isPlainObject(partial.hair)) {
+    const controls = HAIR_TEXTURE_CONTROLS[hair.texture];
+    if (!('waveAmount' in partial.hair)) hair.waveAmount = controls.waveAmount;
+    if (!('curlAmount' in partial.hair)) hair.curlAmount = controls.curlAmount;
+  }
+
   const merged: CharacterConfig = {
     ...DEFAULT_CHARACTER_CONFIG,
     seed: typeof partial.seed === 'string' && partial.seed.trim() ? partial.seed : DEFAULT_CHARACTER_CONFIG.seed,
@@ -107,7 +115,7 @@ export function mergeCharacterConfig(value: unknown): CharacterConfig {
     head: mergeSection(DEFAULT_CHARACTER_CONFIG.head, partial.head),
     face: mergeSection(DEFAULT_CHARACTER_CONFIG.face, partial.face),
     eyes: mergeSection(DEFAULT_CHARACTER_CONFIG.eyes, partial.eyes),
-    hair: mergeSection(DEFAULT_CHARACTER_CONFIG.hair, partial.hair),
+    hair,
     top: mergeSection(DEFAULT_CHARACTER_CONFIG.top, partial.top),
     bottom: mergeSection(DEFAULT_CHARACTER_CONFIG.bottom, partial.bottom),
     footwear: mergeSection(DEFAULT_CHARACTER_CONFIG.footwear, partial.footwear),

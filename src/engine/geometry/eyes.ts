@@ -15,6 +15,10 @@ export function createStylizedEyeGroup(params: {
   upperLidDrop: number;
   upperLidTilt: number;
   lowerLidLift: number;
+  irisSize?: number;
+  pupilSize?: number;
+  eyeRoundness?: number;
+  lashLength?: number;
   scleraMat: THREE.Material;
   irisMat: THREE.Material;
   limbalMat: THREE.Material;
@@ -31,6 +35,10 @@ export function createStylizedEyeGroup(params: {
     upperLidDrop,
     upperLidTilt,
     lowerLidLift,
+    irisSize = 1,
+    pupilSize = 1,
+    eyeRoundness = 1,
+    lashLength = 0.45,
     scleraMat,
     irisMat,
     limbalMat,
@@ -91,7 +99,7 @@ export function createStylizedEyeGroup(params: {
       ? 0.84
       : eyeStyle === 'determined'
       ? 0.88
-      : 0.94);
+      : 0.94) * eyeRoundness;
   const rz = er * 0.38;
 
   // 1. Curved almond sclera dome nestled cleanly inside the orbital socket
@@ -104,13 +112,13 @@ export function createStylizedEyeGroup(params: {
 
   // 2. Appealing stylized iris & limbal ring (upper lid kisses top of iris — never startled bug-eyes!)
   const irisFrac =
-    eyeStyle === 'anime'
+    (eyeStyle === 'anime'
       ? 0.8
       : eyeStyle === 'large_cartoon'
       ? 0.78
       : eyeStyle === 'determined'
       ? 0.72
-      : 0.74;
+      : 0.74) * irisSize;
   const limbalGeo = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.38);
   limbalGeo.rotateX(Math.PI / 2);
   limbalGeo.scale(rx * irisFrac * 1.04, ry * irisFrac * 1.08, rz * 1.03);
@@ -130,7 +138,7 @@ export function createStylizedEyeGroup(params: {
   // 3. Deep pupil cap
   const pupilGeo = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.21);
   pupilGeo.rotateX(Math.PI / 2);
-  pupilGeo.scale(rx * irisFrac * 0.56, ry * irisFrac * 0.6, rz * 1.085);
+  pupilGeo.scale(rx * irisFrac * 0.56 * pupilSize, ry * irisFrac * 0.6 * pupilSize, rz * 1.085);
   const pupil = new THREE.Mesh(pupilGeo, pupilMat);
   pupil.position.set(0, ry * 0.01, rz * 0.036);
   pupil.userData.noOutline = true;
@@ -188,7 +196,8 @@ export function createStylizedEyeGroup(params: {
       rz * (feminineLashes ? 0.48 : 0.38)
     ),
   ];
-  const lashThick = er * (feminineLashes || eyeStyle === 'anime' ? 0.165 : 0.13);
+  const lashThick = er * (feminineLashes || eyeStyle === 'anime' ? 0.165 : 0.13) *
+    (0.45 + lashLength * 0.9);
   const upperLash = new THREE.Mesh(
     createHairLockGeometry(lashArchPts, lashThick, lashThick * 0.35, 'highpoly', 0.72, 0.5),
     lashMat
@@ -244,20 +253,23 @@ export function createLocalEyebrowGeometry(params: {
   eyebrowStyle: EyebrowStyle;
   width: number;
   thickness: number;
+  archAmount?: number;
+  lengthScale?: number;
   side: -1 | 1;
   style: ArtStyleId;
   polyDensity: number;
 }): THREE.BufferGeometry {
-  const { eyebrowStyle, width, thickness, side, style, polyDensity } = params;
-  const hw = width * 0.52;
-  const arch =
+  const { eyebrowStyle, width, thickness, archAmount = 0.45, lengthScale = 1, side, style, polyDensity } = params;
+  const hw = width * 0.52 * lengthScale;
+  const styleArch =
     eyebrowStyle === 'arched'
-      ? width * 0.16
+      ? 1.0
       : eyebrowStyle === 'angry'
-      ? width * 0.04
+      ? 0.25
       : eyebrowStyle === 'worried'
-      ? width * 0.06
-      : width * 0.095;
+      ? 0.35
+      : 0.55;
+  const arch = width * (0.04 + archAmount * 0.2) * styleArch;
   const thickMul =
     eyebrowStyle === 'thick' ? 1.38 : eyebrowStyle === 'thin' ? 0.62 : 1.0;
 

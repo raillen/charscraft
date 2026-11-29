@@ -133,6 +133,25 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
         {id === 'spiky' && <path d="M9 18L11 9L15 13L18 6L21 13L25 9L27 18Z" fill="currentColor" />}
         {id === 'bob' && <path d="M8 25C8 10 28 10 28 25L25 25C25 16 11 16 11 25Z" fill="currentColor" />}
         {id === 'long_straight' && <path d="M8 31C8 10 28 10 28 31L24.5 31C24.5 16 11.5 16 11.5 31Z" fill="currentColor" />}
+        {id === 'long_curly' && <path d="M8 30C6 25 10 22 8 17C6 12 11 9 14 11C17 7 22 8 23 11C28 9 31 14 28 18C30 23 26 25 28 30C24 27 22 29 20 26C18 29 15 27 14 25C12 28 9 27 8 30Z" fill="currentColor" />}
+        {id === 'short_curly' && <path d="M9 20C7 16 10 13 12 14C13 9 18 9 19 12C24 9 28 13 26 17C29 20 25 23 23 21C20 24 16 22 15 20C12 23 9 22 9 20Z" fill="currentColor" />}
+        {id === 'single_braid' && (
+          <>
+            <path d="M11 16C11 9 25 9 25 16Z" fill="currentColor" />
+            <line x1="18" y1="16" x2="18" y2="31" stroke="currentColor" strokeWidth="3" strokeDasharray="3 1.5" strokeLinecap="round" />
+          </>
+        )}
+        {id === 'pixie' && <path d="M9 19L11 11L15 14L18 7L22 13L27 10L27 19C22 15 14 14 9 19Z" fill="currentColor" />}
+        {id === 'lob' && <path d="M8 25C8 11 28 11 28 25L25 25C25 17 11 17 11 25Z" fill="currentColor" />}
+        {id === 'shag' && <path d="M8 24L10 14L13 17L15 9L19 15L23 10L26 17L29 23L25 21L22 26L18 22L14 27L11 22Z" fill="currentColor" />}
+        {id === 'wolf_cut' && <path d="M8 27L10 15L14 18L17 8L21 16L25 11L28 18L30 27L26 24L23 29L19 24L15 29L12 23Z" fill="currentColor" />}
+        {id === 'buzz_cut' && <path d="M10 18C10 11 26 11 26 18C22 15 14 15 10 18Z" fill="currentColor" fillOpacity="0.75" />}
+        {id === 'quiff' && <path d="M9 19C10 10 18 7 27 11C24 8 17 9 14 12C17 10 21 11 23 14C18 13 13 15 9 19Z" fill="currentColor" />}
+        {id === 'fauxhawk' && <path d="M10 20C10 13 14 11 18 11C22 11 26 13 26 20L22 17L18 20L14 17Z" fill="currentColor" />}
+        {id === 'cornrows' && <path d="M10 18C10 10 26 10 26 18Z" fill="currentColor" />}
+        {id === 'locs' && <path d="M10 18C10 10 26 10 26 18Z" fill="currentColor" />}
+        {id === 'space_buns' && <><circle cx="9" cy="8" r="4.5" fill="currentColor" /><circle cx="27" cy="8" r="4.5" fill="currentColor" /><path d="M10 19C10 12 26 12 26 19Z" fill="currentColor" /></>}
+        {id === 'half_updo' && <><circle cx="18" cy="8" r="4.5" fill="currentColor" /><path d="M9 28C9 12 27 12 27 28L24 28C24 17 12 17 12 28Z" fill="currentColor" /></>}
         {id === 'wavy_shoulder' && <path d="M7.5 28C8.5 10 27.5 10 28.5 28C26 26 24.5 28 24 25C23 16 13 16 12 25C11.5 28 9.5 26 7.5 28Z" fill="currentColor" />}
         {id === 'curly_afro' && (
           <>

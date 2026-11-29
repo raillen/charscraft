@@ -8,28 +8,99 @@ export interface ParallelTransportLockOptions {
   style: ArtStyleId;
   polyDensity: number;
   thicknessRatio?: number;
-  /** Initial outward skull normal at the root — anchors the ribbon's flat face cleanly against the head */
+  /** Initial outward skull normal at the root — anchors the ribbon's flat face cleanly against the head. */
   initialNormal?: THREE.Vector3;
-  /** Optional root embed taper (0 = full width at root, 0.4 = softly pinched root embedded into scalp) */
+  /** Root embed taper (0 = full width, 0.4 = softly pinched root embedded into scalp). */
   rootTaper?: number;
-  /** Optional wave/curl modulation respecting hair.texture */
+  /** Base texture preset. Explicit wave/curl controls below take precedence. */
   hairTexture?: HairTextureType;
-  /** Deterministic phase offset for wave/curl modulation */
   wavePhase?: number;
-  /** Optional vertex color gradient (root -> mid -> tip) for cohesive painterly shading */
+  waveAmount?: number;
+  curlAmount?: number;
+  strandScale?: number;
   rootColor?: string;
   midColor?: string;
   tipColor?: string;
 }
 
+interface FiberFrame {
+  center: THREE.Vector3;
+  tangent: THREE.Vector3;
+  normal: THREE.Vector3;
+  binormal: THREE.Vector3;
+}
+
+const TEXTURE_DEFAULTS: Record<HairTextureType, { wave: number; curl: number }> = {
+  straight: { wave: 0, curl: 0 },
+  wavy: { wave: 0.62, curl: 0.04 },
+  curly: { wave: 0.18, curl: 0.76 },
+  coily: { wave: 0.04, curl: 1 },
+};
+
+function safeTangent(tangent: THREE.Vector3): THREE.Vector3 {
+  if (tangent.lengthSq() < 1e-10) return new THREE.Vector3(0, -1, 0);
+  return tangent.normalize();
+}
+
+/** Parallel-transport frames that stay stable through tight curls and vertical roots. */
+function computeFiberFrames(
+  centers: THREE.Vector3[],
+  initialNormal?: THREE.Vector3
+): FiberFrame[] {
+  const tangents = centers.map((_, index) => {
+    const before = centers[Math.max(0, index - 1)];
+    const after = centers[Math.min(centers.length - 1, index + 1)];
+    return safeTangent(after.clone().sub(before));
+  });
+
+  const firstTangent = tangents[0];
+  const normal = initialNormal?.clone() ?? centers[0].clone().sub(new THREE.Vector3(0, centers[0].y * 0.75, 0));
+  normal.addScaledVector(firstTangent, -normal.dot(firstTangent));
+  if (normal.lengthSq() < 1e-6) {
+    const reference = Math.abs(firstTangent.y) < 0.85
+      ? new THREE.Vector3(0, 1, 0)
+      : new THREE.Vector3(0, 0, 1);
+    normal.crossVectors(reference, firstTangent);
+  }
+  normal.normalize();
+
+  const frames: FiberFrame[] = [];
+  const stepRotation = new THREE.Quaternion();
+  for (let i = 0; i < centers.length; i++) {
+    const tangent = tangents[i];
+    if (i > 0) {
+      const previous = tangents[i - 1];
+      const dot = THREE.MathUtils.clamp(previous.dot(tangent), -1, 1);
+      if (dot < 0.999999 && dot > -0.999999) {
+        stepRotation.setFromUnitVectors(previous, tangent);
+        normal.applyQuaternion(stepRotation);
+      }
+      normal.addScaledVector(tangent, -normal.dot(tangent));
+      if (normal.lengthSq() < 1e-8) {
+        const reference = Math.abs(tangent.y) < 0.85
+          ? new THREE.Vector3(0, 1, 0)
+          : new THREE.Vector3(0, 0, 1);
+        normal.crossVectors(reference, tangent);
+      }
+      normal.normalize();
+    }
+    frames.push({
+      center: centers[i],
+      tangent,
+      normal: normal.clone(),
+      binormal: new THREE.Vector3().crossVectors(tangent, normal).normalize(),
+    });
+  }
+  return frames;
+}
+
 /**
- * Builds a sculptural almond/crescent ribbon hair lock swept along a CatmullRomCurve3
- * using true Parallel Transport (Bishop) frames!
+ * Builds a low-poly fiber with a genuinely deformed centerline.
  *
- * Unlike naive cross-product frames that flip/pinch whenever a lock goes straight up (+Y)
- * or curls tightly, parallel transport propagates `(normal, binormal)` smoothly along the
- * curve via minimal quaternion rotation — guaranteeing zero twist degeneracies, clean
- * embedded roots, welded pointed tips, and optional root-to-tip vertex color gradients.
+ * Wavy hair follows a broad planar sine. Curly/coily hair follows a helical
+ * coil around the base curve, with independent radius/turn controls. Frames and
+ * normals are recomputed after deformation, so the mesh reads as coiled fibers
+ * rather than a flat ribbon with a sinusoidal offset.
  */
 export function createParallelTransportHairLockGeometry(
   options: ParallelTransportLockOptions
@@ -49,29 +120,89 @@ export function createParallelTransportHairLockGeometry(
     midColor,
     tipColor,
   } = options;
+  const preset = TEXTURE_DEFAULTS[hairTexture];
+  const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.wave, 0, 1);
+  const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.curl, 0, 1);
+  const strandScale = Math.max(0.2, options.strandScale ?? 1);
+  const density = Math.max(0.5, Math.min(1.5, polyDensity));
+  const lengthSegs = Math.max(
+    10,
+    Math.round((
+      hairTexture === 'coily'
+        ? 24
+        : curlAmount > 0.35
+          ? 22
+          : waveAmount > 0.25
+            ? 16
+            : 11
+    ) * density)
+  );
 
-  const curve = new THREE.CatmullRomCurve3(points);
+  const baseCurve = new THREE.CatmullRomCurve3(points);
+  const baseCenters = Array.from({ length: lengthSegs + 1 }, (_, index) =>
+    baseCurve.getPoint(index / lengthSegs)
+  );
+  const baseFrames = computeFiberFrames(baseCenters, initialNormal);
+  const centers: THREE.Vector3[] = [];
 
-  if (style === 'voxel') {
-    const geo = new THREE.TubeGeometry(curve, 4, Math.max(0.004, baseWidth * 0.72), 4, false);
-    if (rootColor) {
-      const pCount = geo.attributes.position.count;
-      const col = new THREE.Color(midColor ?? rootColor);
-      const colors = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        colors[i * 3] = col.r;
-        colors[i * 3 + 1] = col.g;
-        colors[i * 3 + 2] = col.b;
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  for (let i = 0; i <= lengthSegs; i++) {
+    const t = i / lengthSegs;
+    const frame = baseFrames[i];
+    const center = frame.center.clone();
+    const envelope = THREE.MathUtils.smoothstep(t, 0, 0.1) *
+      (1 - THREE.MathUtils.smoothstep(t, 0.88, 1));
+
+    if (curlAmount > 0.001) {
+      const coilRadius = baseWidth * strandScale *
+        (0.28 + curlAmount * 0.75) * envelope *
+        (0.72 + Math.sin(t * Math.PI) * 0.28);
+      const turns = 2.0 + curlAmount * 4.2;
+      const angle = t * Math.PI * 2 * turns + wavePhase;
+      const irregularity = hairTexture === 'coily'
+        ? 1 + Math.sin(t * Math.PI * 12 + wavePhase) * 0.12
+        : 1;
+      center
+        .addScaledVector(frame.binormal, Math.sin(angle) * coilRadius * irregularity)
+        .addScaledVector(frame.normal, Math.cos(angle) * coilRadius);
     }
-    geo.computeVertexNormals();
-    return geo;
+
+    if (waveAmount > 0.001) {
+      const waveRadius = baseWidth * strandScale *
+        (0.18 + waveAmount * 1.45) * Math.pow(Math.sin(t * Math.PI), 0.85);
+      const waveTurns = 0.8 + waveAmount * 1.45;
+      const angle = t * Math.PI * 2 * waveTurns + wavePhase;
+      center
+        .addScaledVector(frame.binormal, Math.sin(angle) * waveRadius)
+        .addScaledVector(frame.normal, Math.cos(angle) * waveRadius * 0.24);
+    }
+    centers.push(center);
   }
 
-  const lengthSegs = Math.max(8, Math.round((hairTexture === 'wavy' || hairTexture === 'curly' ? 14 : 11) * Math.min(1.15, polyDensity)));
+  if (style === 'voxel') {
+    const curve = new THREE.CatmullRomCurve3(centers);
+    const geometry = new THREE.TubeGeometry(
+      curve,
+      Math.max(5, Math.round(lengthSegs * 0.7)),
+      Math.max(0.004, baseWidth * 0.72 * strandScale),
+      4,
+      false
+    );
+    if (rootColor) {
+      const count = geometry.attributes.position.count;
+      const colors = new Float32Array(count * 3);
+      const color = new THREE.Color(midColor ?? rootColor);
+      for (let i = 0; i < count; i++) {
+        colors[i * 3] = color.r;
+        colors[i * 3 + 1] = color.g;
+        colors[i * 3 + 2] = color.b;
+      }
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  }
 
-  // 8-point sculpted almond/crescent ribbon cross section (arched convex ridge outside, gently cupped inside)
+  const frames = computeFiberFrames(centers, initialNormal);
   const profile: Array<[number, number]> = [
     [1.0, 0.0],
     [0.64, 0.7],
@@ -82,196 +213,102 @@ export function createParallelTransportHairLockGeometry(
     [0.0, -0.42],
     [0.56, -0.34],
   ];
-  const profCount = profile.length;
-
+  const profileCount = profile.length;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
   const useColors = Boolean(rootColor);
   const colors: number[] = [];
-
-  const cRoot = new THREE.Color(rootColor ?? '#ffffff');
-  const cMid = new THREE.Color(midColor ?? rootColor ?? '#ffffff');
-  const cTip = new THREE.Color(tipColor ?? midColor ?? rootColor ?? '#ffffff');
-  const cTmp = new THREE.Color();
-
-  // Compute Bishop (parallel-transport) frames along the curve
-  const centers: THREE.Vector3[] = [];
-  const tangents: THREE.Vector3[] = [];
-  const normals: THREE.Vector3[] = [];
-  const binormals: THREE.Vector3[] = [];
+  const root = new THREE.Color(rootColor ?? '#ffffff');
+  const middle = new THREE.Color(midColor ?? rootColor ?? '#ffffff');
+  const tip = new THREE.Color(tipColor ?? midColor ?? rootColor ?? '#ffffff');
+  const color = new THREE.Color();
+  const vertex = new THREE.Vector3();
 
   for (let i = 0; i <= lengthSegs; i++) {
     const t = i / lengthSegs;
-    centers.push(curve.getPoint(t));
-    const tan = curve.getTangent(t);
-    if (tan.lengthSq() < 1e-10) {
-      tan.set(0, -1, 0);
-    } else {
-      tan.normalize();
-    }
-    tangents.push(tan);
-  }
-
-  // Initialize root normal perpendicular to initial tangent (using caller's outward skull normal or deterministic fallback)
-  const t0 = tangents[0];
-  const initN = initialNormal
-    ? initialNormal.clone()
-    : centers[0].clone().sub(new THREE.Vector3(0, centers[0].y * 0.75, 0));
-
-  // Project initN orthogonal to t0
-  initN.addScaledVector(t0, -initN.dot(t0));
-  if (initN.lengthSq() < 1e-6) {
-    // Deterministic fallback orthogonal to t0
-    const ref = Math.abs(t0.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
-    initN.crossVectors(ref, t0);
-    if (initN.lengthSq() < 1e-6) initN.set(1, 0, 0);
-  }
-  initN.normalize();
-
-  const qStep = new THREE.Quaternion();
-  const prevN = initN.clone();
-  for (let i = 0; i <= lengthSegs; i++) {
-    if (i > 0) {
-      const prevT = tangents[i - 1];
-      const currT = tangents[i];
-      const dot = THREE.MathUtils.clamp(prevT.dot(currT), -1, 1);
-      if (dot < 0.999999 && dot > -0.999999) {
-        qStep.setFromUnitVectors(prevT, currT);
-        prevN.applyQuaternion(qStep);
-      }
-      // Re-orthogonalize to prevent numerical drift
-      prevN.addScaledVector(currT, -prevN.dot(currT));
-      if (prevN.lengthSq() < 1e-8) {
-        const ref = Math.abs(currT.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
-        prevN.crossVectors(ref, currT);
-      }
-      prevN.normalize();
-    }
-    const nCopy = prevN.clone();
-    const bCopy = new THREE.Vector3().crossVectors(tangents[i], nCopy).normalize();
-    normals.push(nCopy);
-    binormals.push(bCopy);
-  }
-
-  const waveAmp =
-    hairTexture === 'wavy'
-      ? baseWidth * 0.24
-      : hairTexture === 'curly'
-      ? baseWidth * 0.34
-      : hairTexture === 'coily'
-      ? baseWidth * 0.28
-      : 0;
-  const waveFreq =
-    hairTexture === 'coily' ? 3.5 : hairTexture === 'curly' ? 2.6 : hairTexture === 'wavy' ? 1.8 : 0;
-
-  const tmpPos = new THREE.Vector3();
-
-  for (let i = 0; i <= lengthSegs; i++) {
-    const t = i / lengthSegs;
-    const center = centers[i];
-    const normal = normals[i];
-    const binormal = binormals[i];
-
-    // Sculptural width profile: embedded soft root -> lush mid-ribbon swell -> crisp tapered tip
-    const rootEase = rootTaper > 0 ? THREE.MathUtils.lerp(1.0 - rootTaper, 1.0, THREE.MathUtils.smoothstep(t, 0.0, 0.14)) : 1.0;
-    const midSwell = Math.sin(t * Math.PI) * 0.2 * baseWidth;
-    const tipPinch = i === lengthSegs ? 0.12 : 1.0;
-    const w = Math.max(0.0012, (THREE.MathUtils.lerp(baseWidth, tipWidth, Math.pow(t, 1.25)) + midSwell) * rootEase * tipPinch);
-    const thick = Math.max(0.0008, w * thicknessRatio);
-
-    // Subtle organic wave offset along binormal & normal (fades smoothly to 0 at root & tip)
-    const waveEnv = Math.sin(t * Math.PI);
-    const waveB = waveAmp > 0 ? Math.sin(t * Math.PI * 2 * waveFreq + wavePhase) * waveAmp * waveEnv : 0;
-    const waveN = waveAmp > 0 ? Math.cos(t * Math.PI * 2 * waveFreq + wavePhase) * waveAmp * 0.35 * waveEnv : 0;
+    const frame = frames[i];
+    const rootEase = rootTaper > 0
+      ? THREE.MathUtils.lerp(1 - rootTaper, 1, THREE.MathUtils.smoothstep(t, 0, 0.14))
+      : 1;
+    const midSwell = Math.sin(t * Math.PI) * 0.2 * baseWidth * strandScale;
+    const tipPinch = i === lengthSegs ? 0.12 : 1;
+    const width = Math.max(
+      0.0012,
+      (THREE.MathUtils.lerp(baseWidth, tipWidth, Math.pow(t, 1.25)) * strandScale + midSwell) *
+        rootEase * tipPinch
+    );
+    const thickness = Math.max(0.0008, width * thicknessRatio);
 
     if (useColors) {
-      if (t < 0.45) {
-        cTmp.copy(cRoot).lerp(cMid, t / 0.45);
-      } else {
-        cTmp.copy(cMid).lerp(cTip, (t - 0.45) / 0.55);
-      }
+      if (t < 0.45) color.copy(root).lerp(middle, t / 0.45);
+      else color.copy(middle).lerp(tip, (t - 0.45) / 0.55);
     }
 
-    for (let j = 0; j < profCount; j++) {
-      const [px, py] = profile[j];
-      tmpPos
-        .copy(center)
-        .addScaledVector(binormal, px * w + waveB)
-        .addScaledVector(normal, py * thick + waveN);
-      positions.push(tmpPos.x, tmpPos.y, tmpPos.z);
-      uvs.push(j / profCount, t);
-
+    for (let j = 0; j < profileCount; j++) {
+      const [x, y] = profile[j];
+      vertex
+        .copy(frame.center)
+        .addScaledVector(frame.binormal, x * width)
+        .addScaledVector(frame.normal, y * thickness);
+      positions.push(vertex.x, vertex.y, vertex.z);
+      uvs.push(j / profileCount, t);
       if (useColors) {
-        // Subtle convex-ridge illumination boost on outer crest (py > 0) vs darker underside (py < 0)
-        const shade = THREE.MathUtils.clamp(0.92 + py * 0.09, 0.84, 1.04);
+        const shade = THREE.MathUtils.clamp(0.92 + y * 0.09, 0.84, 1.04);
         colors.push(
-          Math.min(1, cTmp.r * shade),
-          Math.min(1, cTmp.g * shade),
-          Math.min(1, cTmp.b * shade)
+          Math.min(1, color.r * shade),
+          Math.min(1, color.g * shade),
+          Math.min(1, color.b * shade)
         );
       }
     }
   }
 
-  // Side surface quads (verified outward CCW winding around curve axis:
-  // binormal = tangent x normal, so (px*B + py*N) traverses clockwise when viewed from +tangent;
-  // therefore (a -> c -> b) and (b -> c -> d) point strictly OUTWARD!)
   for (let i = 0; i < lengthSegs; i++) {
-    for (let j = 0; j < profCount; j++) {
-      const jNext = (j + 1) % profCount;
-      const a = i * profCount + j;
-      const b = i * profCount + jNext;
-      const c = (i + 1) * profCount + j;
-      const d = (i + 1) * profCount + jNext;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+    for (let j = 0; j < profileCount; j++) {
+      const next = (j + 1) % profileCount;
+      const a = i * profileCount + j;
+      const b = i * profileCount + next;
+      const c = (i + 1) * profileCount + j;
+      const d = (i + 1) * profileCount + next;
+      indices.push(a, c, b, b, c, d);
     }
   }
 
-  // Welded tip apex so locks end in a clean sculptural point (never an open hollow pipe!)
-  const tipCenterIdx = positions.length / 3;
-  const lastCenter = centers[lengthSegs];
-  const tipApex = lastCenter.clone().addScaledVector(tangents[lengthSegs], Math.max(0.002, tipWidth * 0.55));
+  const tipCenterIndex = positions.length / 3;
+  const lastFrame = frames[frames.length - 1];
+  const tipApex = lastFrame.center.clone().addScaledVector(
+    lastFrame.tangent,
+    Math.max(0.002, tipWidth * strandScale * 0.55)
+  );
   positions.push(tipApex.x, tipApex.y, tipApex.z);
-  uvs.push(0.5, 1.0);
-  if (useColors) {
-    colors.push(cTip.r, cTip.g, cTip.b);
-  }
-  const lastRingStart = lengthSegs * profCount;
-  for (let j = 0; j < profCount; j++) {
-    const jNext = (j + 1) % profCount;
-    indices.push(lastRingStart + j, tipCenterIdx, lastRingStart + jNext);
+  uvs.push(0.5, 1);
+  if (useColors) colors.push(tip.r, tip.g, tip.b);
+  const lastRing = lengthSegs * profileCount;
+  for (let j = 0; j < profileCount; j++) {
+    const next = (j + 1) % profileCount;
+    indices.push(lastRing + j, tipCenterIndex, lastRing + next);
   }
 
-  // Root cap so roots embedded into skull stay watertight
-  const rootCenterIdx = positions.length / 3;
-  positions.push(centers[0].x, centers[0].y, centers[0].z);
-  uvs.push(0.5, 0.0);
-  if (useColors) {
-    colors.push(cRoot.r, cRoot.g, cRoot.b);
-  }
-  for (let j = 0; j < profCount; j++) {
-    const jNext = (j + 1) % profCount;
-    indices.push(rootCenterIdx, j, jNext);
+  const rootCenterIndex = positions.length / 3;
+  positions.push(frames[0].center.x, frames[0].center.y, frames[0].center.z);
+  uvs.push(0.5, 0);
+  if (useColors) colors.push(root.r, root.g, root.b);
+  for (let j = 0; j < profileCount; j++) {
+    const next = (j + 1) % profileCount;
+    indices.push(rootCenterIndex, j, next);
   }
 
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  if (useColors) {
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  }
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (useColors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
-/**
- * Builds a sculptural flattened crescent/ribbon hair lock swept along a
- * CatmullRomCurve3. Unlike round TubeGeometry sausages, ribbon locks have a
- * crisp arched lens profile that tapers cleanly to a styled tip.
- */
+/** Legacy wrapper retained for callers that do not need texture controls. */
 export function createHairLockGeometry(
   points: THREE.Vector3[],
   baseWidth: number,

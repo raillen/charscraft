@@ -1,98 +1,150 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
-import { createConformingBobShellGeometry } from '../scalp';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { createHairCardGeometry } from '../hairCardGeometry';
 import { resolveLockGradient } from '../palette';
+import { addMergedCards } from './cardUtils';
 
 export function addLongShell(ctx: HairStyleContext): void {
-  const { surfaceParams, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, primary, secondary, hl, hTex, segs, hairVertMat, hairDoubleVertMat, hairSolidMat, skullPt } = ctx;
-    const drop =
-      hs === 'long_straight'
-        ? r * 2.0 * len
-        : hs === 'wavy_shoulder'
-        ? r * 1.38 * len
-        : r * 0.92 * len;
-    const isWavy = hs === 'wavy_shoulder' || hTex === 'wavy' || hTex === 'curly';
+  const { config, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairCardLockMat, hairCardCurlMat, hairSolidMat, sampleSkull, skullPt } = ctx;
+  const drop =
+    hs === 'long_straight'
+      ? r * 1.98 * len
+      : hs === 'long_curly'
+      ? r * 1.55 * len
+      : hs === 'wavy_shoulder'
+      ? r * 1.38 * len
+      : hs === 'lob'
+      ? r * 1.12 * len
+      : r * 0.92 * len;
+  const isWavy = hs === 'wavy_shoulder' || hTex === 'wavy' || hTex === 'curly';
+  const isCurly = hTex === 'curly' || hTex === 'coily';
+  const cardMat = isCurly ? hairCardCurlMat : hairCardLockMat;
 
-    if (style !== 'voxel') {
-      const bobShell = new THREE.Mesh(
-        createConformingBobShellGeometry({
-          surfaceParams,
-          volume: vol,
-          drop,
-          hatScale,
-          segments: segs,
-          tuckTip: hs === 'bob',
-          wavy: isWavy,
-          primaryColor: primary,
-          secondaryColor: secondary,
-          highlights: hl,
-        }),
-        hairDoubleVertMat
-      );
-      bobShell.castShadow = true;
-      bobShell.receiveShadow = true;
-      hairGroup.add(bobShell);
+  if (style !== 'voxel') {
+    const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5);
+    const startAz = 0.72;
+    const endAz = Math.PI * 2 - 0.72;
 
-      // Sculpted face-framing cheek locks rooted smoothly into the temples & hugging jaw silhouette
-      for (const side of [-1, 1] as const) {
-        const temple = side > 0 ? landmarks.leftTemple : landmarks.rightTemple;
-        const jaw = side > 0 ? landmarks.jawLeft : landmarks.jawRight;
-        const wave = isWavy ? side * r * 0.075 : 0;
+    const tiers = [
+      { count: Math.round(14 * density), pad: 0.068, width: 0.34, tipW: 0.17, dropScale: 0.95, shade: 0.64, name: 'Curtain_Cards_Inner' },
+      { count: Math.round(14 * density), pad: 0.098, width: 0.31, tipW: 0.13, dropScale: 1.0, shade: 0.92, name: 'Curtain_Cards_Mid' },
+      { count: Math.round(10 * density), pad: 0.125, width: 0.25, tipW: 0.08, dropScale: 0.92, shade: 1.04, name: 'Curtain_Cards_Outer' },
+    ];
 
-        const p0 = skullPt(side * 0.58, 0.56, 0.58, r * 0.04 * hatScale);
-        const p1 = temple.position.clone().add(new THREE.Vector3(side * r * 0.14 * vol + wave, -r * 0.18, r * 0.06));
-        const p2 = jaw.position.clone().add(new THREE.Vector3(side * r * 0.22 * vol - wave, -drop * 0.28, r * 0.04));
-        const p3 = new THREE.Vector3(
-          side * Math.max(Math.abs(jaw.position.x) * (hs === 'bob' ? 0.92 : 1.08), r * 0.72 * fw),
-          cy - drop * 0.95,
-          r * 0.28
-        );
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const tier = tiers[ti];
+      const geos: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < tier.count; i++) {
+        const frac = tier.count === 1 ? 0.5 : (i + ti * 0.33) / tier.count;
+        const clampedFrac = THREE.MathUtils.clamp(frac, 0.02, 0.98);
+        const az = THREE.MathUtils.lerp(startAz, endAz, clampedFrac) + rng.range(-0.03, 0.03);
+        const rawRootEl = 0.62 + Math.sin(clampedFrac * Math.PI) * 0.18;
+        const rootEl = ctx.fit.coverElevation !== null
+          ? Math.min(rawRootEl, ctx.fit.coverElevation + 0.04)
+          : rawRootEl;
+        const root = sampleSkull(az, rootEl);
+        const outward = root.normal.clone();
+        const pad = r * tier.pad * THREE.MathUtils.lerp(0.88, vol, 0.5) * hatScale;
+        const side = Math.sin(az);
+        const backness = Math.max(0, -Math.cos(az));
+        const tuck = hs === 'bob' ? -r * 0.06 : r * (0.04 + ti * 0.02);
+        const curDrop = drop * tier.dropScale * (0.9 + Math.sin(clampedFrac * Math.PI) * 0.12) * rng.range(0.92, 1.06);
 
-        const grad = resolveLockGradient(primary, secondary, hl, 0.42);
-        const cheekLock = new THREE.Mesh(
-          createParallelTransportHairLockGeometry({
-            points: [p0, p1, p2, p3],
-            baseWidth: r * 0.21 * vol,
-            tipWidth: r * 0.052,
-            style,
-            polyDensity: poly,
-            thicknessRatio: 0.42,
-            initialNormal: new THREE.Vector3(side * 0.85, 0.1, 0.52).normalize(),
-            rootTaper: 0.42,
-            hairTexture: isWavy ? 'wavy' : hTex,
-            wavePhase: side * 0.8,
-            ...grad,
-          }),
-          hairVertMat
-        );
-        cheekLock.castShadow = true;
-        cheekLock.userData.noOutline = true;
-        hairGroup.add(cheekLock);
-      }
-    } else {
-      const strands = 7;
-      for (let i = 0; i < strands; i++) {
-        const frac = i / (strands - 1);
-        const angle = Math.PI + (frac - 0.5) * Math.PI * 1.34;
-        const rad = r * 1.02 * THREE.MathUtils.lerp(1.0, vol, 0.4);
-        const x = Math.sin(angle) * rad * fw;
-        const z = Math.cos(angle) * rad;
-        const lockGeo = createParallelTransportHairLockGeometry({
-          points: [
-            new THREE.Vector3(x * 0.84, cy + r * 0.54 * hatScale, z * 0.84),
-            new THREE.Vector3(x * 1.04, cy, z * 1.04),
-            new THREE.Vector3(x * 1.02, cy - drop, z * 1.02),
-          ],
-          baseWidth: r * 0.32 * vol,
-          tipWidth: r * 0.14,
-          style,
+        const p0 = root.position.clone().addScaledVector(outward, pad * (ctx.fit.coverElevation !== null ? 0.62 : 0.85));
+      const p1 = root.position.clone()
+        .addScaledVector(outward, pad * 1.15)
+        .add(new THREE.Vector3(side * r * 0.04 * vol, -curDrop * 0.34, -backness * r * 0.04));
+      const p2 = root.position.clone()
+        .addScaledVector(outward, pad * 1.08)
+        .add(new THREE.Vector3(side * r * 0.08 * vol, -curDrop * 0.68, -backness * r * 0.05));
+      const p3 = root.position.clone()
+        .addScaledVector(outward, Math.max(r * 0.04, pad + tuck))
+        .add(new THREE.Vector3(side * r * (hs === 'bob' ? 0.03 : 0.11) * vol, -curDrop, r * 0.02));
+
+        const grad = resolveLockGradient(primary, secondary, hl, ti === 2 && i % 2 === 0 ? 0.44 : ti === 1 && i % 3 === 0 ? 0.24 : 0.1);
+        geos.push(createHairCardGeometry({
+          points: [p0, p1, p2, p3],
+          baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45),
+          tipWidth: r * tier.tipW,
+          initialNormal: outward,
+          camber: 0.26,
           polyDensity: poly,
-          thicknessRatio: 0.55,
-        });
-        const strand = new THREE.Mesh(lockGeo, hairSolidMat);
-        strand.castShadow = true;
-        hairGroup.add(strand);
+          hairTexture: isWavy ? 'wavy' : hTex,
+          waveAmount: isWavy ? Math.max(0.28, config.hair.waveAmount) : config.hair.waveAmount,
+          curlAmount: config.hair.curlAmount,
+          wavePhase: rng.range(0, Math.PI * 2),
+          strandScale: config.hair.strandThickness,
+          depthShade: tier.shade,
+          widthSegs: 4,
+          lengthSegs: isWavy ? 8 : 6,
+          ...grad,
+        }));
       }
+      addMergedCards(ctx, geos, cardMat, tier.name);
     }
+
+    // Layered face-framing cheek cards hugging temple & jaw silhouette
+    const cheekGeos: THREE.BufferGeometry[] = [];
+    for (const side of [-1, 1] as const) {
+      const temple = side > 0 ? landmarks.leftTemple : landmarks.rightTemple;
+      const jaw = side > 0 ? landmarks.jawLeft : landmarks.jawRight;
+      const wave = isWavy ? side * r * 0.065 : 0;
+
+      const cheekNy = ctx.fit.coverElevation !== null
+        ? Math.min(0.65, Math.sin(ctx.fit.coverElevation - 0.08))
+        : 0.74;
+      const p0 = skullPt(side * 0.52, cheekNy, 0.54, r * (ctx.fit.coverElevation !== null ? 0.046 : 0.074) * hatScale);
+      const p1 = temple.position.clone().add(new THREE.Vector3(side * r * (ctx.fit.coverElevation !== null ? 0.032 : 0.055) * vol + wave * 0.4, -r * 0.16, r * 0.06));
+      const p2 = jaw.position.clone().add(new THREE.Vector3(side * r * 0.085 * vol - wave * 0.5, -drop * 0.3, r * 0.05));
+      const p3 = new THREE.Vector3(
+        side * Math.max(Math.abs(jaw.position.x) * (hs === 'bob' ? 0.92 : 1.04), r * 0.72 * fw),
+        cy - drop * 0.94,
+        r * 0.24
+      );
+      const grad = resolveLockGradient(primary, secondary, hl, 0.36);
+      cheekGeos.push(createHairCardGeometry({
+        points: [p0, p1, p2, p3],
+        baseWidth: r * 0.26 * vol,
+        tipWidth: r * 0.09,
+        initialNormal: new THREE.Vector3(side * 0.85, 0.1, 0.52).normalize(),
+        camber: 0.28,
+        polyDensity: poly,
+        hairTexture: isWavy ? 'wavy' : hTex,
+        waveAmount: isWavy ? Math.max(0.24, config.hair.waveAmount) : config.hair.waveAmount,
+        curlAmount: config.hair.curlAmount,
+        wavePhase: side * 0.8,
+        strandScale: config.hair.strandThickness,
+        depthShade: 1.0,
+        widthSegs: 4,
+        lengthSegs: 7,
+        ...grad,
+      }));
+    }
+    addMergedCards(ctx, cheekGeos, cardMat, 'Cheek_Framing_Cards');
+  } else {
+    const strands = 7;
+    for (let i = 0; i < strands; i++) {
+      const frac = i / (strands - 1);
+      const angle = Math.PI + (frac - 0.5) * Math.PI * 1.34;
+      const rad = r * 1.02 * THREE.MathUtils.lerp(1.0, vol, 0.4);
+      const x = Math.sin(angle) * rad * fw;
+      const z = Math.cos(angle) * rad;
+      const lockGeo = createParallelTransportHairLockGeometry({
+        points: [
+          new THREE.Vector3(x * 0.84, cy + r * 0.54 * hatScale, z * 0.84),
+          new THREE.Vector3(x * 1.04, cy, z * 1.04),
+          new THREE.Vector3(x * 1.02, cy - drop, z * 1.02),
+        ],
+        baseWidth: r * 0.32 * vol,
+        tipWidth: r * 0.14,
+        style,
+        polyDensity: poly,
+        thicknessRatio: 0.55,
+      });
+      const strand = new THREE.Mesh(lockGeo, hairSolidMat);
+      strand.castShadow = true;
+      hairGroup.add(strand);
+    }
+  }
 }

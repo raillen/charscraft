@@ -35,6 +35,10 @@ export interface HairStyleContext {
   segs: number;
   hairVertMat: THREE.Material;
   hairDoubleVertMat: THREE.Material;
+  hairShadowMat: THREE.Material;
+  hairCardLockMat: THREE.Material;
+  hairCardCrownMat: THREE.Material;
+  hairCardCurlMat: THREE.Material;
   hairSolidMat: THREE.Material;
   tieMat: THREE.Material;
   sampleSkull: (azimuth: number, elevation: number) => SurfaceAnchor;

@@ -12,18 +12,18 @@ Esta seção registra o que já está no código e o que permanece no roadmap. A
 
 | Fase | Status | Evidência principal |
 | --- | --- | --- |
-| 0 — Baseline | Concluída | Métricas em `docs/baseline/`; harness determinístico em `src/dev/studioTestHarness.ts`; 87 testes |
+| 0 — Baseline | Concluída | Métricas em `docs/baseline/`; harness determinístico em `src/dev/studioTestHarness.ts`; 103 testes |
 | 1 — Renderização limpa | Concluída | Ruído contínuo filtrado em `engine/shaders/glsl.ts`; trama automática removida em `engine/textures/fabric.ts`; efeitos PS1 isolados em `styledMaterial.ts`/`uniformSync.ts`; testes de `shaderSystem` |
 | 2 — Anatomia e skinning | Concluída | Lofts com `smoothProfile`/`hardRingIndices`; braços, pernas, torso, pélvis, mangas e saias compartilham o esqueleto; testes de flexão, espaço de repouso e exportação |
 | 3 — Rosto e landmarks | Concluída | `anatomy/faceSurface.ts` + `anatomy/landmarks.ts`; olhos, sobrancelhas, boca, óculos e máscaras ancorados na superfície |
-| 4 — Cabelo e acessórios | Concluída | `hair/scalp.ts`, `hair/styles/*`, `hair/hairShells.ts`; afro coeso, cap conforme, encaixe de chapéus e máscaras faciais com tecido procedural e bainhas costuradas |
+| 4 — Cabelo e acessórios | Concluída | `hair/scalp.ts`, `hair/styles/*`, `hair/hairCardGeometry.ts` e `textures/hairCards.ts`; cards alpha com camadas de profundidade, franjas e clumps curvos; chapéus ocultam só a região coberta |
 | 5 — Vestuário e cobertura | Concluída (v1) | `garments/coverage.ts` + `fitting.ts`: pernas/mãos/torso/mangas filtrados por cobertura, perfis de torso por peça, abertura frontal real em jaqueta/casaco/colete, calça com cós/carcela/passantes. A topologia ainda compartilha o loft base |
-| 6 — Character DNA | Concluída (v1) | Streams independentes, arquétipos de silhueta, temas de cor, DNA visível na seed (`GENERATOR_VERSION = 3`); testes de lote, compatibilidade exaustiva de tops/bottoms e médias de silhueta |
+| 6 — Character DNA | Concluída (v1) | Streams independentes, arquétipos de silhueta, temas de cor, DNA visível na seed (`GENERATOR_VERSION = 4`); testes de lote, compatibilidade exaustiva de tops/bottoms e médias de silhueta |
 | 7 — Desempenho e exportação | Pendente | Exportação atual validada por testes; falta simplificação real de malha, LOD medido e round-trip GLB/glTF em ferramenta externa |
 
-A baseline das Fases 5/6 está em `docs/baseline/phase6-after.json`, com capturas em `docs/baseline/phase6/`. A rodada de movimento e acessórios está em `docs/baseline/motion-after.json`, com capturas em `docs/baseline/motion/` e 87 testes de unidade. Ela corrige o torso/peito no espaço global, o skinning de torso/pélvis/mangas/saias, a colisão de saia/capa com as pernas, a cobertura de pernas sob calças/shorts e o movimento secundário de cabelo/capa. Cada correção também passa por lotes visuais aleatórios registrados em `docs/baseline/random-qc/`.
+A baseline das Fases 5/6 está em `docs/baseline/phase6-after.json`, com capturas em `docs/baseline/phase6/`. A rodada de movimento, acessórios, rosto e cabelo está em `docs/baseline/motion-after.json`, com capturas em `docs/baseline/motion/` e 103 testes de unidade. Ela corrige o torso/peito no espaço global, o skinning de torso/pélvis/mangas/saias, a colisão de saia/capa com as pernas, a cobertura de pernas sob calças/shorts, o movimento secundário de cabelo/capa, o piscar universal e os cards alpha de cabelo com oclusão parcial sob chapéus. Cada correção também passa por lotes visuais aleatórios registrados em `docs/baseline/random-qc/`.
 
-Os links de linha das seções seguintes apontam para a revisão original do diagnóstico. Após a refatoração e a geração v3, os módulos foram divididos: `geometryHelpers` → `engine/geometry/*`; `characterBuilder` → `engine/builders/*`; `hairstyles` → `engine/hair/styles/*`; `textureGenerator` → `engine/textures/*`; `shaderSystem` → `engine/shaders/*`. Os barrels mantêm os caminhos antigos.
+Os links de linha das seções seguintes apontam para a revisão original do diagnóstico. Após a refatoração e a geração v4, os módulos foram divididos: `geometryHelpers` → `engine/geometry/*`; `characterBuilder` → `engine/builders/*`; `hairstyles` → `engine/hair/styles/*`; `textureGenerator` → `engine/textures/*`; `shaderSystem` → `engine/shaders/*`. Os barrels mantêm os caminhos antigos.
 
 **Regra de avanço:** cada fase deve ser validada visualmente antes da próxima. As Fases 5 e 6 estão concluídas em primeira versão; a rodada de movimento também foi validada. A próxima etapa é a Fase 7 (desempenho/exportação) e o refinamento visual dos geradores de vestuário. A física de cabelo/capa é secundária e procedural; não é simulação completa nem curvas gravadas no GLB.
 

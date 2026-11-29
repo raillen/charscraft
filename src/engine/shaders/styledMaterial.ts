@@ -52,6 +52,7 @@ export function createStyledMaterial(
       opacity: spec.opacity ?? 1.0,
       side: spec.side ?? THREE.FrontSide,
       vertexColors: Boolean(spec.vertexColors),
+      alphaTest: spec.alphaTest ?? 0,
       wireframe,
     });
     mat.userData.spec = spec;
@@ -96,6 +97,7 @@ export function createStyledMaterial(
     uJitter: { value: isRetroPs1 ? shader.ps1Jitter : 0.0 },
     uTime: { value: 0 },
     uOpacity: { value: spec.opacity ?? 1.0 },
+    uAlphaTest: { value: spec.alphaTest ?? 0 },
   };
 
   const mat = new THREE.ShaderMaterial({
