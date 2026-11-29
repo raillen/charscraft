@@ -200,14 +200,14 @@ export function createSculptedNeckGeometry(params: {
   }
 
   const rings: LoftRing[] = [
-    // Deep trapezius root flare
-    { y: -0.055, rx: neckRadius * 1.52, rz: neckRadius * 1.34, zOffset: -0.005, squareness: 0.07 },
+    // Deep trapezius root flare sunk into the torso so there is no collar step.
+    { y: -0.085, rx: neckRadius * 1.62, rz: neckRadius * 1.44, zOffset: -0.005, squareness: 0.07 },
     // Clavicle collar transition
-    { y: -0.008, rx: neckRadius * 1.15, rz: neckRadius * 1.08, zOffset: -0.002, squareness: 0.04 },
+    { y: -0.012, rx: neckRadius * 1.18, rz: neckRadius * 1.1, zOffset: -0.002, squareness: 0.04 },
     // Graceful mid-neck curve
     { y: neckHeight * 0.5, rx: neckRadius * 0.92, rz: neckRadius * 0.95, zOffset: 0.002, squareness: 0.03 },
-    // Jawline / skull-base socket embed
-    { y: neckHeight + 0.062, rx: neckRadius * 1.04, rz: neckRadius * 1.06, zOffset: 0.005, squareness: 0.03 },
+    // Jawline / skull-base socket embed raised to tuck under the jaw (no gap).
+    { y: neckHeight + 0.095, rx: neckRadius * 1.1, rz: neckRadius * 1.12, zOffset: 0.005, squareness: 0.03 },
   ];
 
   return createLoftGeometry(rings, getRadialSegments(style, polyDensity, 12), true, true, {

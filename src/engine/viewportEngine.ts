@@ -374,6 +374,28 @@ export class StudioViewportEngine {
     this.renderer.render(this.scene, this.activeCamera);
   }
 
+  public focusOn(
+    part: 'head' | 'neck' | 'handL' | 'handR' | 'torso' | 'armL',
+    distance = 0.6
+  ): void {
+    const rig = this.character.rig;
+    const bone =
+      part === 'head' ? rig.head
+      : part === 'neck' ? rig.neck
+      : part === 'handL' ? rig.handL
+      : part === 'handR' ? rig.handR
+      : part === 'armL' ? rig.upperArmL
+      : rig.hips;
+    rig.root.updateMatrixWorld(true);
+    const p = new THREE.Vector3();
+    bone.getWorldPosition(p);
+    this.controls.target.copy(p);
+    this.activeCamera.position.set(p.x + distance * 0.5, p.y + distance * 0.2, p.z + distance);
+    this.controls.update();
+    this.camTransitionActive = false;
+    this.renderer.render(this.scene, this.activeCamera);
+  }
+
   public setAnimTimeImmediate(timeSec: number): void {
     this.animTime = Math.max(0, timeSec);
     this.motionState = createMotionState();

@@ -78,6 +78,8 @@ export function createHandGroup(
     });
     const fMesh = new THREE.Mesh(fGeo, material);
     fMesh.castShadow = true;
+    // No per-segment outline: the black bands made fingers read as robotic boxes.
+    fMesh.userData.noOutline = true;
     fBase.add(fMesh);
     group.add(fBase);
   }
@@ -102,6 +104,7 @@ export function createHandGroup(
   });
   const thumbMesh = new THREE.Mesh(thumbGeo, material);
   thumbMesh.castShadow = true;
+  thumbMesh.userData.noOutline = true;
   thumbGroup.add(thumbMesh);
   group.add(thumbGroup);
 
