@@ -5,8 +5,10 @@ Lista viva de pendências. Itens marcados como **PENDENTE** não são o foco atu
 ## Em andamento — Style packs (ADR-001)
 
 - [x] F1: contrato de estilo — `core/styleRules.ts` (pools de sorteio, identidade, capabilities) + `engine/styles/` (`StyleModule`: rig/metrics/landmarks); `prng`, `configUpdate` e `characterBuilder` consomem o contrato; highpoly/voxel como módulos exaustivos sobre `ArtStyleId`.
-- [ ] F2: capability routing de cabelo/roupa/acessório — mover os `style === 'voxel'` internos de `hair/*`/textures para variantes dentro dos módulos.
-- [ ] F3: módulo `makehuman` — base hm08 + targets CC0 (bake CPU na edição), rig mapeado aos nomes canônicos via joint cubes/pesos, helpers morphados → metrics/landmarks/colliders; rosto por micro-targets.
+- [x] F2: capability routing — todos os decisões de geometria blocky (39 arquivos: hair, builders, accessories, textures, geometry, garments) consultam `StyleRules.blocky` em vez de `artStyle === 'voxel'`.
+- [x] F3 (protótipo): módulo `makehuman` — base hm08 + 24 targets macro CC0 (assets/makehuman), bake CPU por gênero/idade/músculo/gordura, correção de A-pose→rest, rig canônico posicionado na malha, auto-skinning por proximidade, olhos/blink compartilhados, roupa/cabelo via contrato. Preset `preset_makehuman`.
+- [ ] F3.1: **artefatos de skinning** (leque/pernas abertas no corpo makehuman) — trocar auto-skinning por proximidade pelos pesos reais do rig MakeHuman (MHX2/MPFB ou dados de rig); hoje vértices recebem ossos errados.
+- [ ] F3.2: métricas de largura/radio ainda procedurais no makehuman (roupa flutua um pouco); derivar colisores da malha morphada.
 - [ ] F4: perfis de aleatoriedade por estilo + parâmetros extras namespaced no inspetor; export validado com SkinnedMesh + morphs.
 
 ## Pendente — Corpo (rosto, pescoço, braços, mãos, tronco/torso)

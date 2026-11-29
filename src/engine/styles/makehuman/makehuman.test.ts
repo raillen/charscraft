@@ -48,7 +48,15 @@ test('makehuman morphs respond to muscle and fat semantics', () => {
   plus.body.bodyFat = 0.95;
   const a = bakeBody(lean, 1.6);
   const b = bakeBody(plus, 1.6);
-  assert.ok(b.waistW > a.waistW, 'plus-size waist wider than lean');
+  const bellyFront = (p: Float32Array) => {
+    let mz = 0;
+    for (let i = 0; i < p.length; i += 3) {
+      const y = p[i + 1];
+      if (y > 0.5 * 1.6 && y < 0.62 * 1.6) mz = Math.max(mz, p[i + 2]);
+    }
+    return mz;
+  };
+  assert.ok(bellyFront(b.positions) > bellyFront(a.positions), 'plus-size belly protrudes more than lean');
   let diff = 0;
   for (let i = 0; i < a.positions.length; i++) diff = Math.max(diff, Math.abs(a.positions[i] - b.positions[i]));
   assert.ok(diff > 1e-3, 'muscle/fat semantics change the mesh');
