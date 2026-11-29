@@ -94,3 +94,56 @@ test('body fit follows the shoulder shelf so sleeveless straps do not sink into 
   }
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
 });
+
+test('smooth blend keeps cloth outside both torso and deltoid at the armpit', () => {
+  const m = computeBodyMetrics(DEFAULT_CHARACTER_CONFIG);
+  const geo = new THREE.SphereGeometry(m.armRadius * 0.4, 10, 8);
+  geo.translate(m.shoulderX * 0.8, m.shoulderY - m.armRadius * 1.2, 0);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+  applyBodyFit(group, m, { torso: true, shoulders: true, margin: 0.012 });
+  const c = new THREE.Vector3(m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.2, 0);
+  const pos = (group.children[0] as THREE.Mesh).geometry.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    assert.ok(v.distanceTo(c) >= m.armRadius * 1.32 + 0.012 - 1e-4, `armpit vertex ${i} inside deltoid`);
+    const t = THREE.MathUtils.clamp((v.y - m.hipY) / m.torsoHeight, 0, 1);
+    if (t <= 0.713) {
+      const w = t < 0.45
+        ? THREE.MathUtils.lerp(m.hipW, m.waistW, t / 0.45)
+        : THREE.MathUtils.lerp(m.waistW, m.chestW, (t - 0.45) / 0.55);
+      const n = (v.x / (w + 0.012)) ** 2 + (v.z / (m.torsoDepth + 0.012)) ** 2;
+      assert.ok(n >= 0.999, `armpit vertex ${i} inside torso`);
+    }
+  }
+  geo.dispose();
+});
+
+test('relaxation pins boundary loops so garment edges stay crisp', () => {
+  const m = computeBodyMetrics(DEFAULT_CHARACTER_CONFIG);
+  const make = () => {
+    const geo = new THREE.CylinderGeometry(m.chestW * 0.5, m.hipW * 0.5, m.torsoHeight, 12, 4, true);
+    geo.translate(0, m.hipY + m.torsoHeight / 2, 0);
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+    return { geo, group };
+  };
+  const a = make();
+  const b = make();
+  applyBodyFit(a.group, m, { torso: true, margin: 0.012, relax: true });
+  applyBodyFit(b.group, m, { torso: true, margin: 0.012, relax: false });
+  const pa = (a.group.children[0] as THREE.Mesh).geometry.attributes.position;
+  const pb = (b.group.children[0] as THREE.Mesh).geometry.attributes.position;
+  // boundary = top/bottom rings of the open cylinder (first/last ring verts)
+  const ring = 13; // 12 segments + 1 seam
+  for (let i = 0; i < ring; i++) {
+    for (const idx of [i, pa.count - ring + i]) {
+      assert.ok(Math.abs(pa.getX(idx) - pb.getX(idx)) < 1e-6, `boundary vert ${idx} moved under relaxation`);
+      assert.ok(Math.abs(pa.getY(idx) - pb.getY(idx)) < 1e-6);
+      assert.ok(Math.abs(pa.getZ(idx) - pb.getZ(idx)) < 1e-6);
+    }
+  }
+  a.geo.dispose();
+  b.geo.dispose();
+});

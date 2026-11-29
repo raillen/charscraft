@@ -22,7 +22,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Morphs de torso**: barriga volumosa (plus-size) projetada para frente, parede abdominal e latíssimos (musculoso), cintura em V quando seco+musculoso.
 - [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.
 - [x] Morphs de braços/pernas — deltóide/bíceps/tríceps e quadríceps/panturrilha crescem com musculatura; gordura amacia o taper (sem tubo). `bodyFat`/`musculature` ligados a braços, pernas e mangas/calças.
-- [ ] **Bordas de roupa serrilhadas**: cava do tank "rasgada" contra o deltóide e gola da camiseta em "dentes" — suavizar decote/cava (efeito colateral do bodyFit em sleeveless).
+- [x] **Bordas de roupa serrilhadas** — conform agora usa SDF suave (smooth-min) + relaxação Taubin que pinça bordas; cava do sleeveless é um loop de borda real e suavizado (não interseção); gola assenta no aro. Testes em `bodyFit.test.ts`/`fitting.test.ts`. Confirmação visual pendente (QC headless bloqueado por RAM).
 - [ ] Acabamento do rosto (boca/nariz decalque duro, vinco mandíbula↔pescoço).
 
 ## Pendente — Cabelo

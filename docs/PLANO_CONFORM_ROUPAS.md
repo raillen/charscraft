@@ -1,7 +1,9 @@
 # Plano — Conform de roupas (itens i, ii, iii)
 
-Status: **planejado, não implementado**. Substitui o "shrinkwrap radial por vértice" atual
-(`garments/bodyFit.ts`) por um conform de malha única com costuras reais.
+Status: **implementado (i, ii, iii)** em `garments/bodyFit.ts` e `garments/fitting.ts`;
+regressões em `bodyFit.test.ts` / `fitting.test.ts`. Confirmação **visual** pendente
+(QC headless bloqueado por `ERR_INSUFFICIENT_RESOURCES` na máquina).
+Substitui o "shrinkwrap radial por vértice" anterior por conform de malha única com bordas reais.
 Referências: TailorNet (CVPR20), BCNet (ECCV20), Blender Shrinkwrap/Surface Deform/Cloth,
 pipeline Marvelous Designer→game (simular/bake → retopo → skin).
 

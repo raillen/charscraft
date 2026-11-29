@@ -177,7 +177,7 @@ export function openFrontTorso(
  */
 export function openSleevelessArmholes(
   geometry: THREE.BufferGeometry,
-  params: { shoulderX: number; shoulderY: number; armRadius: number; margin?: number }
+  params: { shoulderX: number; shoulderY: number; armRadius: number; hipY?: number; margin?: number }
 ): THREE.BufferGeometry {
   if (!geometry.index) return geometry;
   const position = geometry.attributes.position;
@@ -185,7 +185,7 @@ export function openSleevelessArmholes(
   const index = geometry.index;
   const margin = params.margin ?? 0.004;
   const radius = params.armRadius * 1.3 + margin;
-  const centerY = params.shoulderY - params.armRadius * 1.15;
+  const centerY = params.shoulderY - (params.hipY ?? 0) - params.armRadius * 1.15;
   const kept: number[] = [];
 
   for (let i = 0; i < index.count; i += 3) {
@@ -205,6 +205,67 @@ export function openSleevelessArmholes(
   if (kept.length === 0) return geometry;
   const filtered = geometry.clone();
   filtered.setIndex(kept);
+
+  // (iii) Clean the armhole boundary into a smooth loop: 1D relaxation along the
+  // cut edge removes the triangle-step sawtooth without re-topologizing.
+  const fpos = filtered.attributes.position as THREE.BufferAttribute;
+  const edgeCount = new Map<string, number>();
+  for (let i = 0; i < kept.length; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = kept[i + j];
+      const b = kept[i + (j + 1) % 3];
+      const key = a < b ? `${a}/${b}` : `${b}/${a}`;
+      edgeCount.set(key, (edgeCount.get(key) ?? 0) + 1);
+    }
+  }
+  const boundaryAdj = new Map<number, number[]>();
+  const link = (a: number, b: number) => {
+    const list = boundaryAdj.get(a);
+    if (list) list.push(b);
+    else boundaryAdj.set(a, [b]);
+  };
+  for (const [key, n] of edgeCount) {
+    if (n !== 1) continue;
+    const [a, b] = key.split('/').map(Number);
+    link(a, b);
+    link(b, a);
+  }
+  const visited = new Set<number>();
+  const p = new THREE.Vector3();
+  const q = new THREE.Vector3();
+  for (const start of boundaryAdj.keys()) {
+    if (visited.has(start)) continue;
+    const loop: number[] = [];
+    let cur = start;
+    let prev = -1;
+    do {
+      visited.add(cur);
+      loop.push(cur);
+      const next = (boundaryAdj.get(cur) ?? []).find((n) => n !== prev && !visited.has(n));
+      prev = cur;
+      if (next === undefined) break;
+      cur = next;
+    } while (cur !== start);
+    if (loop.length < 4) continue;
+    p.set(0, 0, 0);
+    for (const id of loop) p.add(q.fromBufferAttribute(fpos, id));
+    p.divideScalar(loop.length);
+    const side = p.x >= 0 ? 1 : -1;
+    const nearDeltoid =
+      Math.hypot(p.x - side * params.shoulderX, p.y - centerY) < radius * 1.2 &&
+      Math.abs(p.z) < radius;
+    if (!nearDeltoid) continue;
+    for (let pass = 0; pass < 3; pass++) {
+      const snapshot = loop.map((id) => new THREE.Vector3().fromBufferAttribute(fpos, id));
+      for (let i = 0; i < loop.length; i++) {
+        const a = snapshot[(i - 1 + loop.length) % loop.length];
+        const b = snapshot[(i + 1) % loop.length];
+        q.copy(a).add(b).multiplyScalar(0.5);
+        fpos.setXYZ(loop[i], q.x, q.y, q.z);
+      }
+    }
+  }
+  fpos.needsUpdate = true;
   filtered.computeBoundingSphere();
   filtered.computeBoundingBox();
   return filtered;

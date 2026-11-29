@@ -132,6 +132,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
         shoulderX: m.shoulderX,
         shoulderY: m.shoulderY,
         armRadius: m.armRadius,
+        hipY: m.hipY,
       });
       if (holed !== outerMeshGeo) outerMeshGeo = holed;
     }
