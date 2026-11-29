@@ -139,7 +139,10 @@
     "Hair base now conforms to the full natural hairline on all six head shapes, so no bald/skin patch shows between alpha cards.",
     "Fringe and pulled-back hairlines use jagged alpha tips plus baby-hair edge wisps instead of a smooth helmet band.",
     "Added hairstyle options: mullet, afro_puffs, messy_bun, twists, bob_curly (catalog, gender pools, texture presets, builders, tests).",
-    "Hair secondary motion adds gravity sag, a traveling strand ripple and an idle breeze while keeping roots fixed."
+    "Hair secondary motion adds gravity sag, a traveling strand ripple and an idle breeze while keeping roots fixed.",
+    "Top/back/side inspection on a neutral character confirms dense broken hair coverage with no smooth bald scalp for radiating, pulled-back, afro and puff styles.",
+    "Pulled-back styles now use the dense radiating crown (no smooth fan) plus their tail/buns; bun/puff cores get top tufts and a darkened base.",
+    "Hair clearance treats backpack/satchel/quiver/jetpack and cape as sphere colliders so long hair drapes over them instead of penetrating."
   ],
   "notClaimed": [
     "Full simulation-grade cloth or hair.",

@@ -8,6 +8,13 @@ export interface HairClearanceParams {
   landmarks: FaceLandmarks;
   surfaceParams: HeadSurfaceParams;
   topFit: number;
+  /** Back accessory the hair must drape over instead of penetrating. */
+  back?: string;
+}
+
+interface SphereCollider {
+  center: THREE.Vector3;
+  radius: number;
 }
 
 /**
@@ -16,7 +23,7 @@ export interface HairClearanceParams {
  * vertices move, so curls and clump silhouettes are preserved.
  */
 export function applyHairClearance(hairGroup: THREE.Group, params: HairClearanceParams): void {
-  const { metrics, landmarks, surfaceParams, topFit } = params;
+  const { metrics, landmarks, surfaceParams, topFit, back } = params;
   const centerY = surfaceParams.radius * 0.96;
   const center = new THREE.Vector3(0, centerY, 0);
   const headBoneY = metrics.hipY + metrics.torsoHeight + metrics.neckHeight;
@@ -29,6 +36,21 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
   const skullClearance = surfaceParams.radius * 0.045;
   const projectionClearance = skullClearance + surfaceParams.radius * 0.015;
   const shoulderRadius = metrics.armRadius * 1.28 + 0.008;
+
+  // Accessory/cloth colliders: hair must drape over these, never penetrate them.
+  const colliders: SphereCollider[] = [];
+  if (back === 'backpack' || back === 'satchel' || back === 'quiver' || back === 'jetpack') {
+    colliders.push({
+      center: new THREE.Vector3(0, shoulderY - metrics.headRadius * 0.4, -(metrics.torsoDepth + 0.1)),
+      radius: metrics.chestW * 0.95 + 0.04,
+    });
+  } else if (back === 'cape') {
+    colliders.push({
+      center: new THREE.Vector3(0, shoulderY - metrics.headRadius * 0.6, -(metrics.torsoDepth + 0.06)),
+      radius: metrics.chestW * 1.05 + 0.03,
+    });
+  }
+
   const vertex = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
@@ -78,6 +100,17 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
         ) {
           const side = vertex.z >= 0 ? 1 : -1;
           vertex.z = side * chestClearZ;
+        }
+
+        // Drape hair over back accessories / cape instead of letting it sink in.
+        for (const col of colliders) {
+          delta.copy(vertex).sub(col.center);
+          const d = delta.length();
+          if (d < col.radius) {
+            if (d < 1e-5) delta.set(0, 0, -1);
+            else delta.divideScalar(d);
+            vertex.copy(col.center).addScaledVector(delta, col.radius);
+          }
         }
 
         direction.copy(vertex).sub(center);

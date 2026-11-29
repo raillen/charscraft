@@ -19,6 +19,7 @@ Every movement/fit correction is checked twice:
 | `face-blink/` | Universal physical blink over 3D and textured/2D eyes | closed/open captures for both techniques |
 | `hair-cards/` | Layered alpha hair cards, no smooth HQ cap, face clearance and partial headwear occlusion | 8 random characters + 8 targeted hair/headwear closeups |
 | `hair-excellence/` | Full-hairline base (no bald patches on any head shape), broken fringe/edge wisps, 5 new styles, gravity+ripple hair physics | 6 head-shape checks + 5 new styles + 3 pulled-back + 6 random |
+| `hair-excellence/coverage-sheet.jpg` | Top/back coverage on neutral char (no smooth scalp), dense afro/puffs, masculine short cuts, hair draping over backpack/cape colliders | 10 targeted angle/collision checks |
 
 ## Reproduce a browser batch
 

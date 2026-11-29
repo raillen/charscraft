@@ -32,6 +32,7 @@ export function buildHair(ctx: ModuleBuildContext): void {
         landmarks: ctx.landmarks,
         surfaceParams,
         topFit: config.top.fit,
+        back: config.accessories.back,
       });
     }
     const dynamicMeshes: THREE.Mesh[] = [];
