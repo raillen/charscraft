@@ -11,7 +11,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [ ] Braços (ombro↔cotovelo↔punho, continuidade, proporção, deltóide sem vinco)
 - [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única); palma+4 dedos+polegar esculpidos
 - [ ] Tronco/torso (peito/cintura/quadril, continuidade com pescoço e braços)
-- [ ] **Pele vazando pela roupa** no ombro/axila (tank): garment precisa assentar claramente fora da pele
+- [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear.
 
 ## Pendente — Cabelo
 

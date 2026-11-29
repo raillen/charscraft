@@ -6,6 +6,7 @@ import { applyTorsoSkinning, skinRigidGroup } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { captureSecondaryMotion } from '../secondaryMotion';
 import { resolveTopSilhouette, openFrontTorso } from '../garments/fitting';
+import { applyBodyFit } from '../garments/bodyFit';
 import { createFabricTexture, createClothBumpTexture } from '../textureGenerator';
 /** Shoulder yoke follows chest at its root and arm below the deltoid. */
 function applySleeveShoulderBlend(
@@ -414,6 +415,9 @@ export function buildTop(ctx: ModuleBuildContext): void {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         applyTorsoSkinning(mesh.geometry, m.hipY, m.torsoHeight);
       }
+      // Adapt the garment to the actual body (any shape): project cloth outside the
+      // torso + deltoids so skin never bleeds through, independent of body type.
+      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: true });
       ctx.addOutline(skinnedTorso, config);
       captureSecondaryMotion(skinnedTorso);
       ctx.register('top', ctx.rig.root, skinnedTorso);

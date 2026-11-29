@@ -7,6 +7,7 @@ import { createFabricTexture } from '../textureGenerator';
 import { applySkinWeights, createRigidSkinnedMesh } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { resolveSkirtLength } from '../garments/fitting';
+import { applyBodyFit } from '../garments/bodyFit';
 /** Pelvis cloth follows the thigh at its side walls, avoiding a floating hip shelf. */
 function applyPelvisSkinning(geometry: THREE.BufferGeometry, hipY: number): void {
   applySkinWeights(geometry, (point) => {
@@ -286,6 +287,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         skinned.castShadow = child.castShadow;
         pelvisSkin.add(skinned);
       }
+      applyBodyFit(pelvisSkin, m, { torso: true, legs: true });
       ctx.addOutline(pelvisSkin, config);
       ctx.register('bottom', ctx.rig.root, pelvisSkin);
     }
@@ -352,6 +354,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         trouserMesh.frustumCulled = false;
         trouserMesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
         trouserGrp.add(trouserMesh);
+        applyBodyFit(trouserGrp, m, { legs: true });
         ctx.addOutline(trouserGrp, config);
         ctx.register('bottom', ctx.rig.root, trouserGrp);
 
