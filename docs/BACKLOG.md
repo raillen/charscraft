@@ -30,7 +30,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 
 - [ ] **Coque duplo (twin_buns / space_buns):** os dois coques ainda parecem "ninhos" bagunçados com leque liso entre eles no topo. Refazer como coques limpos, volumosos e bem assentados.
 - [ ] **Diferenciação de cortes:** muitos cortes parecem o mesmo corte base. Dar silhuetas/estruturas realmente distintas por estilo (curto, médio, longo, cacheado, preso, etc.).
-- [ ] **Franja do afro** pode descer sobre a sobrancelha em alguns ângulos; ajustar clearance frontal.
+- [x] **Franja do afro** — hairline frontal do afro elevado (`evaluateHairlineNy` frontNy 0.42→0.52) para assentar acima da sobrancelha; testes de cabelo verdes. Confirmação visual pendente (RAM).
 - [ ] Acabamento fino dos clumps (densidade na franja, menos "leque" nas pontas).
 
 ## Concluído (referência)

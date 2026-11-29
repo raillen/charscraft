@@ -273,7 +273,7 @@ export function evaluateHairlineNy(
 
   if (styleVariant === 'afro') {
     // Plush rounded afro hairline: stays cleanly above brows in front, frames temples & nape warmly
-    const frontNy = 0.42 + templeArch * 0.6;
+    const frontNy = 0.52 + templeArch * 0.6;
     const sideNy = -0.14 + earLift;
     const backNy = -0.52;
     const ny =
