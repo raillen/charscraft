@@ -1,8 +1,9 @@
+import { resolveHeadCenterY } from '../../core/headProfiles';
+import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import * as THREE from 'three';
 import {
   CharacterConfig,
   HairTextureType,
-  HeadParams,
   HeadwearId,
 } from '../../types/character';
 import { hashSeed, SeededRandom } from '../../core/prng';
@@ -206,7 +207,7 @@ export function getHairCrownEnvelope(
   }
 
   return {
-    centerY: r * 0.96,
+    centerY: resolveHeadCenterY(surfaceParams.head, r),
     topY: crownPos.y + extraTop,
     rx: Math.max(templeX + extraRad, r * 0.96 * surfaceParams.head.faceWidth + extraRad * 0.5),
     rz: Math.max((foreheadPos.z + napeZ) * 0.5 + extraRad, r * 0.98 + extraRad * 0.5),
@@ -349,6 +350,7 @@ export function createConformingHairCapGeometry(
     radius,
     gender: 'neutral',
     head: {
+      ...DEFAULT_CHARACTER_CONFIG.head,
       headShape: 'oval',
       faceWidth,
       chinLength: 1.0,
@@ -358,7 +360,7 @@ export function createConformingHairCapGeometry(
       noseSize: 1.0,
       earStyle: 'round',
       earSize: 1.0,
-    } as HeadParams,
+    },
   };
 
   // phiStart = -PI/2 puts u=0.5 squarely at +Z (front) and seam cleanly at -Z (back of head)
@@ -366,7 +368,7 @@ export function createConformingHairCapGeometry(
   const pos = geo.attributes.position;
 
   const skullPt = new THREE.Vector3();
-  const center = new THREE.Vector3(0, radius * 0.96, 0);
+  const center = new THREE.Vector3(0, resolveHeadCenterY(resolvedSurface.head, radius), 0);
   const outDir = new THREE.Vector3();
 
   const useVertColors = Boolean(primaryColor);
@@ -564,7 +566,7 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
   const vertCol = new THREE.Color();
 
   const skullPt = new THREE.Vector3();
-  const center = new THREE.Vector3(0, r * 0.96, 0);
+  const center = new THREE.Vector3(0, resolveHeadCenterY(surfaceParams.head, r), 0);
   const outDir = new THREE.Vector3();
 
   const effectiveVol = THREE.MathUtils.clamp(volume * THREE.MathUtils.lerp(0.92, 1.12, length - 0.5), 0.72, 1.42);
@@ -715,7 +717,7 @@ export function createConformingBobShellGeometry(
   const fw = surfaceParams.head.faceWidth * (surfaceParams.gender === 'feminine' ? 0.96 : 1.0);
   const cols = Math.max(18, segments);
   const rows = wavy ? 11 : 9;
-  const cy = r * 0.96;
+  const cy = resolveHeadCenterY(surfaceParams.head, r);
 
   // Wraps around left cheek -> back -> right cheek, cleanly framing face & clearing eyes/ears
   const startTheta = 0.72;

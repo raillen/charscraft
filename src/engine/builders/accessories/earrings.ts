@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { shiftHex } from '../../colorUtils';
 import { areEarringsVisible } from '../../accessories/placement';
+import { resolveEarLobePoint, resolveEarPlacement } from '../../geometryHelpers';
 export function buildEarrings(ctx: AccessoryBuildContext): void {
   const { config, wireframe } = ctx;
 const style = ctx.style;
@@ -22,23 +23,41 @@ const lm = ctx.landmarks;
         config,
         wireframe
       );
-      const lobePairs: Array<[-1 | 1, typeof lm.rightEarLobe]> = [
-        [-1, lm.rightEarLobe],
-        [1, lm.leftEarLobe],
+      const earPairs: Array<[-1 | 1, typeof lm.rightEar]> = [
+        [-1, lm.rightEar],
+        [1, lm.leftEar],
       ];
       const hasCurtainHair =
         config.hair.style === 'bob' ||
         config.hair.style === 'long_straight' ||
         config.hair.style === 'wavy_shoulder' ||
         config.hair.style === 'curly_afro';
+      const hairPad = hasCurtainHair ? 0.032 : 0;
       const earOutOffset =
         r *
         (style === 'voxel'
-          ? 0.1
-          : 0.075 * config.head.earSize + (hasCurtainHair ? 0.032 : 0));
+          ? 0.1 * config.head.earSize
+          : 0.045 * config.head.earSize + hairPad);
 
-      for (const [side, lobeAnchor] of lobePairs) {
-        const lobePos = lobeAnchor.position.clone().addScaledVector(lobeAnchor.normal, earOutOffset);
+      for (const [side, earAnchor] of earPairs) {
+        // Anchor to the ear's actual transform so earForward/earTilt never detach the jewelry.
+        const placement = resolveEarPlacement({
+          anchor: earAnchor,
+          radius: r,
+          side,
+          earForward: config.head.earForward,
+          earTilt: config.head.earTilt,
+          style,
+        });
+        const lobePos = resolveEarLobePoint({
+          placement,
+          earStyle: config.head.earStyle,
+          earSize: config.head.earSize,
+          radius: r,
+          side,
+          style,
+          outward: earOutOffset,
+        });
         if (acc.earrings === 'studs') {
           const stud = new THREE.Mesh(new THREE.SphereGeometry(r * 0.068, 10, 8), erMat);
           stud.position.copy(lobePos);

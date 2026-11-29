@@ -15,7 +15,7 @@ export type AgeGroup = 'child' | 'teen' | 'adult' | 'elder';
 export type TorsoShape = 'balanced' | 'athletic' | 'pear' | 'broad' | 'compact';
 export type PostureType = 'upright' | 'heroic' | 'relaxed' | 'slouched';
 
-export type HeadShape = 'oval' | 'round' | 'square' | 'diamond' | 'heart' | 'blocky';
+export type HeadShape = 'oval' | 'round' | 'square' | 'diamond' | 'heart' | 'blocky' | 'oblong' | 'rectangle' | 'triangle';
 export type NoseStyle = 'button' | 'straight' | 'pointed' | 'wide' | 'flat' | 'none';
 export type EarStyle = 'normal' | 'round' | 'pointed' | 'large' | 'minimal';
 export type FacialHairStyle = 'none' | 'stubble' | 'mustache' | 'goatee' | 'full_beard' | 'long_beard' | 'handlebar' | 'soul_patch' | 'chinstrap' | 'van_dyke' | 'sideburns';
@@ -177,6 +177,12 @@ export interface BodyParams {
   legLength: number; // 0.8 - 1.25
   shoulderWidth: number; // 0.75 - 1.35
   hipWidth: number; // 0.75 - 1.35
+  neckLength: number;
+  neckWidth: number;
+  neckDefinition: number;
+  fingerLength: number;
+  palmWidth: number;
+  fingerThickness: number;
   handSize: number; // 0.75 - 1.35
   footSize: number; // 0.8 - 1.3
   torsoShape: TorsoShape;
@@ -186,8 +192,16 @@ export interface BodyParams {
 
 export interface HeadParams {
   headShape: HeadShape;
+  faceHeight: number;
+  foreheadWidth: number;
+  jawAngle: number;
+  chinWidth: number;
+  noseWidth: number;
+  noseProjection: number;
   faceWidth: number; // 0.8 - 1.2
   jawWidth: number; // 0.7 - 1.25
+  chinProjection: number;
+  noseBridge: number;
   chinLength: number; // 0.75 - 1.25
   cheekFullness: number; // 0 - 1
   cheekbone: number; // 0 - 1
@@ -356,6 +370,10 @@ export interface RigParams {
   animationSpeed: number; // 0.25 - 2.5
   isPlaying: boolean;
   showSkeleton: boolean;
+  showBaseMesh: boolean;
+  preventIntersections: boolean;
+  gripLeft: number;
+  gripRight: number;
   customJoints: CustomJointOverrides;
 }
 

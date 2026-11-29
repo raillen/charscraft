@@ -1,3 +1,4 @@
+import { HEAD_SHAPES } from './headProfiles';
 import {
   AgeGroup,
   ArtStyleId,
@@ -336,6 +337,12 @@ export function randomizeCharacter(
     next.body.torsoShape = pickOrKeep(locks, 'body', 'torsoShape', current.body.torsoShape, rng.pick(profile.torsos));
     next.body.posture = pickOrKeep(locks, 'body', 'posture', current.body.posture, rng.pick<PostureType>(profile.postures));
     next.body.skinColor = pickOrKeep(locks, 'body', 'skinColor', current.body.skinColor, rng.pick(SKIN_TONES));
+    next.body.neckLength = pickOrKeep(locks, 'body', 'neckLength', current.body.neckLength, round2(rng.range(0.91, 1.13)));
+    next.body.neckWidth = pickOrKeep(locks, 'body', 'neckWidth', current.body.neckWidth, round2(rng.range(0.90, 1.12)));
+    next.body.neckDefinition = pickOrKeep(locks, 'body', 'neckDefinition', current.body.neckDefinition, round2(rng.range(0.3, 0.75)));
+    next.body.palmWidth = pickOrKeep(locks, 'body', 'palmWidth', current.body.palmWidth, round2(rng.range(0.91, 1.09)));
+    next.body.fingerThickness = pickOrKeep(locks, 'body', 'fingerThickness', current.body.fingerThickness, round2(rng.range(0.89, 1.10)));
+    next.body.fingerLength = pickOrKeep(locks, 'body', 'fingerLength', current.body.fingerLength, round2(rng.range(0.91, 1.13)));
   }
 
   const genderPool = GENDER_ITEM_POOLS[next.body.gender];
@@ -347,10 +354,10 @@ export function randomizeCharacter(
       next.artStyle === 'voxel'
         ? ['blocky', 'square']
         : next.body.gender === 'feminine'
-        ? ['oval', 'heart', 'round']
+        ? ['oval', 'heart', 'round', 'diamond', 'oblong']
         : next.body.gender === 'masculine'
-        ? ['oval', 'square', 'diamond']
-        : ['oval', 'round', 'square', 'diamond', 'heart'];
+        ? ['oval', 'square', 'diamond', 'rectangle', 'triangle', 'oblong']
+        : ['oval', 'round', 'square', 'diamond', 'heart', 'oblong', 'rectangle', 'triangle'];
     next.head.headShape = pickOrKeep(locks, 'head', 'headShape', current.head.headShape, rng.pick(shapes));
     next.head.faceWidth = pickOrKeep(locks, 'head', 'faceWidth', current.head.faceWidth, round2(rng.range(0.92, 1.08)));
     next.head.jawWidth = pickOrKeep(locks, 'head', 'jawWidth', current.head.jawWidth, round2(next.body.gender === 'feminine' ? rng.range(0.8, 0.92) : rng.range(0.92, 1.12)));
@@ -367,6 +374,14 @@ export function randomizeCharacter(
     next.head.earSize = pickOrKeep(locks, 'head', 'earSize', current.head.earSize, round2(rng.range(0.85, 1.12)));
     next.head.earTilt = pickOrKeep(locks, 'head', 'earTilt', current.head.earTilt, Math.round(rng.range(-8, 8)));
     next.head.earForward = pickOrKeep(locks, 'head', 'earForward', current.head.earForward, round2(rng.range(-0.5, 0.5)));
+    next.head.chinProjection = pickOrKeep(locks, 'head', 'chinProjection', current.head.chinProjection, round2(rng.range(0.25, 0.75)));
+    next.head.faceHeight = pickOrKeep(locks, 'head', 'faceHeight', current.head.faceHeight, round2(rng.range(0.95, 1.07)));
+    next.head.foreheadWidth = pickOrKeep(locks, 'head', 'foreheadWidth', current.head.foreheadWidth, round2(rng.range(0.94, 1.07)));
+    next.head.jawAngle = pickOrKeep(locks, 'head', 'jawAngle', current.head.jawAngle, round2(rng.range(0.30, 0.68)));
+    next.head.chinWidth = pickOrKeep(locks, 'head', 'chinWidth', current.head.chinWidth, round2(rng.range(0.90, 1.10)));
+    next.head.noseWidth = pickOrKeep(locks, 'head', 'noseWidth', current.head.noseWidth, round2(rng.range(0.88, 1.13)));
+    next.head.noseProjection = pickOrKeep(locks, 'head', 'noseProjection', current.head.noseProjection, round2(rng.range(0.83, 1.17)));
+    next.head.noseBridge = pickOrKeep(locks, 'head', 'noseBridge', current.head.noseBridge, round2(rng.range(0.25, 0.75)));
   }
 
   const randomHairColor = next.body.age === 'elder' ? '#D6D8DE' : hairRng.pick(HAIR_COLORS);
@@ -580,6 +595,14 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   out.body.height = clampFinite(out.body.height, 0.72, 1.25, 1);
   out.body.weight = clampFinite(out.body.weight, 0.7, 1.35, 1);
   out.body.bodyFat = clampFinite(out.body.bodyFat, 0, 1, 0.25);
+  out.body.neckLength = clampFinite(out.body.neckLength, 0.75, 1.4, 1);
+  out.body.neckWidth = clampFinite(out.body.neckWidth, 0.75, 1.3, 1);
+  out.body.neckDefinition = clampFinite(out.body.neckDefinition, 0, 1, 0.5);
+  out.body.palmWidth = clampFinite(out.body.palmWidth, 0.82, 1.23, 1);
+  out.body.fingerThickness = clampFinite(out.body.fingerThickness, 0.76, 1.24, 1);
+  out.body.fingerLength = clampFinite(out.body.fingerLength, 0.78, 1.28, 1);
+  out.rig.gripLeft = clampFinite(out.rig.gripLeft, 0, 1, 0);
+  out.rig.gripRight = clampFinite(out.rig.gripRight, 0, 1, 0);
   out.body.headRatio = clampFinite(out.body.headRatio, 0.75, 1.45, 1);
   out.body.shoulderWidth = clampFinite(out.body.shoulderWidth, 0.75, 1.35, 1);
   out.body.hipWidth = clampFinite(out.body.hipWidth, 0.75, 1.35, 1);
@@ -596,8 +619,17 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   out.hair.gradient = clampFinite(out.hair.gradient, 0, 1, 0.35);
   out.hair.streakAmount = clampFinite(out.hair.streakAmount, 0, 1, 0);
   if (typeof out.hair.streakColor !== 'string') out.hair.streakColor = '#C98A4B';
+  if (!HEAD_SHAPES.some(({ id }) => id === out.head.headShape)) out.head.headShape = 'oval';
+  out.head.faceHeight = clampFinite(out.head.faceHeight, 0.86, 1.16, 1);
+  out.head.foreheadWidth = clampFinite(out.head.foreheadWidth, 0.82, 1.20, 1);
+  out.head.jawAngle = clampFinite(out.head.jawAngle, 0, 1, 0.5);
+  out.head.chinWidth = clampFinite(out.head.chinWidth, 0.72, 1.26, 1);
+  out.head.noseWidth = clampFinite(out.head.noseWidth, 0.72, 1.34, 1);
+  out.head.noseProjection = clampFinite(out.head.noseProjection, 0.60, 1.45, 1);
   out.head.faceWidth = clampFinite(out.head.faceWidth, 0.8, 1.2, 1);
   out.head.jawWidth = clampFinite(out.head.jawWidth, 0.7, 1.25, 0.95);
+  out.head.chinProjection = clampFinite(out.head.chinProjection, 0, 1, 0.5);
+  out.head.noseBridge = clampFinite(out.head.noseBridge, 0, 1, 0.5);
   out.head.chinLength = clampFinite(out.head.chinLength, 0.75, 1.25, 1);
   out.head.cheekFullness = clampFinite(out.head.cheekFullness, 0, 1, 0.4);
   out.head.cheekbone = clampFinite(out.head.cheekbone, 0, 1, 0.45);

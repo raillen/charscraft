@@ -1,3 +1,4 @@
+import { resolveHeadCenterY } from '../../core/headProfiles';
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
 import { hashSeed, SeededRandom } from '../../core/prng';
@@ -69,7 +70,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const fw = surfaceParams.head.faceWidth * (config.body.gender === 'feminine' ? 0.96 : 1.0);
   const vol = config.hair.volume;
   const len = config.hair.length;
-  const cy = r * 0.96;
+  const cy = style === 'voxel' ? r * 0.96 : resolveHeadCenterY(surfaceParams.head, r);
 
   const fit = getHeadwearHairFit(config.accessories.headwear);
   const hatScale = fit.crownScale;

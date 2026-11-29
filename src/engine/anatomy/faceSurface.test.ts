@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { HEAD_SHAPES } from '../../core/headProfiles';
 import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
-import { CharacterConfig, EyeStyle, FaceExpression, FaceTechnique, HeadShape } from '../../types/character';
+import { CharacterConfig, EyeStyle, FaceExpression, FaceTechnique } from '../../types/character';
 import { createSculptedHeadGeometry } from '../geometryHelpers';
 import { ModularCharacterAssembly } from '../characterBuilder';
 import {
@@ -20,8 +21,43 @@ function cloneConfig(): CharacterConfig {
   return JSON.parse(JSON.stringify(DEFAULT_CHARACTER_CONFIG));
 }
 
+test('new head silhouettes and local controls move their corresponding landmarks', () => {
+  const cfg = cloneConfig();
+  const head = cfg.head;
+  const params = { style: 'highpoly' as const, radius: 0.2, head, gender: cfg.body.gender, eyes: cfg.eyes };
+  const at = (x: number, y: number, z: number) => {
+    const d = new THREE.Vector3(x, y, z).normalize();
+    return deformHeadPoint(d.x, d.y, d.z, params);
+  };
+
+  head.headShape = 'oblong';
+  const tall = at(0, 1, 0).y;
+  head.headShape = 'round';
+  assert.ok(tall > at(0, 1, 0).y * 1.2);
+
+  head.headShape = 'triangle';
+  const broadJaw = at(0.79, -0.53, 0.24).x;
+  const narrowForehead = at(0.76, 0.58, 0.25).x;
+  head.headShape = 'diamond';
+  assert.ok(broadJaw > at(0.79, -0.53, 0.24).x * 1.3);
+  assert.ok(broadJaw > narrowForehead * 1.3);
+
+  const noseDir = [0, -0.16, 0.98] as const;
+  head.noseProjection = 0.6;
+  const shortNose = at(...noseDir);
+  head.noseProjection = 1.45;
+  const longNose = at(...noseDir);
+  assert.ok(longNose.z - shortNose.z > params.radius * 0.09);
+  assert.equal(longNose.y, shortNose.y);
+
+  head.chinWidth = 0.72;
+  const narrowChin = at(0.48, -0.82, 0.34).x;
+  head.chinWidth = 1.26;
+  assert.ok(at(0.48, -0.82, 0.34).x > narrowChin * 1.23);
+});
+
 test('sampleHeadSurface produces finite outward anchors on every headShape and extreme', () => {
-  const shapes: HeadShape[] = ['oval', 'round', 'square', 'diamond', 'heart', 'blocky'];
+  const shapes = HEAD_SHAPES.map(({ id }) => id);
   const dirs = [
     new THREE.Vector3(0, 0, 1),
     new THREE.Vector3(0.4, 0.15, 0.9),
@@ -40,6 +76,10 @@ test('sampleHeadSurface produces finite outward anchors on every headShape and e
         cfg.head.headShape = headShape;
         cfg.head.faceWidth = faceWidth;
         cfg.head.jawWidth = jawWidth;
+        cfg.head.faceHeight = faceWidth < 1 ? 0.86 : 1.16;
+        cfg.head.jawAngle = jawWidth < 1 ? 0.04 : 0.96;
+        cfg.head.foreheadWidth = faceWidth;
+        cfg.head.chinWidth = jawWidth;
         cfg.head.chinLength = headShape === 'diamond' ? 1.25 : 0.85;
         cfg.head.cheekFullness = headShape === 'round' ? 1.0 : 0.2;
 
@@ -198,7 +238,7 @@ test('computeExpressionRigState coordinates brows, eyelids, and mouth across all
 });
 
 test('ModularCharacterAssembly builds cleanly across head shapes, face techniques, eyewear, and voxel', () => {
-  const shapes: HeadShape[] = ['oval', 'round', 'square', 'diamond', 'heart'];
+  const shapes = HEAD_SHAPES.map(({ id }) => id);
   const techniques: FaceTechnique[] = ['auto', 'texture', 'hybrid', 'geometry'];
 
   for (const headShape of shapes) {

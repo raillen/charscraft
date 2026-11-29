@@ -14,7 +14,11 @@ export {
   createSculptedHeadGeometry,
   createSculptedNoseGeometry,
   createSculptedEarGeometry,
+  resolveEarDimensions,
+  resolveEarPlacement,
+  resolveEarLobePoint,
 } from './geometry/head';
+export type { EarDimensions, EarPlacement } from './geometry/head';
 export { createStylizedEyeGroup, createLocalEyebrowGeometry } from './geometry/eyes';
 export { createLocalMouthGeometry } from './geometry/mouth';
 export { createHandGroup } from './geometry/hands';
