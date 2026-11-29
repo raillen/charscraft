@@ -10,11 +10,12 @@ import {
 } from './prng';
 import { ART_STYLES, DEFAULT_CHARACTER_CONFIG, GENDER_ITEM_POOLS, isArtStyleAvailable } from './catalog';
 
-test('art styles preserve Voxel data while only HQ is available', () => {
+test('art styles keep Voxel selectable in UI but out of the random pool', () => {
   const ids = ART_STYLES.map((s) => s.id);
   assert.deepEqual(ids, ['highpoly', 'voxel']);
   assert.equal(isArtStyleAvailable('highpoly'), true);
-  assert.equal(isArtStyleAvailable('voxel'), false);
+  assert.equal(isArtStyleAvailable('voxel'), true);
+  assert.equal(ART_STYLES.find((s) => s.id === 'voxel')?.inRandomPool, false);
 });
 
 test('random art-style generation never selects disabled Voxel', () => {

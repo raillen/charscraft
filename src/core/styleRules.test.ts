@@ -42,4 +42,6 @@ test('capability flags split base-mesh preview and retro restore per style', () 
   assert.equal(getStyleRules('voxel').baseMeshPreview, false);
   assert.equal(getStyleRules('highpoly').restoreHiResOnLeaveRetro, true);
   assert.equal(getStyleRules('voxel').restoreHiResOnLeaveRetro, false);
+  assert.equal(getStyleRules('highpoly').blocky, false);
+  assert.equal(getStyleRules('voxel').blocky, true);
 });

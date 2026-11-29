@@ -296,7 +296,7 @@ export function randomizeCharacter(
 
   // 1. Art style
   if (shouldUpdate('artStyle') && onlySection === 'artStyle') {
-    const style = styleRng.pick(ART_STYLES.filter((entry) => entry.available));
+    const style = styleRng.pick(ART_STYLES.filter((entry) => entry.available && entry.inRandomPool));
     next.artStyle = style.id;
   }
 

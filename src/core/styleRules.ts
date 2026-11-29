@@ -23,6 +23,8 @@ export interface StyleRules {
   readonly baseMeshPreview: boolean;
   /** Leaving a retro shader restores hi-res linear textures on this style. */
   readonly restoreHiResOnLeaveRetro: boolean;
+  /** Blocky/cubic geometry variant (voxel). Shared builders query this, never artStyle. */
+  readonly blocky: boolean;
   headShapePool(gender: GenderPresentation): HeadShape[];
   eyeStylePool(gender: GenderPresentation): EyeStyle[];
   eyebrowStylePool(gender: GenderPresentation): EyebrowStyle[];
@@ -34,6 +36,7 @@ export const HIGH_POLY_RULES: StyleRules = {
   id: 'highpoly',
   baseMeshPreview: true,
   restoreHiResOnLeaveRetro: true,
+  blocky: false,
   headShapePool: (gender) =>
     gender === 'feminine'
       ? ['oval', 'heart', 'round', 'diamond', 'oblong']
@@ -64,6 +67,7 @@ export const VOXEL_RULES: StyleRules = {
   id: 'voxel',
   baseMeshPreview: false,
   restoreHiResOnLeaveRetro: false,
+  blocky: true,
   headShapePool: () => ['blocky', 'square'],
   eyeStylePool: () => ['pixel', 'minimal', 'expressive'],
   eyebrowStylePool: () => ['pixel'],

@@ -60,6 +60,8 @@ export const ART_STYLES: Array<{
   defaultTexRes: 64 | 128 | 256 | 512;
   defaultFilter: 'nearest' | 'linear';
   available: boolean;
+  /** Selectable in UI vs included in the random art-style pool. */
+  inRandomPool: boolean;
 }> = [
   {
     id: 'highpoly',
@@ -70,6 +72,7 @@ export const ART_STYLES: Array<{
     defaultTexRes: 512,
     defaultFilter: 'linear',
     available: true,
+    inRandomPool: true,
   },
   {
     id: 'voxel',
@@ -79,7 +82,8 @@ export const ART_STYLES: Array<{
     defaultShader: 'standard',
     defaultTexRes: 64,
     defaultFilter: 'nearest',
-    available: false,
+    available: true,
+    inRandomPool: false,
   },
 ];
 
