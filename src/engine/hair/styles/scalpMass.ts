@@ -190,7 +190,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       const theta = i * GOLDEN + li * 0.7 + rng.range(-0.05, 0.05);
       const out = new THREE.Vector3(Math.sin(theta) * rad, y, Math.cos(theta) * rad).normalize();
       // Frame forehead cleanly above brows without blocking eyes
-      if (out.z > 0.62 && out.y < 0.3) continue;
+      if (out.z > 0.62 && out.y < 0.45) continue;
       if (out.y > coverSy) continue;
 
       const tangent = new THREE.Vector3().crossVectors(out, new THREE.Vector3(0, 1, 0));

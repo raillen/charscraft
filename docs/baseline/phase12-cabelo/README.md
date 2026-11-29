@@ -13,10 +13,11 @@ alteração de geometria de cabelo nesta fase.
 
 ## Próximos alvos (backlog cabelo)
 
-1. **Franja do afro** sobre a sobrancelha/olhos — defeito confirmado. Um clamp de
-   clearance mais largo colapsou o volume do afro (revertido); o fix precisa ser
-   cirúrgico no builder do afro (elevar só as raízes frontais da franja), não no
-   clamp global.
+1. **Franja do afro** — resolvido: o corte frontal dos crown-cards do afro
+   (`scalpMass.ts`, `out.z>0.62 && out.y<0.45`) + hairline frontal elevado
+   (`scalp.ts` frontNy 0.52) levantam a franja acima da sobrancelha; olhos livres
+   (confirmado visualmente). Um clamp global de clearance foi tentado e revertido
+   (colapsava o volume).
 2. **Coque duplo (space_buns)** — reconstruir como dois coques limpos e assentados.
 3. Diferenciação de silhuetas entre cortes.
 
