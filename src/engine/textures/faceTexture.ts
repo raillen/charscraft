@@ -106,21 +106,42 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
         ctx.fill();
       }
 
-      // Soft warm shadow directly under nose tip & upper philtrum integration
+      // Nose reads as form, not a smudge: tight under-tip shadow + nostrils +
+      // alar side shading + a faint bridge highlight.
       if (head.noseStyle !== 'none') {
-        const noseShadow = ctx.createRadialGradient(
-          noseTipX,
-          noseTipY + eyeR * 0.25,
-          1,
-          noseTipX,
-          noseTipY + eyeR * 0.25,
-          eyeR * 0.9
-        );
-        noseShadow.addColorStop(0, 'rgba(76, 36, 26, 0.16)');
-        noseShadow.addColorStop(1, 'rgba(76, 36, 26, 0.0)');
-        ctx.fillStyle = noseShadow;
+        const ny = noseTipY;
+        const under = ctx.createRadialGradient(noseTipX, ny + eyeR * 0.2, 1, noseTipX, ny + eyeR * 0.2, eyeR * 0.55);
+        under.addColorStop(0, 'rgba(76, 36, 26, 0.13)');
+        under.addColorStop(1, 'rgba(76, 36, 26, 0.0)');
+        ctx.fillStyle = under;
         ctx.beginPath();
-        ctx.ellipse(noseTipX, noseTipY + eyeR * 0.22, eyeR * 0.82, eyeR * 0.45, 0, 0, Math.PI * 2);
+        ctx.ellipse(noseTipX, ny + eyeR * 0.18, eyeR * 0.5, eyeR * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // nostrils
+        ctx.fillStyle = 'rgba(60, 28, 20, 0.34)';
+        for (const sx of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(noseTipX + sx * eyeR * 0.26, ny + eyeR * 0.12, eyeR * 0.11, eyeR * 0.07, sx * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // alar (side) shading
+        for (const sx of [-1, 1]) {
+          const alar = ctx.createRadialGradient(noseTipX + sx * eyeR * 0.42, ny, 1, noseTipX + sx * eyeR * 0.42, ny, eyeR * 0.22);
+          alar.addColorStop(0, 'rgba(76, 36, 26, 0.10)');
+          alar.addColorStop(1, 'rgba(76, 36, 26, 0.0)');
+          ctx.fillStyle = alar;
+          ctx.beginPath();
+          ctx.ellipse(noseTipX + sx * eyeR * 0.42, ny, eyeR * 0.16, eyeR * 0.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // faint bridge highlight
+        const bridge = ctx.createLinearGradient(noseBridgeX, noseBridgeY, noseTipX, ny);
+        bridge.addColorStop(0, 'rgba(255, 240, 225, 0.0)');
+        bridge.addColorStop(0.6, 'rgba(255, 240, 225, 0.07)');
+        bridge.addColorStop(1, 'rgba(255, 240, 225, 0.0)');
+        ctx.fillStyle = bridge;
+        ctx.beginPath();
+        ctx.ellipse(noseTipX, (noseBridgeY + ny) / 2, eyeR * 0.14, (ny - noseBridgeY) * 0.6, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 

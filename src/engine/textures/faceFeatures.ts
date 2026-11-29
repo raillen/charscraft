@@ -387,12 +387,26 @@ export function drawMouthFeature(
     ctx.lineWidth = Math.max(1.8, w * 0.075);
     ctx.stroke();
   } else {
+    // Neutral: a soft lip seam with upper-lip shadow and lower-lip fullness so it
+    // reads as lips with volume rather than a hard drawn line.
+    ctx.strokeStyle = 'rgba(70, 34, 26, 0.16)';
+    ctx.lineWidth = Math.max(1.5, w * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.4, -w * 0.06);
+    ctx.quadraticCurveTo(0, -w * 0.0, w * 0.4, -w * 0.06);
+    ctx.stroke();
     ctx.strokeStyle = fullLips ? '#522424' : lipColor;
-    ctx.lineWidth = Math.max(1.8, w * 0.075);
+    ctx.globalAlpha = 0.82;
+    ctx.lineWidth = Math.max(1.6, w * 0.06);
     ctx.beginPath();
     ctx.moveTo(-w * 0.44, 0);
     ctx.quadraticCurveTo(0, w * 0.05, w * 0.44, 0);
     ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255, 235, 220, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(0, w * 0.14, w * 0.26, w * 0.07, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
