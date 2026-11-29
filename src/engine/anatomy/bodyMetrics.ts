@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CharacterConfig } from '../../types/character';
 import { clamp } from '../../core/math';
+import { resolveHeadHeightScale } from '../../core/headProfiles';
 
 export interface BodyMetrics {
   totalHeight: number;
@@ -24,6 +25,10 @@ export interface BodyMetrics {
   legRadius: number;
   footHeight: number;
   handSize: number;
+  fingerLength: number;
+  palmWidth: number;
+  fingerThickness: number;
+  voxel: boolean;
   footSize: number;
 }
 
@@ -72,7 +77,7 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
 
   const footSize = clamp(0.95 * body.footSize * Math.sqrt(h), 0.55, 1.45);
   const footHeight =
-    footwear.style === 'barefoot'
+    footwear.style === 'barefoot' || (!isVoxel && config.rig.showBaseMesh)
       ? 0.056 * footSize
       : 0.068 * footSize + 0.036 * footwear.soleHeight;
 
@@ -84,7 +89,7 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
   const hipY = thighLen + shinLen + footHeight - 0.005;
 
   const torsoHeight = (body.age === 'child' ? 0.52 : 0.575) * h;
-  const neckHeight = (isVoxel ? 0.036 : isFem ? 0.068 : 0.062) * h;
+  const neckHeight = (isVoxel ? 0.036 : (isFem ? 0.079 : 0.072) * clamp(body.neckLength, 0.75, 1.4)) * h;
 
   const ageHeadMul = body.age === 'child' ? 1.15 : body.age === 'teen' ? 1.03 : 1.0;
   const baseHeadR =
@@ -155,7 +160,7 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
 
   // Gracefully proportioned neck tied to both head radius and shoulder width
   const neckRadius = clamp(
-    baseHeadR * (isFem ? 0.275 : isMasc ? 0.325 : 0.3) * Math.sqrt(weightMul),
+    baseHeadR * (isFem ? 0.275 : isMasc ? 0.325 : 0.3) * Math.sqrt(weightMul) * (isVoxel ? 1 : clamp(body.neckWidth, 0.75, 1.3)),
     chestW * 0.22,
     chestW * 0.44
   );
@@ -191,7 +196,11 @@ export function computeBodyMetrics(config: CharacterConfig): BodyMetrics {
   const hipOffsetX = Math.max(minHipOffsetX, hipW * 0.5);
 
   return {
-    totalHeight: hipY + torsoHeight + neckHeight + baseHeadR * 2,
+    voxel: isVoxel,
+    palmWidth: body.palmWidth,
+    fingerThickness: body.fingerThickness,
+    fingerLength: clamp(body.fingerLength, 0.78, 1.28),
+    totalHeight: hipY + torsoHeight + neckHeight + baseHeadR * (isVoxel ? 2 : 2 * resolveHeadHeightScale(config.head) - 0.04),
     hipY,
     torsoHeight,
     neckHeight,

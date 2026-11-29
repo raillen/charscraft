@@ -25,6 +25,9 @@ export function createTorsoGeometry(params: {
   sleeveless?: boolean;
   hemFlare?: number;
   bottomExtend?: number;
+  bodyNeckHeight?: number;
+  bodyNeckDetail?: number;
+  radialSegments?: number;
 }): THREE.BufferGeometry {
   const {
     style,
@@ -43,6 +46,9 @@ export function createTorsoGeometry(params: {
     sleeveless = false,
     hemFlare = 0,
     bottomExtend = 0,
+    bodyNeckHeight,
+    bodyNeckDetail = 0.5,
+    radialSegments,
   } = params;
 
   if (style === 'voxel') {
@@ -81,10 +87,37 @@ export function createTorsoGeometry(params: {
   const neckCollarRx = Math.max(neckRadius * (isClothing ? 1.28 : 1.12), chestW * 0.31);
   const neckCollarRz = Math.max(neckRadius * (isClothing ? 1.2 : 1.08), depth * 0.48);
 
-  const rings: LoftRing[] = [];
   const baseHipRx = hipW * shapeMul.hip;
   const baseHipRz = depth * (isFem ? 1.0 : 0.95);
+  const segs = radialSegments ?? getRadialSegments(style, polyDensity, 20);
+  const loftOptions = { axialSubdivisions: 2, smoothProfile: true, smoothUvSeam: true };
 
+  if (bodyNeckHeight !== undefined) {
+    const trap = 0.5 + 0.5 * bodyNeckDetail;
+    const hip = baseHipRx;
+    const waist = waistW * (1.015 - (1 - fat) * 0.035);
+    const belly = depth * fat * 0.31;
+    const chest = chestW * (1.005 + musculature * 0.024);
+    // Broader curves in the body redistribute volume between landmarks.
+    const skinRings: LoftRing[] = [
+      { y: -height * 0.068, rx: hip * 0.96, rz: depth * 0.81, zOffset: -depth * 0.08, squareness: sq * 0.72 },
+      { y: height * 0.135, rx: hip, rz: depth * 0.91, zOffset: -depth * 0.055, squareness: sq * 0.64 },
+      { y: height * 0.278, rx: THREE.MathUtils.lerp(hip, waist, 0.44) * (1 + fat * 0.035), rz: depth * 0.93, zOffset: belly * 0.12, frontBulge: belly * 0.95 },
+      { y: height * 0.407, rx: waist, rz: depth * (0.87 + fat * 0.062), zOffset: belly * 0.12, frontBulge: belly * 0.73 + abWall * 0.7 },
+      { y: height * 0.555, rx: THREE.MathUtils.lerp(waist, chest, 0.47) * latSpread, rz: depth * 0.95, frontBulge: belly * 0.23 + bustAmt * 0.29, backIndent: 0.004 },
+      { y: height * 0.713, rx: chest, rz: depth * 0.99 + pecBump * 0.65, zOffset: depth * 0.026, frontBulge: bustAmt * 0.61 + pecBump * 0.3, bustSplit: bustAmt * 0.51, backIndent: 0.005, squareness: sq * 0.72 },
+      { y: height * 0.846, rx: chest * 0.91, rz: depth * 0.84, zOffset: -depth * 0.016, squareness: sq * 0.5 },
+      { y: height * 0.925, rx: chest * (0.64 + 0.07 * trap), rz: depth * 0.66, zOffset: -depth * 0.045, squareness: 0.06 },
+      { y: height * 0.983, rx: Math.max(neckRadius * (1.16 + 0.15 * trap), chestW * 0.36), rz: neckRadius * 1.17, zOffset: -neckRadius * 0.13 },
+      { y: height + bodyNeckHeight * 0.3, rx: neckRadius * 0.98, rz: neckRadius * 0.98, zOffset: -neckRadius * 0.11, frontBulge: neckRadius * 0.065 * trap },
+      { y: height + bodyNeckHeight * 0.82, rx: neckRadius * 0.9, rz: neckRadius * 0.95, zOffset: -neckRadius * 0.09, frontBulge: neckRadius * 0.08 * trap },
+      { y: height + bodyNeckHeight + neckRadius * 0.37, rx: neckRadius, rz: neckRadius * 0.99, zOffset: -neckRadius * 0.1 },
+      { y: height + bodyNeckHeight + neckRadius * 0.92, rx: neckRadius * 0.86, rz: neckRadius * 0.85, zOffset: -neckRadius * 0.06 }
+    ];
+    return createLoftGeometry(skinRings, segs, false, false, loftOptions);
+  }
+
+  const rings: LoftRing[] = [];
   if (isClothing) {
     const clampedFlare = Math.min(0.1, hemFlare);
     const hemRx = baseHipRx * (1.0 + clampedFlare);
@@ -191,12 +224,7 @@ export function createTorsoGeometry(params: {
     }
   );
 
-  const segs = getRadialSegments(style, polyDensity, 20);
-  return createLoftGeometry(rings, segs, true, true, {
-    axialSubdivisions: 2,
-    smoothProfile: true,
-    smoothUvSeam: true,
-  });
+  return createLoftGeometry(rings, segs, true, !isClothing, loftOptions);
 }
 
 

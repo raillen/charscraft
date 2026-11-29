@@ -169,6 +169,7 @@ export function createContinuousArmGeometry(params: {
   isSleeve?: boolean;
   sleevePad?: number;
   forearmFraction?: number;
+  surfaceSegments?: number;
 }): THREE.BufferGeometry {
   const {
     style,
@@ -184,6 +185,7 @@ export function createContinuousArmGeometry(params: {
     isSleeve = false,
     sleevePad = 0,
     forearmFraction = 1.0,
+    surfaceSegments,
   } = params;
 
   const pad = isSleeve ? sleevePad : 0;
@@ -207,7 +209,7 @@ export function createContinuousArmGeometry(params: {
   const rings: LoftRing[] = [];
 
   // Distal end (wrist or sleeve cuff)
-  if (!isSleeve) {
+  if (!isSleeve && surfaceSegments === undefined) {
     // Soft tucked wrist end inside the palm socket
     rings.push(
       { y: endY - wristR * 0.42, rx: wristR * 0.48, rz: wristR * 0.44, xOffset: xOff, squareness: 0.05 },
@@ -235,11 +237,11 @@ export function createContinuousArmGeometry(params: {
         squareness: 0.1,
       },
       {
-        y: endY + foreLenActual * 0.68,
+        y: endY + foreLenActual * 0.64,
         rx: foreTopR,
         rz: foreTopR * 0.98,
         xOffset: xOff,
-        zOffset: armRadius * 0.04,
+        zOffset: armRadius * 0.09,
         squareness: 0.1,
       }
     );
@@ -262,7 +264,7 @@ export function createContinuousArmGeometry(params: {
       rx: elbowR * 0.97,
       rz: elbowR * 1.02,
       xOffset: xOff,
-      zOffset: -0.002,
+      zOffset: -armRadius * 0.075,
       squareness: 0.06,
     },
     {
@@ -319,8 +321,9 @@ export function createContinuousArmGeometry(params: {
     }
   );
 
-  const segs = getRadialSegments(style, polyDensity, 14);
-  const geo = createLoftGeometry(rings, segs, !isSleeve, true, {
+  if (surfaceSegments !== undefined) rings.splice(-3);
+  const segs = surfaceSegments ?? getRadialSegments(style, polyDensity, 14);
+  const geo = createLoftGeometry(rings, segs, surfaceSegments === undefined && !isSleeve, surfaceSegments === undefined, {
     axialSubdivisions: 1,
     smoothProfile: true,
     smoothUvSeam: true,
@@ -328,7 +331,9 @@ export function createContinuousArmGeometry(params: {
 
   applyLimbSkinWeights(geo, {
     jointY: elbowY,
-    jointBlendHalf: Math.max(0.032, elbowBand * 1.35),
+    jointBlendHalf: surfaceSegments === undefined
+      ? Math.max(0.032, elbowBand * 1.35)
+      : Math.max(0.042, elbowBand * 1.67, armRadius * 1.22),
     upperBoneIdx: side > 0 ? BONE_INDEX.upperArmL : BONE_INDEX.upperArmR,
     lowerBoneIdx: side > 0 ? BONE_INDEX.forearmL : BONE_INDEX.forearmR,
   });
@@ -357,6 +362,7 @@ export function createContinuousLegGeometry(params: {
   isBaggy?: boolean;
   isJoggers?: boolean;
   shinFraction?: number;
+  surfaceSegments?: number;
 }): THREE.BufferGeometry {
   const {
     style,
@@ -374,6 +380,7 @@ export function createContinuousLegGeometry(params: {
     isBaggy = false,
     isJoggers = false,
     shinFraction = 1.0,
+    surfaceSegments,
   } = params;
 
   const pad = isTrouser ? trouserPad : 0;
@@ -399,7 +406,7 @@ export function createContinuousLegGeometry(params: {
   const rings: LoftRing[] = [];
 
   // Distal ankle / trouser hem
-  if (!isTrouser) {
+  if (!isTrouser && surfaceSegments === undefined) {
     rings.push(
       { y: endY - ankleR * 0.35, rx: ankleR * 0.62, rz: ankleR * 0.64, xOffset: xOff, squareness: 0.04 }
     );
@@ -451,7 +458,8 @@ export function createContinuousLegGeometry(params: {
       rx: kneeR * 0.97,
       rz: kneeR * 1.03,
       xOffset: xOff,
-      zOffset: 0.005,
+      zOffset: legRadius * 0.12,
+      frontBulge: isTrouser ? 0 : legRadius * 0.075,
       squareness: 0.07,
     },
     {
@@ -507,8 +515,9 @@ export function createContinuousLegGeometry(params: {
     }
   );
 
-  const segs = getRadialSegments(style, polyDensity, 14);
-  const geo = createLoftGeometry(rings, segs, !isTrouser, true, {
+  if (surfaceSegments !== undefined) rings.splice(-3);
+  const segs = surfaceSegments ?? getRadialSegments(style, polyDensity, 14);
+  const geo = createLoftGeometry(rings, segs, surfaceSegments === undefined && !isTrouser, surfaceSegments === undefined, {
     axialSubdivisions: 1,
     smoothProfile: true,
     smoothUvSeam: true,

@@ -28,8 +28,8 @@ export function createSculptedHeadGeometry(params: {
     return geo;
   }
 
-  const widthSegs = Math.max(28, Math.round(32 * polyDensity));
-  const heightSegs = Math.max(22, Math.round(26 * polyDensity));
+  const widthSegs = Math.max(44, Math.round(54 * polyDensity));
+  const heightSegs = Math.max(32, Math.round(43 * polyDensity));
 
   // phiStart = -PI/2 puts u=0.5 squarely on +Z (front face) and the UV seam at -Z (back of head)
   // so ZERO triangles wrap across u=0 <-> u=1!
@@ -122,56 +122,34 @@ export function createSculptedEarGeometry(
     return new THREE.BoxGeometry(s * 0.16, s * 0.32, s * 0.2);
   }
 
-  const h = earStyle === 'large' ? s * 0.44 : earStyle === 'minimal' ? s * 0.26 : s * 0.34;
-  const w = earStyle === 'pointed' ? s * 0.36 : earStyle === 'large' ? s * 0.26 : s * 0.2;
-
-  const shape = new THREE.Shape();
-  if (earStyle === 'pointed') {
-    // Stylized elf / fantasy pointed ear silhouette
-    shape.moveTo(0, -h * 0.45);
-    shape.quadraticCurveTo(w * 0.45, -h * 0.42, w * 1.15, h * 0.48);
-    shape.quadraticCurveTo(w * 0.45, h * 0.55, 0, h * 0.32);
-    shape.closePath();
-  } else {
-    // Organic rounded human ear with full upper helix & gentle lower lobe
-    shape.moveTo(0, -h * 0.48);
-    shape.bezierCurveTo(w * 0.72, -h * 0.54, w * 0.92, -h * 0.1, w * 0.98, h * 0.16);
-    shape.bezierCurveTo(w * 1.02, h * 0.52, w * 0.45, h * 0.58, 0, h * 0.38);
-    shape.closePath();
-  }
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: s * 0.06,
-    bevelEnabled: true,
-    bevelThickness: s * 0.032,
-    bevelSize: s * 0.025,
-    bevelSegments: 2,
-    curveSegments: 8,
-  });
-  geo.center();
-  if (side < 0) {
-    geo.scale(-1, 1, 1);
-    // Flip winding after negative X scale so normals stay outward
-    const idx = geo.index;
-    if (idx) {
-      for (let i = 0; i < idx.count; i += 3) {
-        const tmp = idx.getX(i + 1);
-        idx.setX(i + 1, idx.getX(i + 2));
-        idx.setX(i + 2, tmp);
-      }
-      idx.needsUpdate = true;
-    } else {
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i += 3) {
-        for (let k = 0; k < 3; k++) {
-          const a = p.array[(i + 1) * 3 + k];
-          (p.array as Float32Array)[(i + 1) * 3 + k] = p.array[(i + 2) * 3 + k];
-          (p.array as Float32Array)[(i + 2) * 3 + k] = a;
-        }
-      }
-      p.needsUpdate = true;
+  const pointed = earStyle === 'pointed';
+  const short = earStyle === 'minimal';
+  const round = earStyle === 'round';
+  const large = earStyle === 'large';
+  const height = s * (large ? 0.46 : short ? 0.24 : round ? 0.30 : 0.36);
+  const width = s * (pointed ? 0.31 : large ? 0.28 : round ? 0.24 : 0.21);
+  const geo = new THREE.SphereGeometry(1, 22, 18);
+  const positions = geo.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const nx = positions.getX(i);
+    const ny = positions.getY(i);
+    const nz = positions.getZ(i);
+    const coordinate = nx * side;
+    const lower = THREE.MathUtils.smoothstep(-ny, 0.3, 0.97);
+    const top = pointed ? THREE.MathUtils.smoothstep(ny, 0.18, 0.97) : 0;
+    const x = width * (nx * (0.53 - lower * 0.095) + side * (ny * 0.10 + top * 0.47));
+    const y = height * (ny * 0.5 + top * 0.19);
+    let z = s * nz * (0.067 + lower * 0.012);
+    if (nz > 0) {
+      const radial = Math.hypot(coordinate * 0.94, ny);
+      const helix = Math.exp(-(((radial - 0.71) / 0.17) ** 2)) * (1 - lower * 0.65);
+      const concha = Math.exp(-(((coordinate + 0.23) / 0.37) ** 2) - (((ny + 0.19) / 0.40) ** 2));
+      const innerRidge = Math.exp(-(((coordinate - 0.19 + ny * 0.23) / 0.15) ** 2) - (((ny - 0.18) / 0.49) ** 2));
+      z += s * THREE.MathUtils.smoothstep(nz, 0, 0.49) * (0.027 * helix - 0.047 * concha + 0.019 * innerRidge);
     }
+    positions.setXYZ(i, x, y, z);
   }
   geo.computeVertexNormals();
+  reconcileSeamNormals(geo, 19, 22);
   return geo;
 }

@@ -134,6 +134,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
         height: m.torsoHeight,
         chestW: m.chestW,
         openingScale,
+        neckY: m.torsoHeight * 1.012,
       });
       if (opened !== outerGeo) {
         outerGeo.dispose();
@@ -375,10 +376,16 @@ export function buildTop(ctx: ModuleBuildContext): void {
     if (top.collarDetail && top.style !== 'tank') {
       const collarR = neckR * 1.36;
       const collarMat = top.style === 'shirt' || top.style === 'sweater' ? secMat : accentMat;
-      const collar = new THREE.Mesh(
-        new THREE.TorusGeometry(collarR, top.style === 'sweater' ? 0.028 : 0.019, 8, getRadialSegments(style, poly, 16)),
-        collarMat
+      const tube = style === 'voxel'
+        ? (top.style === 'sweater' ? 0.028 : 0.019)
+        : (top.style === 'sweater' ? 0.014 : 0.008);
+      const opening = style !== 'voxel' && isOpenFront ? Math.PI * 0.38 : 0;
+      const collarGeometry = new THREE.TorusGeometry(
+        collarR, tube, 8, getRadialSegments(style, poly, 16), Math.PI * 2 - opening
       );
+      if (opening > 0) collarGeometry.rotateZ(Math.PI / 2 + opening / 2);
+      const collar = new THREE.Mesh(collarGeometry, collarMat);
+      collar.name = 'Top_Collar';
       collar.rotation.x = Math.PI / 2 + 0.14;
       collar.position.set(0, m.torsoHeight * 0.99, 0.004);
       torsoClothGrp.add(collar);

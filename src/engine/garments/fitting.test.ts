@@ -37,6 +37,10 @@ const METRICS = {
   legRadius: 0.07,
   footHeight: 0.06,
   handSize: 1,
+  fingerLength: 1,
+  palmWidth: 1,
+  fingerThickness: 1,
+  voxel: false,
   footSize: 1,
 };
 

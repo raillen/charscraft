@@ -82,7 +82,9 @@ test('computeBodyMetrics preserves positive, finite, correlated anatomical bound
 
   for (const { label, cfg } of cases) {
     const m = computeBodyMetrics(cfg);
+    assert.equal(m.voxel, cfg.artStyle === 'voxel');
     for (const [k, v] of Object.entries(m)) {
+      if (typeof v === 'boolean') continue;
       assert.ok(Number.isFinite(v) && v > 0, `${label}: ${k} must be positive & finite (got ${v})`);
     }
 

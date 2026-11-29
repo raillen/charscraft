@@ -5,7 +5,8 @@ import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUti
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CharacterConfig, ExportOptions } from '../types/character';
 import { GENERATOR_VERSION } from '../core/prng';
-import { BodyMetrics, HumanoidRig, buildExportAnimationClips } from './rigSystem';
+import { BodyMetrics, HumanoidRig, buildExportAnimationClips, getExtraArmOutward } from './rigSystem';
+import { getPoseCollisionSettings } from './anatomy/poseCollision';
 import { MaterialSpec } from './shaderSystem';
 import { generateFacialAtlasCanvas } from './textureGenerator';
 import { disposeClonedMaterials } from './dispose';
@@ -278,7 +279,11 @@ export async function exportCharacterAsset(params: {
   // GLB or GLTF
   const animations =
     options.includeRig && options.includeAnimations
-      ? buildExportAnimationClips(rig, metrics)
+      ? buildExportAnimationClips(rig, metrics, {
+          gripLeft: config.rig.gripLeft,
+          gripRight: config.rig.gripRight,
+          collision: getPoseCollisionSettings(config, rig),
+        }, config.body.posture, getExtraArmOutward(config))
       : [];
 
   const exporter = new GLTFExporter();

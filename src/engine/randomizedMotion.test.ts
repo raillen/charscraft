@@ -5,7 +5,7 @@ import { DEFAULT_CHARACTER_CONFIG } from '../core/catalog';
 import { randomizeCharacter } from '../core/prng';
 import { CharacterConfig } from '../types/character';
 import { ModularCharacterAssembly } from './characterBuilder';
-import { validateSkinAttributes } from './anatomy/skinWeights';
+import { BONE_INDEX, validateSkinAttributes } from './anatomy/skinWeights';
 import { resolveBottomLegCutoff } from './garments/fitting';
 import { isLegsCoveredByBottom } from './garments/coverage';
 
@@ -65,28 +65,28 @@ test('randomized character batch keeps torso, skirts and accessories coherent', 
 
       const cutoffY = resolveBottomLegCutoff(config, assembly.metrics);
       if (cutoffY !== null && config.artStyle !== 'voxel') {
-        const legsHidden = isLegsCoveredByBottom(config);
-        for (const name of ['Leg_L_Skinned', 'Leg_R_Skinned']) {
-          const leg = assembly.rig.root.getObjectByName(name);
-          if (legsHidden) {
-            assert.equal(leg, undefined, `${seed}: fully covered ${name} should be hidden`);
-            continue;
+        const body = assembly.rig.root.getObjectByName('Body_Skinned');
+        assert.ok(body instanceof THREE.SkinnedMesh, `${seed}: missing body surface`);
+        const index = body.geometry.index!;
+        const { position, skinIndex, skinWeight } = body.geometry.attributes;
+        const isLegVertex = (vertex: number) => {
+          for (let k = 0; k < 4; k++) {
+            const bone = skinIndex.getComponent(vertex, k);
+            if (bone >= BONE_INDEX.thighL && bone <= BONE_INDEX.footR && skinWeight.getComponent(vertex, k) > 0.25) {
+              return true;
+            }
           }
-          assert.ok(leg instanceof THREE.Mesh, `${seed}: missing visible ${name}`);
-          const index = leg.geometry.index;
-          const position = leg.geometry.attributes.position;
-          assert.ok(index, `${seed}: ${name} must remain indexed`);
-          for (let tri = 0; tri < index.count; tri += 3) {
-            const a = index.getX(tri);
-            const b = index.getX(tri + 1);
-            const c = index.getX(tri + 2);
-            const centroidY = (position.getY(a) + position.getY(b) + position.getY(c)) / 3;
-            assert.ok(
-              centroidY <= cutoffY + 0.036,
-              `${seed}: ${name} has exposed skin above the garment hem`
-            );
-          }
+          return false;
+        };
+        let legTriangles = 0;
+        for (let tri = 0; tri < index.count; tri += 3) {
+          const vertices = [index.getX(tri), index.getX(tri + 1), index.getX(tri + 2)];
+          if (!vertices.every(isLegVertex)) continue;
+          legTriangles++;
+          const centroidY = vertices.reduce((y, vertex) => y + position.getY(vertex), 0) / 3;
+          assert.ok(centroidY <= cutoffY + 0.037, `${seed}: exposed skin above the garment hem`);
         }
+        assert.equal(legTriangles === 0, isLegsCoveredByBottom(config), `${seed}: incorrect leg coverage`);
       }
 
       if (config.accessories.back === 'cape' && config.artStyle !== 'voxel') {

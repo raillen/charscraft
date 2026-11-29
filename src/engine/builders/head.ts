@@ -68,48 +68,14 @@ export function buildHead(ctx: ModuleBuildContext): void {
     headMesh.receiveShadow = true;
     headGroup.add(headMesh);
 
-    // 1. Landmark-fitted integrated sculpted nose (embedded cleanly along nasal slope!)
-    if (config.head.noseStyle !== 'none') {
+    if (style === 'voxel' && config.head.noseStyle !== 'none') {
       const noseGeo = createSculptedNoseGeometry(config.head.noseStyle, config.head.noseSize, r, style);
       const noseMesh = new THREE.Mesh(noseGeo, skinPlainMat);
-      const noseAnchorPos = lm.noseBridge.position.clone().lerp(lm.noseTip.position, 0.56);
       const noseNormal = lm.noseTip.normal.clone().lerp(lm.noseBridge.normal, 0.35).normalize();
-      const embedDepth = style === 'voxel' ? r * 0.02 : -r * 0.025;
-      noseMesh.position.copy(noseAnchorPos).addScaledVector(noseNormal, embedDepth);
-      if (style !== 'voxel') {
-        const slopeTilt = Math.atan2(
-          lm.noseTip.position.z - lm.noseBridge.position.z,
-          Math.max(0.01, lm.noseBridge.position.y - lm.noseTip.position.y)
-        );
-        noseMesh.rotation.x = THREE.MathUtils.clamp(-slopeTilt * 0.35, -0.22, 0.22);
-      }
+      noseMesh.position.copy(lm.noseBridge.position).lerp(lm.noseTip.position, 0.56).addScaledVector(noseNormal, r * 0.02);
       noseMesh.castShadow = true;
       noseMesh.userData.noOutline = true;
       headGroup.add(noseMesh);
-
-      if (style !== 'voxel' && config.head.noseStyle !== 'flat') {
-        const nostrilMat = ctx.makeMat(
-          { color: shiftHex(config.body.skinColor, -0.42), roughness: 0.9 },
-          config,
-          wireframe
-        );
-        for (const side of [-1, 1] as const) {
-          const nostril = new THREE.Mesh(
-            new THREE.SphereGeometry(r * 0.017 * config.head.noseSize, 8, 6),
-            nostrilMat
-          );
-          nostril.scale.set(1.15, 0.52, 0.42);
-          nostril.position.copy(lm.noseTip.position).add(
-            new THREE.Vector3(
-              side * r * 0.035 * config.head.noseSize,
-              -r * 0.032,
-              r * 0.006
-            )
-          );
-          nostril.userData.noOutline = true;
-          headGroup.add(nostril);
-        }
-      }
     }
 
     // 2. Landmark-fitted ears following the exact side skull contour for any headShape/faceWidth
@@ -120,9 +86,10 @@ export function buildHead(ctx: ModuleBuildContext): void {
     for (const [side, earAnchor] of earAnchors) {
       const earGeo = createSculptedEarGeometry(config.head.earStyle, config.head.earSize, r, side, style);
       const ear = new THREE.Mesh(earGeo, skinPlainMat);
-      const earOffset = (style === 'voxel' ? r * 0.04 : r * 0.022) + config.head.earForward * r * 0.028;
+      const earOffset = (style === 'voxel' ? r * 0.04 : r * 0.027);
       ear.position.copy(earAnchor.position).addScaledVector(earAnchor.normal, earOffset);
-      ear.rotation.y = -side * (style === 'voxel' ? 0.0 : 0.26);
+      ear.position.z += config.head.earForward * r * 0.044;
+      ear.rotation.y = side * (style === 'voxel' ? 0 : 0.94 - config.head.earForward * 0.15);
       ear.rotation.z = side * THREE.MathUtils.degToRad(config.head.earTilt);
       ear.castShadow = true;
       headGroup.add(ear);
@@ -163,7 +130,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
       for (const [side, anchor, lidDrop, lidTilt] of eyeSpecs) {
         const eyePivot = new THREE.Group();
         // Seat the eye dome smoothly inside the sculpted orbital recess along the local normal
-        eyePivot.position.copy(anchor.position).addScaledVector(anchor.normal, -eyeRadius * 0.06);
+        eyePivot.position.copy(anchor.position).addScaledVector(anchor.normal, -eyeRadius * 0.15);
         eyePivot.quaternion.copy(createSurfaceFrameQuaternion(anchor));
 
         const eyeContent = createStylizedEyeGroup({
@@ -188,6 +155,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
         });
         // Rotate around local Z pivot (never head origin!)
         eyeContent.rotation.z = side * eyeRotRad;
+        eyeContent.scale.z = 0.93;
         eyePivot.add(eyeContent);
         headGroup.add(eyePivot);
       }
@@ -205,6 +173,7 @@ export function buildHead(ctx: ModuleBuildContext): void {
       const lid = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skinPlainMat);
       lid.scale.set(eyeRadius * 1.06, 0.001, eyeRadius * 0.18);
       lid.position.y = eyeRadius * 0.94;
+      lid.visible = false;
       lid.userData.noOutline = true;
       lid.userData.blinkLid = true;
       lid.userData.blinkBaseY = eyeRadius * 0.98;

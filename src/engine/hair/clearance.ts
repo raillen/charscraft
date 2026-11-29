@@ -1,7 +1,8 @@
+import { resolveHeadCenterY } from '../../core/headProfiles';
 import * as THREE from 'three';
 import { BodyMetrics } from '../anatomy/bodyMetrics';
 import { FaceLandmarks } from '../anatomy/landmarks';
-import { HeadSurfaceParams, sampleHeadSurface } from '../anatomy/faceSurface';
+import { HeadSurfaceParams, deformHeadPoint } from '../anatomy/faceSurface';
 import { getHeadwearHairFit } from './scalp';
 
 export interface HairClearanceParams {
@@ -29,7 +30,7 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
   const { metrics, landmarks, surfaceParams, topFit, back, headwear } = params;
   const hatFit = getHeadwearHairFit((headwear ?? 'none') as Parameters<typeof getHeadwearHairFit>[0]);
   const coverEl = hatFit.coverElevation;
-  const centerY = surfaceParams.radius * 0.96;
+  const centerY = resolveHeadCenterY(surfaceParams.head, surfaceParams.radius);
   const center = new THREE.Vector3(0, centerY, 0);
   const headBoneY = metrics.hipY + metrics.torsoHeight + metrics.neckHeight;
   const shoulderY = metrics.shoulderY - headBoneY;
@@ -59,6 +60,7 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
   const vertex = new THREE.Vector3();
   const direction = new THREE.Vector3();
   const shoulder = new THREE.Vector3();
+  const surface = new THREE.Vector3();
   const delta = new THREE.Vector3();
   hairGroup.updateMatrixWorld(true);
   const hairInverse = new THREE.Matrix4().copy(hairGroup.matrixWorld).invert();
@@ -122,15 +124,15 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
         const distance = direction.length();
         if (distance > 1e-6) {
           direction.divideScalar(distance);
-          const surface = sampleHeadSurface(direction, surfaceParams);
-          const surfaceDistance = surface.position.distanceTo(center);
+          deformHeadPoint(direction.x, direction.y, direction.z, surfaceParams, surface);
+          const surfaceDistance = surface.distanceTo(center);
           // Under a covering hat, hair above the brim must hug the skull tightly so it
           // stays INSIDE the hat dome and never pokes through the crown or brim.
           const elevation = Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1));
           const underHatAboveBrim = coverEl !== null && elevation > coverEl - 0.05;
           const clearance = underHatAboveBrim ? surfaceParams.radius * 0.02 : projectionClearance;
           if (underHatAboveBrim || distance < surfaceDistance + clearance) {
-            vertex.copy(surface.position).addScaledVector(direction, clearance);
+            vertex.copy(center).addScaledVector(direction, surfaceDistance + clearance);
           }
         }
       }

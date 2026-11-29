@@ -1,3 +1,4 @@
+import { resolveHeadCenterY } from '../../core/headProfiles';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -31,7 +32,7 @@ function assertHairClearance(config: CharacterConfig, label: string): void {
       gender: config.body.gender,
       eyes: config.eyes,
     };
-    const center = new THREE.Vector3(0, metrics.headRadius * 0.96, 0);
+    const center = new THREE.Vector3(0, resolveHeadCenterY(config.head, metrics.headRadius), 0);
     const headBoneY = metrics.hipY + metrics.torsoHeight + metrics.neckHeight;
     const shoulderY = metrics.shoulderY - headBoneY;
     const browClearY = Math.max(landmarks.leftBrow.position.y, landmarks.rightBrow.position.y) - headBoneY + metrics.headRadius * 0.05;

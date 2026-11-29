@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { createLoftGeometry, createHandGroup } from '../../geometryHelpers';
+import { createArticulatedGlove } from '../../geometry/articulatedHand';
 import { shiftHex } from '../../colorUtils';
 export function buildHands(ctx: AccessoryBuildContext): void {
   const { config, wireframe } = ctx;
@@ -29,13 +30,38 @@ const goldMetalMat = ctx.goldMetalMat;
       if (acc.hands === 'gloves') {
         for (const side of [-1, 1] as const) {
           const handBone = side > 0 ? ctx.rig.handL : ctx.rig.handR;
-          const glove = createHandGroup(m.handSize * 1.07, wristR * 1.08, side, style, handMat);
+          const glove = style === 'voxel'
+            ? createHandGroup(m.handSize * 1.07, wristR * 1.08, side, style, handMat)
+            : new THREE.Group();
+          if (style !== 'voxel') {
+            const mesh = new THREE.SkinnedMesh(createArticulatedGlove(m, side), handMat);
+            mesh.name = side > 0 ? 'Glove_L_Skinned' : 'Glove_R_Skinned';
+            mesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
+            mesh.castShadow = mesh.receiveShadow = true;
+            mesh.frustumCulled = false;
+            glove.add(mesh);
+            ctx.addOutline(glove, config, 0.65);
+            ctx.register(ctx.rig.root, glove);
+          }
           const gCuff = new THREE.Mesh(new THREE.TorusGeometry(wristR * 1.1, 0.012, 8, 14), handTrim);
           gCuff.rotation.x = Math.PI / 2;
           gCuff.position.set(0, 0.024, 0);
-          glove.add(gCuff);
-          ctx.addOutline(glove, config, 0.75);
-          ctx.register(handBone, glove);
+          const cuff = style === 'voxel' ? glove : new THREE.Group();
+          cuff.add(gCuff);
+          ctx.addOutline(cuff, config, 0.75);
+          ctx.register(handBone, cuff);
+        }
+      } else if (acc.hands === 'fingerless' && style !== 'voxel') {
+        for (const side of [-1, 1] as const) {
+          const glove = new THREE.Group();
+          const mesh = new THREE.SkinnedMesh(createArticulatedGlove(m, side, true), handMat);
+          mesh.name = side > 0 ? 'FingerlessGlove_L_Skinned' : 'FingerlessGlove_R_Skinned';
+          mesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
+          mesh.castShadow = mesh.receiveShadow = true;
+          mesh.frustumCulled = false;
+          glove.add(mesh);
+          ctx.addOutline(glove, config, 0.65);
+          ctx.register(ctx.rig.root, glove);
         }
       } else if (acc.hands === 'fingerless') {
         for (const side of [-1, 1] as const) {

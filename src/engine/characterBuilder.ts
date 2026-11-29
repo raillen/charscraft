@@ -1,3 +1,4 @@
+import { resolveHeadCenterY } from '../core/headProfiles';
 import * as THREE from 'three';
 import { CharacterConfig } from '../types/character';
 import { BodyMetrics, computeBodyMetrics } from './anatomy/bodyMetrics';
@@ -146,7 +147,12 @@ export class ModularCharacterAssembly {
 
   public syncConfig(config: CharacterConfig, wireframe: boolean, elapsed = 0): boolean {
     const styleKey = `${config.artStyle}|${config.materials.polyDensity}|${config.materials.textureResolution}|${config.materials.textureFilter}|${config.materials.seamDetail}|${config.materials.handPaintedShading}|${config.shader.activeShader}|${config.shader.outlineEnabled}|${config.shader.outlineThickness}|${config.shader.outlineColor}|${wireframe}`;
-    const bodyKey = `${styleKey}|${JSON.stringify(config.body)}|${config.footwear.style}|${config.footwear.soleHeight}|${config.materials.skinRoughness}|${config.bottom.style}|${config.bottom.length}|${config.top.style}|${config.top.sleeveLength}|${config.accessories.hands}`;
+    const baseMesh = config.artStyle !== 'voxel' && config.rig.showBaseMesh;
+    const headConfig = baseMesh ? {
+      ...config,
+      accessories: { ...config.accessories, back: 'none' as const, headwear: 'none' as const, facewear: 'none' as const },
+    } : config;
+    const bodyKey = `${styleKey}|${baseMesh}|${JSON.stringify(config.body)}|${config.footwear.style}|${config.footwear.soleHeight}|${config.materials.skinRoughness}|${config.bottom.style}|${config.bottom.length}|${config.top.style}|${config.top.sleeveLength}|${config.accessories.hands}`;
     const headKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.face)}|${JSON.stringify(config.eyes)}|${config.accessories.facewear}`;
     const hairKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.hair)}|${config.eyes.eyeHeight}|${config.accessories.headwear}|${config.seed}`;
     const topKey = `${bodyKey}|${JSON.stringify(config.top)}|${config.bottom.style}`;
@@ -174,7 +180,7 @@ export class ModularCharacterAssembly {
       const oldHipY = this.metrics.hipY;
       const poseSnapshot = captureRigPose(this.rig);
 
-      if (bodyChanged) {
+      if (bodyChanged || needHead) {
         this.metrics = computeBodyMetrics(config);
       }
       if (needBody || needHead || needHair || needAcc) {
@@ -189,27 +195,31 @@ export class ModularCharacterAssembly {
         anyRebuilt = true;
       }
       if (needHead) {
-        this.buildHead(config, wireframe);
+        this.buildHead(headConfig, wireframe);
         anyRebuilt = true;
       }
       if (needHair) {
-        this.buildHair(config, wireframe);
+        this.buildHair(headConfig, wireframe);
         anyRebuilt = true;
       }
       if (needTop) {
-        this.buildTop(config, wireframe);
+        if (baseMesh) this.clearSlot('top');
+        else this.buildTop(config, wireframe);
         anyRebuilt = true;
       }
       if (needBottom) {
-        this.buildBottom(config, wireframe);
+        if (baseMesh) this.clearSlot('bottom');
+        else this.buildBottom(config, wireframe);
         anyRebuilt = true;
       }
       if (needFoot) {
-        this.buildFootwear(config, wireframe);
+        if (baseMesh) this.clearSlot('footwear');
+        else this.buildFootwear(config, wireframe);
         anyRebuilt = true;
       }
       if (needAcc) {
-        this.buildAccessories(config, wireframe);
+        if (baseMesh) this.clearSlot('accessories');
+        else this.buildAccessories(config, wireframe);
         anyRebuilt = true;
       }
 
@@ -271,7 +281,7 @@ export class ModularCharacterAssembly {
       poly: config.materials.polyDensity,
       radius: metrics.headRadius,
       faceWidth: config.head.faceWidth * (config.body.gender === 'feminine' ? 0.96 : 1),
-      crownY: metrics.headRadius * 0.96,
+      crownY: metrics.voxel ? metrics.headRadius * 0.96 : resolveHeadCenterY(config.head, metrics.headRadius),
       wireframe,
       goldMetalMat: this.makeMat(
         { color: '#E2B857', roughness: 0.24, metalness: 0.82 },
