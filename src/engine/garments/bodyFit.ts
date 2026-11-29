@@ -18,6 +18,34 @@ interface Sphere { c: THREE.Vector3; r: number }
 interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
 
 /**
+ * Half-width / half-depth of the body's shoulder shelf / trapezius / neck collar
+ * at normalized height `t` (0.713 = chest apex .. 1.045 = neck collar), following
+ * the same rings as the sculpted body so cloth never collapses inside the yoke.
+ */
+export function torsoRadiusProfile(m: BodyMetrics, t: number): [number, number] {
+  const neckCollarRx = Math.max(m.neckRadius * 1.12, m.chestW * 0.31);
+  const neckCollarRz = Math.max(m.neckRadius * 1.08, m.torsoDepth * 0.48);
+  const knots: Array<[number, number, number]> = [
+    [0.713, m.chestW, m.torsoDepth * 0.99],
+    [0.846, m.chestW * 0.91, m.torsoDepth * 0.84],
+    [0.925, THREE.MathUtils.lerp(m.chestW * 0.72, neckCollarRx, 0.38), THREE.MathUtils.lerp(m.torsoDepth * 0.68, neckCollarRz, 0.38)],
+    [0.983, Math.max(m.neckRadius * 1.2, m.chestW * 0.36), m.neckRadius * 1.17],
+    [1.045, neckCollarRx, neckCollarRz],
+  ];
+  const x = THREE.MathUtils.clamp(t, 0.713, 1.045);
+  for (let i = 0; i < knots.length - 1; i++) {
+    const [t0, rx0, rz0] = knots[i];
+    const [t1, rx1, rz1] = knots[i + 1];
+    if (x <= t1) {
+      const k = (x - t0) / (t1 - t0);
+      return [THREE.MathUtils.lerp(rx0, rx1, k), THREE.MathUtils.lerp(rz0, rz1, k)];
+    }
+  }
+  const last = knots[knots.length - 1];
+  return [last[1], last[2]];
+}
+
+/**
  * Rest-space "shrinkwrap + offset" body fitting. Every garment/accessory vertex that
  * falls inside the actual body volume is projected outward to the body surface plus a
  * margin, so cloth adapts to ANY body type and skin can never poke through.
@@ -56,17 +84,18 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
 
   const torsoTop = m.hipY + m.torsoHeight;
   const radiiAt = (y: number): [number, number] => {
-    const t = THREE.MathUtils.clamp((y - m.hipY) / m.torsoHeight, 0, 1);
-    // Preserve the taper above the chest so fitted collars stay around the neck.
-    const w = t < 0.45
-      ? THREE.MathUtils.lerp(m.hipW, m.waistW, t / 0.45)
-      : THREE.MathUtils.lerp(m.waistW, m.chestW, (t - 0.45) / 0.55);
-    const trapezius = THREE.MathUtils.smoothstep(t, 0.81, 1);
-    const neckWidth = Math.max(m.neckRadius * 1.15, m.chestW * 0.35);
-    return [
-      THREE.MathUtils.lerp(w, neckWidth, trapezius) + margin,
-      THREE.MathUtils.lerp(m.torsoDepth, m.neckRadius * 1.11, trapezius) + margin,
-    ];
+    const t = THREE.MathUtils.clamp((y - m.hipY) / m.torsoHeight, 0, 1.045);
+    if (t < 0.713) {
+      // Conservative full-depth ellipse through hip/waist/chest (covers fat belly).
+      const w = t < 0.45
+        ? THREE.MathUtils.lerp(m.hipW, m.waistW, t / 0.45)
+        : THREE.MathUtils.lerp(m.waistW, m.chestW, (t - 0.45) / 0.55);
+      return [w + margin, m.torsoDepth + margin];
+    }
+    // Above the chest the body narrows through the shoulder shelf and trapezius;
+    // follow those rings so cloth never collapses inside the yoke.
+    const [rx, rz] = torsoRadiusProfile(m, t);
+    return [rx + margin, rz + margin];
   };
 
   const v = new THREE.Vector3();

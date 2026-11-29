@@ -16,8 +16,8 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única).
 - [x] **Braços** — ombro↔cotovelo↔punho contínuos (elbow flex sem colapso), deltóide sem vinco; a ponte da axila foi ampliada (abertura nas linhas 13–19) e a suavização do ombro reduzida para não marcar a lateral do torso. Baseline em `docs/baseline/phase9-ombro-torso/`.
 - [x] **Tronco/torso** — peitorais com dois volumes e sulco esternal (proporcional à musculatura); cintura/quadril e pescoço já vinham dos morphs de `bodyFat`/`musculature`.
-- [ ] Continuidade ombro↔torso: deltóide↔trapézio resolvido; falta o **colarinho/decote** de roupa sem degrau.
-- [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear.
+- [x] Continuidade ombro↔torso: deltóide↔trapézio resolvido; **colarinho/decote** agora assenta no aro da gola (torus elíptico com raio/altura casados com o anel do decote da roupa), verificado numericamente.
+- [x] **Pele vazando pela roupa** — `garments/bodyFit.ts` (shrinkwrap+offset em rest-space) projeta todo vértice de roupa/acessório para fora dos colisores do corpo (torso, deltóide, quadril, pernas), adaptando a QUALQUER tipo de corpo. Aplicado a tops e bottoms; validado em balanced/broad/pear. O perfil acima do peito agora segue os anéis reais do ombro/trapézio (`torsoRadiusProfile`), sem afundar a alça do sleeveless.
 - [x] **Novo parâmetro `bodyFat` (0–1)** + slider "Gordura corporal"; métricas aumentam cintura/quadril/profundidade e espessura de braços/pernas.
 - [x] **Morphs de torso**: barriga volumosa (plus-size) projetada para frente, parede abdominal e latíssimos (musculoso), cintura em V quando seco+musculoso.
 - [x] **Presets `preset_muscular` e `preset_plus`** + randomizador gera builds claramente gordos/musculosos.

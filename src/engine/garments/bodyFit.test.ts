@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import { computeBodyMetrics } from '../anatomy/bodyMetrics';
-import { applyBodyFit } from './bodyFit';
+import { applyBodyFit, torsoRadiusProfile } from './bodyFit';
 
 test('body fit projects garment vertices outside the torso for any body shape', () => {
   for (const torsoShape of ['balanced', 'broad', 'pear'] as const) {
@@ -26,7 +26,9 @@ test('body fit projects garment vertices outside the torso for any body shape', 
       const y = pos.getY(i);
       const z = pos.getZ(i);
       const t = THREE.MathUtils.clamp((y - m.hipY) / m.torsoHeight, 0, 1);
-      if (t > 0.8) continue;
+      // Above the chest the body follows the shoulder/trapezius rings, not the
+      // naive hip->chest ellipse; that region is covered by the collar test.
+      if (t > 0.713) continue;
       const w = t < 0.45
         ? THREE.MathUtils.lerp(m.hipW, m.waistW, t / 0.45)
         : THREE.MathUtils.lerp(m.waistW, m.chestW, (t - 0.45) / 0.55);
@@ -71,4 +73,24 @@ test('body fit pushes cloth out of the shoulder/deltoid so sleeveless tops do no
     assert.ok(v.distanceTo(c) >= m.armRadius * 1.32 + 0.012 - 1e-4, `shoulder vertex ${i} inside deltoid`);
   }
   mesh.geometry.dispose();
+});
+
+test('body fit follows the shoulder shelf so sleeveless straps do not sink into the trapezius', () => {
+  const m = computeBodyMetrics(DEFAULT_CHARACTER_CONFIG);
+  // A shell deliberately inside the shoulder yoke / trapezius.
+  const geo = new THREE.CylinderGeometry(m.chestW * 0.4, m.chestW * 0.4, m.torsoHeight * 0.4, 16, 4, true);
+  geo.translate(0, m.hipY + m.torsoHeight * 0.85, 0);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+  applyBodyFit(group, m, { torso: true, margin: 0.012 });
+  const pos = (group.children[0] as THREE.Mesh).geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = (y - m.hipY) / m.torsoHeight;
+    if (t < 0.75 || t > 1.0) continue;
+    const [rx, rz] = torsoRadiusProfile(m, t);
+    const n = (pos.getX(i) / (rx + 0.012)) ** 2 + (pos.getZ(i) / (rz + 0.012)) ** 2;
+    assert.ok(n >= 0.999, `shoulder vertex ${i} inside yoke (n=${n.toFixed(3)})`);
+  }
+  group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
 });

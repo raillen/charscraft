@@ -5,7 +5,7 @@ import { createContinuousArmGeometry, applyLimbSkinWeights, BONE_INDEX } from '.
 import { applyTorsoSkinning, skinRigidGroup } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { captureSecondaryMotion } from '../secondaryMotion';
-import { resolveTopSilhouette, openFrontTorso } from '../garments/fitting';
+import { resolveTopSilhouette, openFrontTorso, openSleevelessArmholes } from '../garments/fitting';
 import { applyBodyFit } from '../garments/bodyFit';
 import { createFabricTexture, createClothBumpTexture } from '../textureGenerator';
 /** Shoulder yoke follows chest at its root and arm below the deltoid. */
@@ -124,9 +124,20 @@ export function buildTop(ctx: ModuleBuildContext): void {
           : silhouette.bottomExtend,
     });
 
+    // Sleeveless shells get real armholes below the shoulder shelf so the
+    // deltoid passes through an open edge instead of a ragged intersection.
+    let outerMeshGeo = outerGeo;
+    if ((top.style === 'tank' || top.style === 'vest') && style !== 'voxel') {
+      const holed = openSleevelessArmholes(outerMeshGeo, {
+        shoulderX: m.shoulderX,
+        shoulderY: m.shoulderY,
+        armRadius: m.armRadius,
+      });
+      if (holed !== outerMeshGeo) outerMeshGeo = holed;
+    }
+
     // Open-front garments get a real cut through the shell instead of a closed
     // loft with a lapel overlay.
-    let outerMeshGeo = outerGeo;
     if (isOpenFront && style !== 'voxel') {
       const openingScale =
         top.style === 'coat' ? 0.16 : top.style === 'vest' ? 0.11 : 0.14;
@@ -374,7 +385,13 @@ export function buildTop(ctx: ModuleBuildContext): void {
     }
 
     if (top.collarDetail && top.style !== 'tank') {
-      const collarR = neckR * 1.36;
+      // Match the garment neckline rim (elliptical) so the trim straddles the
+      // cloth edge instead of floating inside the neck hole.
+      const garmentChestW = m.chestW + silhouette.chest;
+      const garmentDepth = m.torsoDepth + silhouette.depth;
+      const collarRx = Math.max(neckR * 1.28, garmentChestW * 0.31);
+      const collarRz = Math.max(neckR * 1.2, garmentDepth * 0.48);
+      const collarR = collarRx;
       const collarMat = top.style === 'shirt' || top.style === 'sweater' ? secMat : accentMat;
       const tube = style === 'voxel'
         ? (top.style === 'sweater' ? 0.028 : 0.019)
@@ -386,8 +403,9 @@ export function buildTop(ctx: ModuleBuildContext): void {
       if (opening > 0) collarGeometry.rotateZ(Math.PI / 2 + opening / 2);
       const collar = new THREE.Mesh(collarGeometry, collarMat);
       collar.name = 'Top_Collar';
-      collar.rotation.x = Math.PI / 2 + 0.14;
-      collar.position.set(0, m.torsoHeight * 0.99, 0.004);
+      collar.scale.set(1, collarRz / collarRx, 1);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, m.torsoHeight * 1.005 - tube * 0.3, 0.002);
       torsoClothGrp.add(collar);
 
       if (top.style === 'shirt') {
@@ -425,7 +443,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       }
       // Adapt the garment to the actual body (any shape): project cloth outside the
       // torso + deltoids so skin never bleeds through, independent of body type.
-      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: true });
+      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: top.style !== 'tank' && top.style !== 'vest' });
       ctx.addOutline(skinnedTorso, config);
       captureSecondaryMotion(skinnedTorso);
       ctx.register('top', ctx.rig.root, skinnedTorso);

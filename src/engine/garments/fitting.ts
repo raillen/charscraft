@@ -169,3 +169,43 @@ export function openFrontTorso(
   filtered.computeBoundingBox();
   return filtered;
 }
+
+/**
+ * Cuts real armholes into sleeveless shells so the deltoid passes through an open
+ * edge instead of intersecting the cloth as a ragged seam. The cut volume sits
+ * below the shoulder shelf so the strap over the trapezius stays intact.
+ */
+export function openSleevelessArmholes(
+  geometry: THREE.BufferGeometry,
+  params: { shoulderX: number; shoulderY: number; armRadius: number; margin?: number }
+): THREE.BufferGeometry {
+  if (!geometry.index) return geometry;
+  const position = geometry.attributes.position;
+  if (!position) return geometry;
+  const index = geometry.index;
+  const margin = params.margin ?? 0.004;
+  const radius = params.armRadius * 1.3 + margin;
+  const centerY = params.shoulderY - params.armRadius * 1.15;
+  const kept: number[] = [];
+
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    const b = index.getX(i + 1);
+    const c = index.getX(i + 2);
+    const cx = (position.getX(a) + position.getX(b) + position.getX(c)) / 3;
+    const cy = (position.getY(a) + position.getY(b) + position.getY(c)) / 3;
+    const cz = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;
+    const side = cx >= 0 ? 1 : -1;
+    const dx = cx - side * params.shoulderX;
+    const dy = cy - centerY;
+    const insideArmhole = dx * dx + dy * dy + cz * cz < radius * radius;
+    if (!insideArmhole) kept.push(a, b, c);
+  }
+
+  if (kept.length === 0) return geometry;
+  const filtered = geometry.clone();
+  filtered.setIndex(kept);
+  filtered.computeBoundingSphere();
+  filtered.computeBoundingBox();
+  return filtered;
+}

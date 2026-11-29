@@ -201,7 +201,7 @@ export function createTorsoGeometry(params: {
     // Upper clavicle & gently rounded shoulder yoke (narrowed slightly on sleeveless tanks/vests to clear bare deltoids)
     {
       y: height * 0.85,
-      rx: chestW * (isClothing && sleeveless ? 0.76 : isMasc ? 0.93 : 0.89) * shapeMul.chest,
+      rx: chestW * (isMasc ? 0.93 : 0.89) * shapeMul.chest,
       rz: depth * (isClothing && sleeveless ? 0.82 : 0.84),
       zOffset: 0.004,
       squareness: sq * 0.42,
@@ -209,7 +209,7 @@ export function createTorsoGeometry(params: {
     // Sloping deltoid-to-trapezius shoulder ramp
     {
       y: height * 0.93,
-      rx: THREE.MathUtils.lerp(chestW * (isClothing && sleeveless ? 0.62 : 0.72), neckCollarRx, 0.38),
+      rx: THREE.MathUtils.lerp(chestW * 0.72, neckCollarRx, 0.38),
       rz: THREE.MathUtils.lerp(depth * 0.68, neckCollarRz, 0.38),
       zOffset: 0.001,
       squareness: 0.12,
