@@ -95,10 +95,10 @@ export function addArticulatedHand(
       const angle = j / segments * Math.PI * 2;
       const x = Math.cos(angle);
       const z = Math.sin(angle);
-      const arch = i < 2 ? (i === 0 ? 0.136 : 0.045) * Math.abs(x) ** 1.55 - 0.038 * x * side : 0;
+      const arch = i < 2 ? (i === 0 ? 0.136 : 0.045) * Math.abs(x) ** 1.55 + 0.038 * x * side : 0;
       const medial = x * side;
-      const thenar = ring.thumb * Math.exp(-(((medial + 0.62) / 0.45) ** 2));
-      const hypothenar = ring.heel * Math.exp(-(((medial - 0.64) / 0.47) ** 2));
+      const thenar = ring.thumb * Math.exp(-(((medial - 0.62) / 0.45) ** 2));
+      const hypothenar = ring.heel * Math.exp(-(((medial + 0.64) / 0.47) ** 2));
       const tendon = 0.022 * Math.max(0, -z) * (i === 1 || i === 2 ? 1 : 0.42)
         * Math.cos(medial / 0.25 * Math.PI * 2) ** 4;
       const point = new THREE.Vector3(
@@ -111,11 +111,11 @@ export function addArticulatedHand(
     });
   });
   rows.push(wristRim);
-  const thumb = sideOpening(rows, 1, 4, side > 0 ? segments / 2 : 0, segments / 8);
+  const thumb = sideOpening(rows, 1, 4, side > 0 ? 0 : segments / 2, segments / 8);
   surface.rows(rows, undefined, thumb.cuts);
 
   const [thumbFinger, ...fingers] = getFingerLayout(m, side);
-  if (side > 0) fingers.reverse();
+  if (side < 0) fingers.reverse();
   const cuts = [segments * 3 / 16, segments / 4, segments * 5 / 16];
   const fingerSockets = splitRim(rows[0], cuts);
   const webJunction = new Set<number>([...rows[0], ...rows[1], ...thumb.loop]);

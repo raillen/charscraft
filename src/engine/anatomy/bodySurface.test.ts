@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { DEFAULT_CHARACTER_CONFIG, DEFAULT_CUSTOM_JOINTS } from '../../core/catalog';
 import { createBodySurface } from '../geometry/bodySurface';
 import { createArticulatedGlove, createFingernails } from '../geometry/articulatedHand';
+import { getFingerLayout } from './fingers';
 import { applyHandGrip, buildExportAnimationClips, computeBodyMetrics, createHumanoidRig, evaluateRigPose, resetRigToRestPose } from '../rigSystem';
 import { BONE_INDEX, validateSkinAttributes } from './skinWeights';
 
@@ -125,4 +126,30 @@ test('each nail is bound to its distal finger and fingerless gloves leave distal
   }
   nails.dispose();
   glove.dispose();
+});
+
+test('each hand keeps its thumb on the lateral side, mirrored across the body', () => {
+  const config = structuredClone(DEFAULT_CHARACTER_CONFIG);
+  const metrics = computeBodyMetrics(config);
+  const left = getFingerLayout(metrics, 1);
+  const right = getFingerLayout(metrics, -1);
+
+  // Thumb outboard of the pinky on both hands, and in front of the fingers (palmar side).
+  assert.ok(left[0].joints[0].x > left[4].joints[0].x, 'left thumb must sit on the lateral side');
+  assert.ok(right[0].joints[0].x < right[4].joints[0].x, 'right thumb must sit on the lateral side');
+  assert.ok(left[0].joints[0].z > left[1].joints[0].z, 'left thumb must sit on the palmar side');
+  assert.ok(right[0].joints[0].z > right[1].joints[0].z, 'right thumb must sit on the palmar side');
+
+  // One hand is the exact mirror of the other.
+  for (const [i, finger] of left.entries()) {
+    assert.ok(Math.abs(finger.joints[0].x + right[i].joints[0].x) < 1e-9);
+    assert.ok(Math.abs(finger.joints[0].z - right[i].joints[0].z) < 1e-9);
+  }
+
+  const rig = createHumanoidRig();
+  resetRigToRestPose(rig, metrics);
+  const at = (name: string) => rig.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+  assert.ok(at('Thumb_01_L').x > at('Pinky_01_L').x);
+  assert.ok(at('Thumb_01_R').x < at('Pinky_01_R').x);
+  assert.ok(at('Thumb_02_L').distanceTo(at('Thumb_02_R')) > metrics.handSize * 0.3);
 });

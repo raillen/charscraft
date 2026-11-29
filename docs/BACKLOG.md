@@ -10,6 +10,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Orelhas e brincos** — orelha reesculpida (hélice, concha, lóbulo) e ancoragem dos brincos na transformação real da orelha (`resolveEarPlacement` / `resolveEarLobePoint`); `earForward`, `earTilt`, `earSize` e `earStyle` movem o brinco junto. Baseline em `docs/baseline/phase7-orelhas/` e teste `anatomy/earAnchor.test.ts`.
 - [x] Pescoço — blend raiz→tronco e topo→mandíbula sem degrau (parcial; colarinho ainda marca). Novos `neckLength`, `neckWidth`, `neckDefinition`.
 - [x] **Mãos** — palma+4 dedos+polegar esculpidos, nós e pontas arredondadas, unhas que acompanham os dedos, 30 ossos de dedo, preensão (`gripLeft`/`gripRight`) e clipe `Grip` na exportação. Controles `palmWidth`, `fingerLength`, `fingerThickness`.
+- [x] **Quiralidade das mãos** — polegar no lado lateral nas duas mãos (antes ambas liam como a mão oposta); layout espelhado, thenar/hipotenar e abertura do polegar alinhados. Baseline em `docs/baseline/phase8-maos/` e teste em `anatomy/bodySurface.test.ts`.
 - [x] **Malha-base contínua** — `geometry/bodySurface.ts` unifica tronco, clavículas, trapézio, quadris, braços, pernas e mãos; `showBaseMesh` isola o corpo sem roupa.
 - [x] **Evitar interseção de membros** — `anatomy/poseCollision.ts` ajusta braços/pernas em poses e animações por volumes aproximados (tronco, cabeça, membros, bolsa lateral).
 - [x] Mãos — dedos/polegar sem outline por segmento (mão lendo como peça única).
