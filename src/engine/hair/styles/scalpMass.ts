@@ -46,6 +46,9 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
   const { config, hs, style, r, vol, fit, hatScale, primary, secondary, hl, hTex, poly, rng, sampleSkull } = ctx;
   const profile = getHairTextureProfile(hTex, config.hair);
   const isCurly = hTex === 'curly' || hTex === 'coily';
+  // Coily crown micro-tube: round octagon section at half width kills the
+  // flat "wood chip" read of crimped ribbons in close-up.
+  const coilyMicroTube = hTex === 'coily';
   const isUndercut = hs === 'undercut';
   const isShaggy = hs === 'shag' || hs === 'wolf_cut' || hs === 'spiky';
   // Per-style crown profiles: the base scalp/crown used to dominate every cut,
@@ -141,11 +144,12 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const shade = ring.shade;
       ring.target.push(createParallelTransportHairLockGeometry({
         points: pts,
-        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul,
+        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul * (coilyMicroTube ? 0.5 : 1),
         tipWidth: r * 0.05,
         style,
         polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
-        thicknessRatio: isCurly ? 0.42 : 0.5,
+        thicknessRatio: coilyMicroTube ? 1.0 : isCurly ? 0.42 : 0.5,
+        sectionOverride: coilyMicroTube ? 'tube' : undefined,
         initialNormal: rootNormal,
         rootTaper: 0.35,
         hairTexture: hTex,
@@ -193,6 +197,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
 function addAfroCrownCards(ctx: HairStyleContext): void {
   const { config, style, r, vol, fit, primary, secondary, hl, poly, rng, hTex } = ctx;
   const profile = getHairTextureProfile(hTex, config.hair);
+  const coilyMicroTube = hTex === 'coily';
   const innerGeos: THREE.BufferGeometry[] = [];
   const outerGeos: THREE.BufferGeometry[] = [];
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.8, 1.4);
@@ -236,11 +241,12 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
         // Inner layer keeps broader coverage (sqrt width) so the halo has no dark
         // gaps; outer tufts stay thin for the coily/curly fiber read.
         baseWidth: r * layer.width * vol * fit.afroScale *
-          (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul),
+          (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul) * (coilyMicroTube ? 0.5 : 1),
         tipWidth: r * 0.06 * vol * fit.afroScale,
         style,
         polyDensity: poly * 0.85 * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
-        thicknessRatio: hTex === 'curly' || hTex === 'coily' ? 0.5 : 0.6,
+        thicknessRatio: coilyMicroTube ? 1.0 : hTex === 'curly' ? 0.5 : 0.6,
+        sectionOverride: coilyMicroTube ? 'tube' : undefined,
         initialNormal: out,
         rootTaper: 0.3,
         hairTexture: hTex,

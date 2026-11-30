@@ -6,6 +6,7 @@ import {
   getHairTextureBase,
   getHairTextureProfile,
   hermiteWidth,
+  HairSectionProfile,
 } from './textureProfile';
 
 export interface ParallelTransportLockOptions {
@@ -15,6 +16,8 @@ export interface ParallelTransportLockOptions {
   style: ArtStyleId;
   polyDensity: number;
   thicknessRatio?: number;
+  /** Cross-section family override (e.g. 'tube' for the coily crown micro-tube). */
+  sectionOverride?: HairSectionProfile;
   /** Initial outward skull normal at the root — anchors the ribbon's flat face cleanly against the head. */
   initialNormal?: THREE.Vector3;
   /** Root embed taper (0 = full width, 0.4 = softly pinched root embedded into scalp). */
@@ -242,12 +245,15 @@ export function createParallelTransportHairLockGeometry(
   const frames = computeFiberFrames(centers, initialNormal);
   // Cross-section family per texture: flat cambered ribbon (straight/wavy),
   // round tube (curly ringlets), flattened crimped ribbon (coily).
-  const section: Array<[number, number]> = profile.sectionProfile === 'tube'
+  // A caller override (coily crown micro-tube) swaps the family without
+  // touching the centerline fiber motion.
+  const sectionFamily = options.sectionOverride ?? profile.sectionProfile;
+  const section: Array<[number, number]> = sectionFamily === 'tube'
     ? [
         [1.0, 0.0], [0.7, 0.7], [0.0, 1.0], [-0.7, 0.7],
         [-1.0, 0.0], [-0.7, -0.7], [0.0, -1.0], [0.7, -0.7],
       ]
-    : profile.sectionProfile === 'crimped'
+    : sectionFamily === 'crimped'
       ? [
           [1.0, 0.0], [0.6, 0.42], [0.0, 0.6], [-0.6, 0.42],
           [-1.0, 0.0], [-0.6, -0.42], [0.0, -0.6], [0.6, -0.42],
