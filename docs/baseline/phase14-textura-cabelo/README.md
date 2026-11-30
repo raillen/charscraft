@@ -65,7 +65,7 @@ geometria real); crespo e afro caem (mechas mais curtas/finas). Sem aumento indi
 
 ## Testes / gates
 
-- `bun run test`: **127/127** (120 existentes + 7 novos em `textureProfile.test.ts`).
+- `bun run test`: **130/130** (127 da rodada 1 + RC2 no-downgrade + guarda de orçamento).
 - `bun run typecheck`: limpo. `bun run build`: verde.
 - Novos testes: coroa não-binária, coil em card curto, shrinkage, franja sem downgrade,
   determinismo, perfil único, Hermite C1 / frizz determinístico.
@@ -87,3 +87,66 @@ geometria real); crespo e afro caem (mechas mais curtas/finas). Sem aumento indi
 - `after/contact-sheet-frente.png`, `after/contact-sheet-tres.png`, `after/close-sheet.png`
 - `compare-<style>.png` (antes | depois por estilo)
 - `before/manifest.json`, `after/manifest.json` (tris por célula)
+
+---
+
+## Rodada 2 — refinamento artístico + contratos (30/11/2026, continuação)
+
+Veredito dos júris: "refine". Esta rodada ataca o acabamento (alvo: equalar o LISO,
+que é a referência) e fecha os bloqueadores contratuais do Júri B.
+
+### Intenção dos estilos protetores (contratual)
+Locs, cornrows, single_braid, rope twists e braids **mantêm a estrutura da trança/loc**
+(a silhueta protetora é intencional e não deve virar cabelo solto). O que faltava era
+vida nas bordas: agora `addProtectiveBabyHairs` (`styles/strands.ts`) adiciona baby
+hairs / flyaways nas têmporas/laterais/nuca que **respondem ao perfil** (wave/curl/frizz
+de `hTex`), sem bloquear a janela dos olhos. A trança continua lisa/estruturada; as
+bordas é que ganham a textura escolhida.
+
+### Sliders mortos corrigidos (contratual)
+`mohawk`, `spiky` e `buzz_cut` usavam `straight 0/0` (sliders ignorados). Agora aplicam
+**textura atenuada**: `hairTexture = hTex` + `wave/curl × 0.25` + grão por perfil. A
+silhueta (crista/espinho/stubble) é preservada; só o grão da fibra muda. Buzz crespo
+2198→5654 tris, mohawk crespo 1990→4014 — dentro do orçamento.
+
+### SSOT (contratual)
+`TEXTURE_DEFAULTS` (hairLocks) e `TEXTURE_CARD_DEFAULTS` (hairCardGeometry) foram
+**removidos**; ambos derivam de `getHairTextureBase`. `baseWave/baseCurl` agora são
+**derivados do catálogo** `HAIR_TEXTURE_CONTROLS` (não duplicados). Teste pinça
+`base == catálogo` para as 4 texturas.
+
+### Refinamento artístico feito
+- **Bug das linhas finas retas (item 10):** cards degenerados em `short_crop`
+  crespo/cacheado. Causa: crimp com ~11 voltas em ~18 segmentos (<2 amostras/volta) e
+  amplitude > comprimento de onda → a fita plana aliasava em espigões retos. Correção:
+  **frequência limitada por segmentos** (≥3 amostras/volta) em `hairCardGeometry` e
+  `hairLocks` + amplitude de micro-crimp reduzida. Fios soltos retos eliminados (ver closes).
+- **Cacheado:** seção **tube** (octógono arredondado) em `hairLocks` → ringlets redondos
+  em vez de fitas; mechas mais finas/numerosas (`lockWidthMul 0.4`, `lockCountMul 1.8`);
+  mais segmentos por volta (fibras 28, cards `cardMinSegs 18`); relax de loops mais forte;
+  taper de ponta do ringlet afinado.
+- **Crespo:** micro-coils/crimp orgânico (crimp suavizado + relax 0.42), cards menores e
+  mais numerosos, **blur da máscara de densidade escalado por frizz** + `alphaTest` por
+  perfil para amaciar bordas; fosco (`roughness 0.84`, `sheen 0.12`).
+- **Ondulado:** swooshes mais calmos (`waveAmount × 0.34` no longshell, espessura 0.9),
+  **onda secundária no eixo cruzado (fase ×1.71)** + frizz + `tipSpread 0.18` para quebrar
+  bulbos; gaps escuros do topo do afro fechados (camada interna `sqrt(lockWidthMul)` +
+  under-shell clareado 0.36→0.46).
+- **Material:** specular mais estreito no cabelo (toon + painterly, `glsl.ts`); roughness
+  maior em ondulado/cacheado/crespo (0.6/0.68/0.84) para tirar o plástico; tudo via perfil.
+
+### Testes novos (rodada 2)
+- **RC2:** `bob_curly`/`long_straight` + crespo **não rebaixa** a ondulado/cacheado
+  (contagem de vértices distinta + crimp espalha além do liso).
+- **Guarda de orçamento:** todo estilo × textura ≤ **130k** tris de cabelo (33 estilos × 4).
+
+### Limitações honestas (rodada 2)
+- O crespo ainda lê como **massa chunky angular** em close extremo, não uma massa coily
+  densa e macia de salão. O relax + blur suavizaram, mas o low-poly painterly permanece.
+- O cacheado melhorou (ringlets mais finos/redondos) mas ainda não é ringlet de salão
+  fotorrealista; em alguns ângulos as fitas da coroa ainda aparecem largas.
+- Ondulado curto ainda tem swooshes pronunciados (mais calmos que antes, não sutis).
+- A guarda de 130k é um teto de regressão, não um alvo de otimização; os estilos longos
+  cacheados (~100–115k) são os mais pesados.
+- Renders da matriz usam vistas frente/3-4 frontal; a resposta de textura de caudas
+  (ponytail/braids) está no código e nos tris, não necessariamente nessas vistas.

@@ -189,3 +189,41 @@ Usar o padrão de `docs/baseline/phase7-orelhas/render.py` (Playwright Python + 
 Dois agents **independentes** (contextos separados, sem conversa compartilhada) revisam: diff contra `122eece`, renders antes/depois, testes, e o contrato acima. Cada um emite veredito por eixo (diferenciação de textura, variedade, bugs, refinamento, regressões) + ação (`approve` / `refine`).
 
 **Nota de disponibilidade de modelos:** o usuário pediu júri com "Gemini Only" e "Deepseek v4.1 1017". Nesta sessão, `list_subagent_models` autoriza apenas `qwen-gmail/qwen4-max`. Os dois jurados rodam nesse modelo disponível, em contextos independentes. A diversidade de modelos não está disponível neste ambiente; registrar transparentemente. Se o usuário autorizar outros providers, o júri pode ser re-executado neles.
+
+---
+
+## Status da rodada 2 (30/11/2026) — veredito "refine" endereçado
+
+Os dois júris deram "refine" (refinamento artístico ~4/10, alvo ≥7). Esta rodada fecha
+os bloqueadores contratuais do Júri B e avança o acabamento do Júri A.
+
+### Contratuais fechados
+1. **Protetores com bordas vivas:** locs/cornrows/single_braid/twists/braids mantêm a
+   estrutura da trança e ganham baby hairs dirigidos pelo perfil (`addProtectiveBabyHairs`).
+2. **Sliders mortos:** mohawk/spiky/buzz agora aplicam textura atenuada (`hTex`, wave/curl
+   ×0.25, grão por perfil) em vez de `straight 0/0`.
+3. **SSOT:** `TEXTURE_DEFAULTS`/`TEXTURE_CARD_DEFAULTS` removidos; `baseWave/baseCurl`
+   derivados do catálogo `HAIR_TEXTURE_CONTROLS`; `getHairTextureBase` usado (não morto).
+4. **RC2 regressão:** `bob_curly`/`long_straight` + crespo não rebaixa (teste dedicado).
+5. **Orçamento:** guarda por estilo×textura (teto 130k tris de cabelo).
+
+### Refinamento artístico (Júri A)
+- **Bug item 10 resolvido:** linhas finas retas soltas no `short_crop` crespo/cacheado
+  eram cards degenerados (crimp aliasado: ~11 voltas em ~18 segmentos, amplitude >
+  comprimento de onda). Correção: frequência de coil/crimp limitada a ≥3 amostras/volta
+  + micro-crimp de menor amplitude. Confirmado nos closes (sem espigões retos).
+- **Cacheado:** seção tube arredondada, mechas mais finas/numerosas, mais segmentos,
+  relax mais forte, taper de ponta. **Crespo:** micro-coils orgânicos, cards menores,
+  blur de alpha por frizz, fosco. **Ondulado:** swooshes mais calmos + onda secundária
+  (fase ×1.71) + tip spread; gaps do topo do afro fechados. **Material:** specular
+  estreito + roughness maior (ondulado/cacheado/crespo), tudo via perfil.
+
+### Gates
+`bun run typecheck` limpo; `bun run test` **130/130**; `bun run build` verde.
+
+### Limitações honestas
+O crespo ainda lê como massa chunky angular em close extremo (não massa coily macia de
+salão); o cacheado ainda não é ringlet fotorrealista; ondulado curto ainda tem swooshes
+pronunciados. O acabamento melhorou mas o look low-poly painterly permanece — não é
+fotorrealista. A igualdade com o LISO (referência) é parcial: a diferenciação e a
+ausência de bugs estão sólidas; a suavidade orgânica do crespo/cacheado ainda tem espaço.
