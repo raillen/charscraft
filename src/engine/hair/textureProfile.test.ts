@@ -201,6 +201,22 @@ test('RC2: bob_curly & long_straight honor coily without downgrading to wavy', (
   }
 });
 
+// RC4 regression: the ponytail tail must not read as twins between curly and
+// coily from the front. The coily tail keeps tighter crimp + more coil segments
+// (distinct vertex budget) and a wider crimp spread than the curly spring.
+test('RC4: ponytail coily tail differs from curly (no front-view twins)', () => {
+  const coily = hairMeshGeometry(configFor('ponytail', 'coily'), 'Ponytail_Cards');
+  const curly = hairMeshGeometry(configFor('ponytail', 'curly'), 'Ponytail_Cards');
+  try {
+    assert.notEqual(coily.attributes.position.count, curly.attributes.position.count,
+      'ponytail: coily tail must not equal curly (profile must drive segments)');
+    assert.ok(lateralSpan(coily) > lateralSpan(curly) * 1.01,
+      'ponytail: coily crimp must spread beyond the curly spring');
+  } finally {
+    coily.dispose(); curly.dispose();
+  }
+});
+
 // Budget guard: every style x texture stays under a controlled triangle ceiling so
 // refinement (more segments / locks) can never silently explode the mesh budget.
 test('hair triangle budget is controlled per style x texture', () => {
