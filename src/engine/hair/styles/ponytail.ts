@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addPonytail(ctx: HairStyleContext): void {
   const { style, poly, r, vol, len, hatScale, hairGroup, primary, secondary, hl, hTex, hairVertMat, hairCardLockMat, hairCardCurlMat, hairSolidMat, tieMat, skullPt } = ctx;
+  const profile = getHairTextureProfile(hTex, ctx.config.hair);
+  const tLen = len * profile.lengthMul;
   const tieAnchor = skullPt(0, 0.38, -0.92, r * 0.085 * hatScale);
   const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.18, r * 0.068, 10, 18), tieMat);
   tie.position.copy(tieAnchor);
@@ -53,19 +56,19 @@ export function addPonytail(ctx: HairStyleContext): void {
     points: [
       tieAnchor.clone().add(new THREE.Vector3(0, 0, r * 0.02)),
       tieAnchor.clone().add(new THREE.Vector3(0, -r * 0.14, -r * 0.42 * vol)),
-      tieAnchor.clone().add(new THREE.Vector3(0, -r * 0.88 * len, -r * 0.52 * vol)),
-      tieAnchor.clone().add(new THREE.Vector3(0, -r * 1.54 * len, -r * 0.28)),
+      tieAnchor.clone().add(new THREE.Vector3(0, -r * 0.88 * tLen, -r * 0.52 * vol)),
+      tieAnchor.clone().add(new THREE.Vector3(0, -r * 1.54 * tLen, -r * 0.28)),
     ],
-    baseWidth: r * 0.22 * vol,
+    baseWidth: r * 0.22 * vol * profile.lockWidthMul,
     tipWidth: r * 0.032,
     style,
     polyDensity: poly * 0.85,
-    thicknessRatio: 0.6,
+    thicknessRatio: 0.5,
     initialNormal: new THREE.Vector3(0, 0.3, -1).normalize(),
     rootTaper: 0.42,
     hairTexture: hTex,
-    waveAmount: ctx.config.hair.waveAmount * 0.45,
-    curlAmount: ctx.config.hair.curlAmount * 0.35,
+    waveAmount: profile.wave * 0.6,
+    curlAmount: profile.curl * 0.6,
     strandScale: ctx.config.hair.strandThickness,
     ...coreGrad,
   });
@@ -89,10 +92,10 @@ export function addPonytail(ctx: HairStyleContext): void {
       points: [
         tieAnchor.clone().add(new THREE.Vector3(ox * 0.3, 0, oz * 0.3)),
         tieAnchor.clone().add(new THREE.Vector3(ox * 1.35, -r * 0.16, -r * 0.46 * vol + oz)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.65, -r * 0.94 * len * dropMul, -r * 0.58 * vol + oz * 1.2)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.05, -r * 1.7 * len * dropMul, -r * 0.3 + oz)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 1.65, -r * 0.94 * tLen * dropMul, -r * 0.58 * vol + oz * 1.2)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 1.05, -r * 1.7 * tLen * dropMul, -r * 0.3 + oz)),
       ],
-      baseWidth: r * 0.32 * vol,
+      baseWidth: r * 0.32 * vol * profile.lockWidthMul,
       tipWidth: r * 0.09,
       initialNormal: normal,
       camber: 0.3,

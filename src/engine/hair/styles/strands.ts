@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient, shadeHex } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -41,9 +42,10 @@ export function addLongStrands(ctx: HairStyleContext): void {
   const { config, r, vol, len, sampleSkull, primary, secondary, hl, rng } = ctx;
   if (ctx.style === 'voxel') return;
   const density = config.hair.strandDensity;
-  const isCurly = ctx.hs === 'long_curly' || ctx.hTex === 'curly' || ctx.hTex === 'coily';
+  const profile = getHairTextureProfile(ctx.hTex, config.hair);
+  const isCurly = ctx.hTex === 'curly' || ctx.hTex === 'coily';
   const baseCount = isCurly ? 16 : ctx.hs === 'shag' || ctx.hs === 'wolf_cut' ? 14 : 12;
-  const count = Math.max(8, Math.min(22, Math.round(baseCount * density)));
+  const count = Math.max(8, Math.min(26, Math.round(baseCount * density * profile.lockCountMul)));
   const cardGeos: THREE.BufferGeometry[] = [];
   const ringletGeos: THREE.BufferGeometry[] = [];
   const dropBase =
@@ -67,9 +69,9 @@ export function addLongStrands(ctx: HairStyleContext): void {
     const layered = ctx.hs === 'shag' || ctx.hs === 'wolf_cut'
       ? 0.68 + (i % 3 === 0 ? 0.14 : 0.36) * Math.abs(fraction - 0.5) * 1.4
       : 0.9 + Math.sin(fraction * Math.PI) * 0.12;
-    const drop = r * dropBase * len * layered * rng.range(0.92, 1.08);
+    const drop = r * dropBase * len * layered * rng.range(0.92, 1.08) * profile.lengthMul;
     const side = Math.sin(azimuth);
-    const flare = side * r * (isCurly ? 0.16 : 0.11) * vol;
+    const flare = side * r * (isCurly ? 0.16 : 0.11) * vol * profile.flareMul;
     const rootOffset = ctx.fit.coverElevation !== null
       ? r * 0.052 * vol
       : r * (0.075 + (i % 2) * 0.022) * vol;
@@ -80,7 +82,7 @@ export function addLongStrands(ctx: HairStyleContext): void {
       rootPoint.clone().add(new THREE.Vector3(flare * 0.55, -drop * 0.52, -r * 0.04 * vol)),
       rootPoint.clone().add(new THREE.Vector3(flare, -drop, r * 0.045 * vol)),
     ];
-    const width = r * (isCurly ? 0.3 : 0.28) * vol /
+    const width = r * (isCurly ? 0.3 : 0.28) * vol * profile.lockWidthMul /
       Math.sqrt(Math.max(0.65, density)) * (i % 4 === 0 ? 1.15 : 0.92);
     const gradient = resolveLockGradient(primary, secondary, hl, i % 4 === 0 ? 0.48 : 0.14);
     const phase = rng.range(0, Math.PI * 2);
@@ -96,12 +98,12 @@ export function addLongStrands(ctx: HairStyleContext): void {
       ...gradient,
     }));
 
-    if (ctx.hs === 'long_curly' && i % 2 === 0) {
+    if (isCurly && i % 2 === 0) {
       ringletGeos.push(createParallelTransportHairLockGeometry({
         points,
-        baseWidth: r * 0.11 * vol / Math.sqrt(Math.max(0.7, density)),
+        baseWidth: r * 0.11 * vol * profile.lockWidthMul / Math.sqrt(Math.max(0.7, density)),
         tipWidth: r * 0.032,
-        thicknessRatio: 0.62,
+        thicknessRatio: 0.5,
         initialNormal: outward,
         rootTaper: 0.4,
         ...fiberOptions(ctx, phase + 0.5),
@@ -323,9 +325,9 @@ export function addQuiffClumps(ctx: HairStyleContext): void {
       camber: 0.3,
       depthShade: i % 2 === 0 ? 1.02 : 0.8,
       ...fiberOptions(ctx, rng.range(0, Math.PI * 2)),
-      hairTexture: 'straight',
-      waveAmount: config.hair.waveAmount * 0.25,
-      curlAmount: 0,
+      hairTexture: ctx.hTex,
+      waveAmount: config.hair.waveAmount * 0.3,
+      curlAmount: config.hair.curlAmount * 0.3,
       ...gradient,
     }));
   }
@@ -357,9 +359,9 @@ export function addFauxhawk(ctx: HairStyleContext): void {
       camber: 0.3,
       depthShade: i % 2 === 0 ? 1.0 : 0.78,
       ...fiberOptions(ctx, 0),
-      hairTexture: 'straight',
-      waveAmount: 0,
-      curlAmount: 0,
+      hairTexture: ctx.hTex,
+      waveAmount: config.hair.waveAmount * 0.2,
+      curlAmount: config.hair.curlAmount * 0.25,
       ...gradient,
     }));
   }

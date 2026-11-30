@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -39,6 +40,7 @@ export function addBangs(ctx: HairStyleContext): void {
   const bangCount = Math.max(4, Math.min(11, Math.round(baseBangCount * config.hair.strandDensity)));
   const tuck = fit.bangsTuck;
   const isCurly = hTex === 'curly' || hTex === 'coily';
+  const profile = getHairTextureProfile(hTex, config.hair);
   const cardGeos: THREE.BufferGeometry[] = [];
 
   for (let i = 0; i < bangCount; i++) {
@@ -90,7 +92,7 @@ export function addBangs(ctx: HairStyleContext): void {
         : bangsStyle === 'side_swept'
         ? 0.38 - frac * config.hair.bangsSweep * 0.06
         : 0.42;
-    const tipEl = THREE.MathUtils.clamp(baseTipEl - (config.hair.bangsLength - 0.5) * 0.2, 0.18, 0.62);
+    const tipEl = THREE.MathUtils.clamp(baseTipEl - (config.hair.bangsLength - 0.5) * 0.2 + (1 - profile.lengthMul) * 0.1, 0.18, 0.62);
     const tipAnchor = sampleSkull(tipAz, tipEl);
     const padTip = r * (0.068 + 0.03 * vol) * (1.0 - tuck * 0.5) + layerPad;
     const pTip = tipAnchor.position.clone().addScaledVector(tipAnchor.normal, padTip);
@@ -115,14 +117,13 @@ export function addBangs(ctx: HairStyleContext): void {
       initialNormal: midAnchor.normal,
       camber: 0.26,
       polyDensity: poly,
-      hairTexture: hTex === 'coily' ? 'curly' : hTex,
+      hairTexture: hTex,
       wavePhase: rng.range(0, Math.PI * 2),
-      waveAmount: Math.min(0.22, config.hair.waveAmount * 0.4),
-      curlAmount: isCurly ? 0.18 : 0,
+      waveAmount: profile.wave * 0.5,
+      curlAmount: profile.curl,
       strandScale: config.hair.strandThickness,
       depthShade: i % 2 === 0 ? 1.0 : 0.86,
       widthSegs: 4,
-      lengthSegs: 6,
       ...grad,
     }));
   }

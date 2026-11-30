@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { getHairTextureProfile } from '../textureProfile';
 import { blendHex, resolveLockGradient, shadeHex } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addLongShell(ctx: HairStyleContext): void {
   const { config, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairSolidMat, sampleSkull, skullPt } = ctx;
-  const drop =
+  const profile = getHairTextureProfile(hTex, config.hair);
+  const baseDrop =
     hs === 'long_straight'
       ? r * 1.85 * len
       : hs === 'long_curly'
@@ -16,12 +18,14 @@ export function addLongShell(ctx: HairStyleContext): void {
       : hs === 'lob'
       ? r * 1.35 * len
       : r * 0.82 * len;
-  const isWavy = hs === 'wavy_shoulder' || hs === 'bob_curly' || hTex === 'wavy' || hTex === 'curly';
-  const isCurly = hs === 'bob_curly' || hTex === 'curly' || hTex === 'coily';
+  // Shrinkage: coily/curly hair hangs shorter than the style's straight baseline.
+  const drop = baseDrop * profile.lengthMul;
+  const isCurly = hTex === 'curly' || hTex === 'coily';
 
   if (style !== 'voxel') {
     const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5) *
-      (hs === 'long_straight' ? 0.65 : hs === 'bob' ? 0.85 : hs === 'lob' ? 0.9 : 1.0);
+      (hs === 'long_straight' ? 0.65 : hs === 'bob' ? 0.85 : hs === 'lob' ? 0.9 : 1.0) *
+      profile.lockCountMul;
     const startAz = 0.72;
     const endAz = Math.PI * 2 - 0.72;
 
@@ -51,15 +55,16 @@ export function addLongShell(ctx: HairStyleContext): void {
         const curDrop = drop * tier.dropScale * (0.9 + Math.sin(clampedFrac * Math.PI) * 0.12) * rng.range(0.92, 1.06);
 
         const p0 = root.position.clone().addScaledVector(outward, pad * (ctx.fit.coverElevation !== null ? 0.62 : 0.85));
+      const flare = profile.flareMul;
       const p1 = root.position.clone()
         .addScaledVector(outward, pad * 1.15)
-        .add(new THREE.Vector3(side * r * 0.04 * vol, -curDrop * 0.34, -backness * r * 0.04));
+        .add(new THREE.Vector3(side * r * 0.04 * vol * flare, -curDrop * 0.34, -backness * r * 0.04));
       const p2 = root.position.clone()
         .addScaledVector(outward, pad * 1.08)
-        .add(new THREE.Vector3(side * r * 0.08 * vol, -curDrop * 0.68, -backness * r * 0.05));
+        .add(new THREE.Vector3(side * r * 0.08 * vol * flare, -curDrop * 0.68, -backness * r * 0.05));
       const p3 = root.position.clone()
         .addScaledVector(outward, Math.max(r * 0.04, pad + tuck))
-        .add(new THREE.Vector3(side * r * (hs === 'bob' ? 0.03 : 0.11) * vol, -curDrop, r * 0.02));
+        .add(new THREE.Vector3(side * r * (hs === 'bob' ? 0.03 : 0.11) * vol * flare, -curDrop, r * 0.02));
 
         const twoTone = ti >= 1 ? Math.max(0.2, config.hair.gradient) : config.hair.gradient * 0.3;
         let grad = resolveLockGradient(primary, secondary, hl, ti === 2 && i % 2 === 0 ? twoTone : twoTone * 0.5);
@@ -69,16 +74,16 @@ export function addLongShell(ctx: HairStyleContext): void {
         }
         geos.push(createParallelTransportHairLockGeometry({
           points: [p0, p1, p2, p3],
-          baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45),
-          tipWidth: r * (hs === 'long_straight' ? 0.16 : hs === 'lob' ? 0.14 : hs === 'bob' ? 0.12 : 0.04),
+          baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45) * profile.lockWidthMul,
+          tipWidth: r * (hs === 'long_straight' ? 0.16 : hs === 'lob' ? 0.14 : hs === 'bob' ? 0.12 : 0.04) * (isCurly ? 0.7 : 1),
           style,
-          polyDensity: poly,
-          thicknessRatio: isCurly ? 0.6 : 0.5,
+          polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+          thicknessRatio: isCurly ? 0.45 : 0.5,
           initialNormal: outward,
           rootTaper: 0.35,
-          hairTexture: isWavy ? 'wavy' : hTex,
-          waveAmount: hs === 'long_straight' ? 0 : hs === 'bob' ? 0.02 : hs === 'lob' ? 0.04 : isWavy ? Math.max(0.28, config.hair.waveAmount) : config.hair.waveAmount,
-          curlAmount: config.hair.curlAmount,
+          hairTexture: hTex,
+          waveAmount: profile.wave * 0.5,
+          curlAmount: profile.curl,
           wavePhase: rng.range(0, Math.PI * 2),
           strandScale: config.hair.strandThickness,
           rootColor: shadeHex(grad.rootColor, tier.shade),
@@ -94,7 +99,7 @@ export function addLongShell(ctx: HairStyleContext): void {
     for (const side of [-1, 1] as const) {
       const temple = side > 0 ? landmarks.leftTemple : landmarks.rightTemple;
       const jaw = side > 0 ? landmarks.jawLeft : landmarks.jawRight;
-      const wave = isWavy ? side * r * 0.065 : 0;
+      const wave = side * r * 0.065 * profile.wave;
 
       const cheekNy = ctx.fit.coverElevation !== null
         ? Math.min(0.65, Math.sin(ctx.fit.coverElevation - 0.08))
@@ -110,16 +115,16 @@ export function addLongShell(ctx: HairStyleContext): void {
       const grad = resolveLockGradient(primary, secondary, hl, Math.max(0.2, config.hair.gradient));
       cheekGeos.push(createParallelTransportHairLockGeometry({
         points: [p0, p1, p2, p3],
-        baseWidth: r * 0.26 * vol,
+        baseWidth: r * 0.26 * vol * profile.lockWidthMul,
         tipWidth: r * 0.05,
         style,
         polyDensity: poly,
-        thicknessRatio: 0.5,
+        thicknessRatio: isCurly ? 0.45 : 0.5,
         initialNormal: new THREE.Vector3(side * 0.85, 0.1, 0.52).normalize(),
         rootTaper: 0.4,
-        hairTexture: isWavy ? 'wavy' : hTex,
-        waveAmount: isWavy ? Math.max(0.24, config.hair.waveAmount) : config.hair.waveAmount,
-        curlAmount: config.hair.curlAmount,
+        hairTexture: hTex,
+        waveAmount: profile.wave * 0.4,
+        curlAmount: profile.curl * 0.6,
         wavePhase: side * 0.8,
         strandScale: config.hair.strandThickness,
         ...grad,

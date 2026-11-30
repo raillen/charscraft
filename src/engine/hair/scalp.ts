@@ -525,8 +525,15 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
   const r = surfaceParams.radius;
   const rng = new SeededRandom(hashSeed(`${seed}|hair|curly_afro|surface`));
 
-  // Deterministic sculpted curl-puff lobes distributed across the upper/side/back dome (Fibonacci + jitter)
-  const clusterCount = hairTexture === 'coily' ? 38 : 32;
+  // Deterministic sculpted curl-puff lobes distributed across the upper/side/back dome
+  // (Fibonacci + jitter). Texture drives lobe count/size/tightness so the afro reads
+  // distinct per texture: coily = many tight lobes, curly = fewer broader lobes,
+  // wavy/straight = soft low relief.
+  const clusterCount = hairTexture === 'coily' ? 46 : hairTexture === 'curly' ? 30 : hairTexture === 'wavy' ? 26 : 22;
+  const sharpLo = hairTexture === 'coily' ? 4.2 : hairTexture === 'curly' ? 2.6 : hairTexture === 'wavy' ? 2.2 : 1.8;
+  const sharpHi = hairTexture === 'coily' ? 6.0 : hairTexture === 'curly' ? 3.6 : hairTexture === 'wavy' ? 3.0 : 2.4;
+  const ampLo = hairTexture === 'coily' ? 0.9 : hairTexture === 'curly' ? 0.95 : 0.8;
+  const ampHi = hairTexture === 'coily' ? 1.2 : hairTexture === 'curly' ? 1.3 : 1.1;
   const clusters: Array<{ dx: number; dy: number; dz: number; amp: number; sharp: number }> = [];
   for (let c = 0; c < clusterCount; c++) {
     const phi = Math.acos(1 - (2 * (c + 0.5)) / clusterCount);
@@ -540,8 +547,8 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
       dx,
       dy,
       dz,
-      amp: rng.range(0.84, 1.18),
-      sharp: rng.range(2.9, 4.4),
+      amp: rng.range(ampLo, ampHi),
+      sharp: rng.range(sharpLo, sharpHi),
     });
   }
 
@@ -624,10 +631,11 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     }
     // Emphasize the rounded dome of each curl and carve a subtle crease where two curls meet
     const creaseDip = Math.max(0, 1.0 - Math.abs(bestLobe - secondLobe) * 4.2);
+    const microMul = hairTexture === 'coily' ? 1.3 : hairTexture === 'curly' ? 1.0 : hairTexture === 'wavy' ? 0.7 : 0.45;
     const micro =
       0.5 +
-      0.32 * Math.sin(sx * 16.0 + sy * 13.0 + phaseA) * Math.cos(sz * 15.0 + phaseB) +
-      0.2 * Math.sin(sy * 21.0 - sz * 17.0 + phaseC);
+      microMul * (0.32 * Math.sin(sx * 16.0 + sy * 13.0 + phaseA) * Math.cos(sz * 15.0 + phaseB) +
+      0.2 * Math.sin(sy * 21.0 - sz * 17.0 + phaseC));
     const curlHeight = THREE.MathUtils.clamp(bestLobe * 0.92 - creaseDip * 0.28 + micro * 0.26, 0, 1.2);
 
     let offset: number;
@@ -636,7 +644,8 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
       offset = THREE.MathUtils.lerp(-r * 0.025, r * 0.052 * Math.min(1, scaleFactor * 2.2) * effectiveVol, tuck);
     } else {
     const baseMass = maxThick * haloBias * (0.24 + 0.76 * edgeFade);
-    const bumpAmp = r * (0.11 + 0.045 * effectiveVol) * scaleFactor * edgeFade;
+    const bumpMul = hairTexture === 'coily' ? 1.15 : hairTexture === 'curly' ? 1.05 : hairTexture === 'wavy' ? 0.8 : 0.6;
+    const bumpAmp = r * (0.11 + 0.045 * effectiveVol) * scaleFactor * edgeFade * bumpMul;
     offset = (baseMass + (curlHeight - 0.32) * bumpAmp) * hatScale;
     }
 

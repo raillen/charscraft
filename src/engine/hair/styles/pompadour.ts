@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -9,6 +10,7 @@ export function addPompadour(ctx: HairStyleContext): void {
   const { style, poly, r, vol, len, fit, hatScale, hairGroup, primary, secondary, hl, hairCardLockMat, hairSolidMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
 
+  const profile = getHairTextureProfile(ctx.hTex, ctx.config.hair);
   if (style === 'voxel') {
     for (let i = -1; i <= 1; i++) {
       const xFrac = i * 0.28;
@@ -56,8 +58,8 @@ export function addPompadour(ctx: HairStyleContext): void {
       camber: 0.34,
       polyDensity: poly,
       hairTexture: ctx.hTex,
-      waveAmount: ctx.config.hair.waveAmount * 0.25,
-      curlAmount: 0,
+      waveAmount: profile.wave * 0.3,
+      curlAmount: profile.curl * 0.3,
       strandScale: ctx.config.hair.strandThickness,
       depthShade: Math.abs(i) % 2 === 0 ? 1.02 : 0.86,
       widthSegs: 4,

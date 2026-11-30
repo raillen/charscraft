@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createLoftGeometry, LoftRing } from '../../geometryHelpers';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -10,6 +11,7 @@ export function addBuns(ctx: HairStyleContext): void {
   if (fit.suppressTopLocks) return;
   const isPuff = hs === 'afro_puffs';
   const isMessy = hs === 'messy_bun';
+  const profile = getHairTextureProfile(ctx.hTex, ctx.config.hair);
 
   const anchors =
     hs === 'space_buns' || hs === 'twin_buns' || isPuff
@@ -176,8 +178,8 @@ export function addBuns(ctx: HairStyleContext): void {
             camber: 0.36,
             polyDensity: poly * 0.85,
             hairTexture: ctx.hTex,
-            waveAmount: isMessy ? 0.2 : 0.04,
-            curlAmount: 0,
+            waveAmount: isMessy ? 0.2 : profile.wave * 0.3,
+            curlAmount: profile.curl * 0.5,
             strandScale: ctx.config.hair.strandThickness,
             depthShade: p % 2 === 0 ? 1.0 : 0.82,
             widthSegs: 4,
@@ -201,8 +203,8 @@ export function addBuns(ctx: HairStyleContext): void {
         camber: 0.4,
         polyDensity: poly * 0.85,
         hairTexture: isPuff ? 'coily' : ctx.hTex,
-        waveAmount: 0.05,
-        curlAmount: isPuff ? 0.4 : 0,
+        waveAmount: profile.wave * 0.3,
+        curlAmount: isPuff ? 0.4 : profile.curl * 0.5,
         strandScale: ctx.config.hair.strandThickness,
         depthShade: tI % 2 === 0 ? 1.0 : 0.82,
         widthSegs: 4,

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
 import { createHairCardGeometry } from '../hairCardGeometry';
+import { getHairTextureProfile } from '../textureProfile';
 import { resolveLockGradient } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -9,6 +10,7 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
   const { config, hs, style, poly, r, vol, cy, fit, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairCardLockMat, hairSolidMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
 
+  const profile = getHairTextureProfile(hTex, config.hair);
   const partSign = config.hair.sidePart >= 0 ? 1 : -1;
   const partX = THREE.MathUtils.clamp(config.hair.sidePart * 0.34, -0.34, 0.34);
   const lockCount = hs === 'undercut' ? 7 : 6;
@@ -79,12 +81,11 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
       polyDensity: poly,
       hairTexture: hTex,
       wavePhase: rng.range(0, Math.PI * 2),
-      waveAmount: config.hair.waveAmount * 0.6,
-      curlAmount: config.hair.curlAmount * 0.35,
+      waveAmount: profile.wave * 0.7,
+      curlAmount: profile.curl * 0.8,
       strandScale: config.hair.strandThickness,
       depthShade: i % 2 === 0 ? 1.04 : 0.86,
       widthSegs: 4,
-      lengthSegs: 6,
       ...grad,
     }));
   }
@@ -102,12 +103,11 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
       camber: 0.25,
       polyDensity: poly * 0.85,
       hairTexture: hTex,
-      waveAmount: config.hair.waveAmount * 0.45,
-      curlAmount: config.hair.curlAmount * 0.3,
+      waveAmount: profile.wave * 0.5,
+      curlAmount: profile.curl * 0.6,
       strandScale: config.hair.strandThickness,
       depthShade: 0.88,
       widthSegs: 4,
-      lengthSegs: 5,
       ...grad,
     }));
   }

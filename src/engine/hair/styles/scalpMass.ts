@@ -6,6 +6,7 @@ import {
   evaluateHairlineNy,
 } from '../scalp';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { getHairTextureProfile } from '../textureProfile';
 import { blendHex, resolveLockGradient, shadeHex } from '../palette';
 import { addMergedCards } from './cardUtils';
 
@@ -43,7 +44,8 @@ function addRecessedRootShadow(
 
 function addRadiatingCrownCards(ctx: HairStyleContext): void {
   const { config, hs, style, r, vol, fit, hatScale, primary, secondary, hl, hTex, poly, rng, sampleSkull } = ctx;
-  const isCurly = hs === 'short_curly' || hs === 'long_curly' || hTex === 'curly' || hTex === 'coily';
+  const profile = getHairTextureProfile(hTex, config.hair);
+  const isCurly = hTex === 'curly' || hTex === 'coily';
   const isUndercut = hs === 'undercut';
   const isShaggy = hs === 'shag' || hs === 'wolf_cut' || hs === 'spiky';
   // Per-style crown profiles: the base scalp/crown used to dominate every cut,
@@ -61,6 +63,10 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
     : { density: 1.0, pad: 1.0, lift: 1.0 };
   const partX = config.hair.sidePart * 0.26;
   const partSign = config.hair.sidePart >= 0 ? 1 : -1;
+  // B4: gentle whorl + parting flow so the crown reads as combed from a swirl,
+  // not a pure radial fan. Direction follows the side part.
+  const whorlAz = Math.PI * 0.9;
+  const whorlDir = partSign;
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.7, 1.45);
   const underHat = fit.suppressTopLocks;
 
@@ -78,7 +84,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
 
   for (let ri = 0; ri < rings.length; ri++) {
     const ring = rings[ri];
-    const count = Math.max(6, Math.round(ring.count * crownProfile.density));
+    const count = Math.max(6, Math.round(ring.count * crownProfile.density * profile.lockCountMul));
     for (let i = 0; i < count; i++) {
       const frac = (i + ri * 0.37) / count;
       const az = -Math.PI + frac * Math.PI * 2 + rng.range(-0.04, 0.04);
@@ -89,7 +95,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const endElBase = Math.asin(THREE.MathUtils.clamp(hairlineNy - 0.01, -0.65, 0.72));
 
       const sweepFront = frontness > 0.35 ? partSign * 0.18 * frontness : 0;
-      const endAz = az + sweepFront + (isUndercut && Math.abs(nx) > 0.45 ? 0 : rng.range(-0.05, 0.05));
+      const whorlSwirl = whorlDir * 0.07 * Math.sin(az - whorlAz);
+      const endAz = az + sweepFront + whorlSwirl + (isUndercut && Math.abs(nx) > 0.45 ? 0 : rng.range(-0.05, 0.05));
       const endEl = ri === 2
         ? THREE.MathUtils.lerp(ring.startEl, endElBase + 0.16, 0.68)
         : ri === 3
@@ -106,7 +113,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
         ? (ri === 0 && Math.abs(nx) > 0.55 ? 0.8 : 1.18)
         : 1.0;
       const frontVolume = hs === 'quiff' || hs === 'pompadour' ? THREE.MathUtils.lerp(0.85, 1.2, frontness) : 1;
-      const liftMul = (underHat ? 0.94 : isCurly ? 1.14 : isShaggy ? 1.08 : 1.0) * undercutMul * crownProfile.lift * frontVolume;
+      const liftMul = (underHat ? 0.94 : profile.liftMul * (isShaggy ? 1.04 : 1.0)) * undercutMul * crownProfile.lift * frontVolume;
       const pad = r * ring.pad * THREE.MathUtils.lerp(0.88, vol, 0.46) * liftMul * hatScale * crownProfile.pad;
 
       const pts: THREE.Vector3[] = [];
@@ -134,16 +141,18 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const shade = ring.shade;
       ring.target.push(createParallelTransportHairLockGeometry({
         points: pts,
-        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4),
+        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul,
         tipWidth: r * 0.05,
         style,
-        polyDensity: poly,
-        thicknessRatio: isCurly ? 0.62 : 0.5,
+        polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+        thicknessRatio: isCurly ? 0.42 : 0.5,
         initialNormal: rootNormal,
         rootTaper: 0.35,
         hairTexture: hTex,
-        waveAmount: isCurly ? 0.28 : Math.min(0.22, config.hair.waveAmount * 0.35),
-        curlAmount: isCurly ? 0.38 : 0,
+        // Thick crown clumps scale wave to clump width (still texture-proportional,
+        // not a binary cap); curl uses the profile radius for defined texture.
+        waveAmount: profile.wave * 0.45,
+        curlAmount: profile.curl,
         wavePhase: rng.range(0, Math.PI * 2),
         strandScale: config.hair.strandThickness,
         rootColor: shadeHex(grad.rootColor, shade),
@@ -182,7 +191,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
 }
 
 function addAfroCrownCards(ctx: HairStyleContext): void {
-  const { config, style, r, vol, fit, primary, secondary, hl, poly, rng } = ctx;
+  const { config, style, r, vol, fit, primary, secondary, hl, poly, rng, hTex } = ctx;
+  const profile = getHairTextureProfile(hTex, config.hair);
   const innerGeos: THREE.BufferGeometry[] = [];
   const outerGeos: THREE.BufferGeometry[] = [];
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.8, 1.4);
@@ -191,8 +201,8 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
   const coverSy = fit.coverElevation !== null ? Math.sin(fit.coverElevation + 0.03) : 2.0;
 
   const layers = [
-    { count: Math.round(96 * density), pad: 0, width: 0.5, tipW: 0.3, spanMul: 0.3, shade: 0.78, target: innerGeos },
-    { count: Math.round(84 * density), pad: 0.05, width: 0.42, tipW: 0.24, spanMul: 0.3, shade: 1.0, target: outerGeos },
+    { count: Math.round(96 * density * profile.lockCountMul), pad: 0, width: 0.5, tipW: 0.3, spanMul: 0.3, shade: 0.78, target: innerGeos },
+    { count: Math.round(84 * density * profile.lockCountMul), pad: 0.05, width: 0.42, tipW: 0.24, spanMul: 0.3, shade: 1.0, target: outerGeos },
   ];
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -214,7 +224,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       if ((i + li) % 2 === 1) tangent.negate();
 
       const start = center.clone().addScaledVector(out, shellRadius + r * layer.pad * fit.afroScale);
-      const span = r * (layer.spanMul + vol * 0.08) * fit.afroScale;
+      const span = r * (layer.spanMul + vol * 0.08) * fit.afroScale * profile.lengthMul;
       // Smoothly curved curly tufts wrapping the afro halo with zero spiky zig-zags
       const p0 = start.clone().addScaledVector(tangent, -span * 0.28);
       const p1 = start.clone().addScaledVector(out, span * 0.36).addScaledVector(tangent, span * 0.24);
@@ -223,16 +233,16 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       const shade = i % 2 === 0 ? layer.shade : layer.shade * 0.86;
       layer.target.push(createParallelTransportHairLockGeometry({
         points: [p0, p1, p2],
-        baseWidth: r * layer.width * vol * fit.afroScale,
+        baseWidth: r * layer.width * vol * fit.afroScale * profile.lockWidthMul,
         tipWidth: r * 0.06 * vol * fit.afroScale,
         style,
-        polyDensity: poly * 0.85,
-        thicknessRatio: 0.66,
+        polyDensity: poly * 0.85 * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+        thicknessRatio: hTex === 'curly' || hTex === 'coily' ? 0.5 : 0.6,
         initialNormal: out,
         rootTaper: 0.3,
-        hairTexture: 'coily',
-        waveAmount: 0.1,
-        curlAmount: 0.22,
+        hairTexture: hTex,
+        waveAmount: profile.wave * 0.5,
+        curlAmount: profile.curl,
         wavePhase: rng.range(0, Math.PI * 2),
         strandScale: config.hair.strandThickness,
         rootColor: shadeHex(grad.rootColor, shade),
