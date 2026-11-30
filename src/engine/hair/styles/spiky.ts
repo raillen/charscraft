@@ -69,9 +69,11 @@ export function addSpiky(ctx: HairStyleContext): void {
         camber: 0.34,
         twist: 0.35,
         polyDensity: poly,
-        hairTexture: 'straight',
-        waveAmount: 0,
-        curlAmount: 0,
+        // Attenuated texture: spikes keep their silhouette; fiber grain follows
+        // the chosen texture at reduced amplitude (no dead sliders).
+        hairTexture: ctx.hTex,
+        waveAmount: ctx.config.hair.waveAmount * 0.25,
+        curlAmount: ctx.config.hair.curlAmount * 0.25,
         strandScale: ctx.config.hair.strandThickness,
         depthShade: li === 1 ? 1.04 : 0.84,
         widthSegs: 4,

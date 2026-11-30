@@ -331,9 +331,11 @@ export function addBuzzStubble(ctx: HairStyleContext): void {
       camber: 0.2,
       depthShade: row === 2 ? 0.96 : 0.78,
       polyDensity: ctx.poly * 0.7,
-      hairTexture: 'straight',
-      waveAmount: 0,
-      curlAmount: 0,
+      // Attenuated texture: stubble keeps its short laid silhouette but gains
+      // per-texture grain (coily reads nubby, wavy softly irregular).
+      hairTexture: ctx.hTex,
+      waveAmount: config.hair.waveAmount * 0.25,
+      curlAmount: config.hair.curlAmount * 0.25,
       strandScale: config.hair.strandThickness,
       widthSegs: 3,
       lengthSegs: 3,

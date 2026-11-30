@@ -68,9 +68,11 @@ export function addMohawk(ctx: HairStyleContext): void {
       initialNormal: new THREE.Vector3(1, 0, 0),
       camber: 0.3,
       polyDensity: poly,
-      hairTexture: 'straight',
-      waveAmount: 0,
-      curlAmount: 0,
+      // Attenuated texture: the crest keeps its silhouette but the fiber grain
+      // (wave/curl/frizz/crimp) follows the chosen texture at reduced amplitude.
+      hairTexture: ctx.hTex,
+      waveAmount: ctx.config.hair.waveAmount * 0.25,
+      curlAmount: ctx.config.hair.curlAmount * 0.25,
       strandScale: ctx.config.hair.strandThickness,
       depthShade: i % 2 === 0 ? 1.02 : 0.84,
       widthSegs: 4,
