@@ -102,7 +102,7 @@ export function addLongStrands(ctx: HairStyleContext): void {
       ringletGeos.push(createParallelTransportHairLockGeometry({
         points,
         baseWidth: r * 0.11 * vol * profile.lockWidthMul / Math.sqrt(Math.max(0.7, density)),
-        tipWidth: r * 0.032,
+        tipWidth: r * 0.02,
         thicknessRatio: 0.5,
         initialNormal: outward,
         rootTaper: 0.4,
@@ -127,7 +127,9 @@ export function addLongStrands(ctx: HairStyleContext): void {
 export function addShortCurls(ctx: HairStyleContext, surfaceAccent = false): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
   if (ctx.style === 'voxel') return;
-  const count = Math.max(14, Math.min(30, Math.round((surfaceAccent ? 20 : 22) * config.hair.strandDensity)));
+  const profile = getHairTextureProfile(ctx.hTex, config.hair);
+  // Coily/curly: more numerous, smaller cards read as a dense fiber mass.
+  const count = Math.max(14, Math.min(40, Math.round((surfaceAccent ? 20 : 22) * config.hair.strandDensity * profile.lockCountMul)));
   const geometries: THREE.BufferGeometry[] = [];
   for (let i = 0; i < count; i++) {
     const fraction = (i + 0.5) / count;
@@ -166,7 +168,7 @@ export function addShortCurls(ctx: HairStyleContext, surfaceAccent = false): voi
     const gradient = resolveLockGradient(primary, secondary, hl, i % 4 === 0 ? 0.42 : 0.12);
     geometries.push(createHairCardGeometry({
       points,
-      baseWidth: r * (surfaceAccent ? 0.22 : 0.22) * vol / Math.sqrt(Math.max(0.6, config.hair.strandDensity)),
+      baseWidth: r * 0.22 * vol * profile.lockWidthMul / Math.sqrt(Math.max(0.6, config.hair.strandDensity)),
       tipWidth: r * 0.09,
       initialNormal: outward,
       camber: 0.36,

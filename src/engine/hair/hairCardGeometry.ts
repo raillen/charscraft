@@ -120,6 +120,9 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
   const baseFrames = computeCardFrames(baseCenters, initialNormal);
 
   const centers: THREE.Vector3[] = [];
+  // Segment-aware frequency cap: >=3 samples per turn so coils/crimp read as
+  // smooth organic fiber, never aliasing into straight spikes or facets.
+  const maxTurns = Math.max(1, lengthSegs / 3);
   for (let i = 0; i <= lengthSegs; i++) {
     const t = i / lengthSegs;
     const frame = baseFrames[i];
@@ -129,7 +132,7 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     // Profile-driven coil (no segment gate): curly = defined spring, coily = tighter.
     if (curlAmount > 0.01 && profile.coilRadiusMul > 0) {
       const coilR = baseWidth * profile.coilRadiusMul * (0.5 + curlAmount * 0.6) * rootEase * (1 - t * 0.2);
-      const turns = profile.coilTurns * (0.4 + curlAmount * 0.6);
+      const turns = Math.min(profile.coilTurns * (0.4 + curlAmount * 0.6), maxTurns);
       const angle = t * Math.PI * 2 * turns + wavePhase;
       center
         .addScaledVector(frame.binormal, Math.sin(angle) * coilR)
@@ -144,8 +147,9 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
         .addScaledVector(frame.normal, frizzNoise(t, wavePhase + 2.1, 0.47) * fa * 0.6);
     }
     if (profile.crimp > 0.01 && curlAmount > 0.05) {
-      const crimpAmp = baseWidth * profile.crimp * 0.32 * rootEase * curlAmount;
-      const crimpTurns = 7 + curlAmount * 4;
+      // Micro-crimp: gentle surface grain, amplitude well below its wavelength.
+      const crimpAmp = baseWidth * profile.crimp * 0.28 * rootEase * curlAmount;
+      const crimpTurns = Math.min(7 + curlAmount * 4, maxTurns);
       center
         .addScaledVector(frame.binormal, crimpWave(t, crimpTurns, wavePhase) * crimpAmp)
         .addScaledVector(frame.normal, crimpWave(t, crimpTurns, wavePhase + 1.7) * crimpAmp * 0.5);
@@ -165,7 +169,7 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
   // B3: light loop relaxation removes sawtooth kinks from tight coils/crimp while
   // keeping the root/tip anchors (no extra vertices, budget-neutral).
   if (curlAmount > 0.15) {
-    const relax = profile.crimp > 0.3 ? 0.3 : 0.08;
+    const relax = profile.crimp > 0.3 ? 0.42 : 0.12;
     for (let i = 1; i < centers.length - 1; i++) {
       const a = centers[i - 1];
       const b = centers[i + 1];

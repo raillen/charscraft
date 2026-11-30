@@ -219,7 +219,11 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     float ao = mix(1.0, normAO * heightAO, uAoStrength);
 
     float fresnel = pow(1.0 - max(dot(Nv, V), 0.0), 3.0);
-    float specExp = mix(48.0, 10.0, clamp(uRoughness, 0.0, 1.0));
+    // Hair gets a tighter highlight band; rougher textures (wavy/curly/coily)
+    // keep it narrow + dim so hair never reads as plastic.
+    float specExp = uIsHair > 0.5
+      ? mix(72.0, 22.0, clamp(uRoughness, 0.0, 1.0))
+      : mix(48.0, 10.0, clamp(uRoughness, 0.0, 1.0));
     float specRaw = pow(max(dot(N, H), 0.0), specExp);
     float metalBoost = 1.0 + uMetalness * 1.4;
 
@@ -299,7 +303,8 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
 
       // Category-tuned painterly specular & rim (soft matte skin/cotton, richer sheen on hair & metals)
       float catSpecScale = uIsSkin > 0.5 ? 0.28 : (uIsHair > 0.5 ? 0.72 : mix(0.42, 0.85, uMetalness));
-      float softSpec = pow(max(dot(N, H), 0.0), mix(36.0, 10.0, uRoughness)) * uSpecular * metalBoost * (1.0 - uRoughness * 0.65) * catSpecScale;
+      float softSpecExp = uIsHair > 0.5 ? mix(52.0, 16.0, uRoughness) : mix(36.0, 10.0, uRoughness);
+      float softSpec = pow(max(dot(N, H), 0.0), softSpecExp) * uSpecular * metalBoost * (1.0 - uRoughness * 0.65) * catSpecScale;
       float catRimScale = uIsSkin > 0.5 ? 0.68 : 1.0;
       vec3 rimCol = uRimColor * fresnel * (0.12 + 0.11 * clamp(ndlRaw * 0.5 + 0.5, 0.0, 1.0)) * catRimScale;
 

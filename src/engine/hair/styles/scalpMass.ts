@@ -233,7 +233,10 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
       const shade = i % 2 === 0 ? layer.shade : layer.shade * 0.86;
       layer.target.push(createParallelTransportHairLockGeometry({
         points: [p0, p1, p2],
-        baseWidth: r * layer.width * vol * fit.afroScale * profile.lockWidthMul,
+        // Inner layer keeps broader coverage (sqrt width) so the halo has no dark
+        // gaps; outer tufts stay thin for the coily/curly fiber read.
+        baseWidth: r * layer.width * vol * fit.afroScale *
+          (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul),
         tipWidth: r * 0.06 * vol * fit.afroScale,
         style,
         polyDensity: poly * 0.85 * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
@@ -288,7 +291,8 @@ export function addScalpMass(ctx: HairStyleContext): void {
       afroScale: fit.afroScale * 0.08,
       polyDensity: ctx.poly,
       seed: config.seed,
-      primaryColor: shadeHex(primary, 0.36),
+      // Under-shell lightened so tuft gaps read as depth, not black holes.
+      primaryColor: shadeHex(primary, 0.46),
       secondaryColor: secondary,
       highlights: 0,
       hairTexture: hTex,

@@ -133,9 +133,9 @@ export function createParallelTransportHairLockGeometry(
     10,
     Math.round((
       hairTexture === 'coily'
-        ? 24
+        ? 30
         : curlAmount > 0.35
-          ? 22
+          ? 28
           : waveAmount > 0.25
             ? 16
             : 11
@@ -149,6 +149,8 @@ export function createParallelTransportHairLockGeometry(
   const baseFrames = computeFiberFrames(baseCenters, initialNormal);
   const centers: THREE.Vector3[] = [];
 
+  // Segment-aware frequency cap (>=3 samples/turn) keeps tight crimp organic.
+  const maxTurns = Math.max(2, lengthSegs / 3);
   for (let i = 0; i <= lengthSegs; i++) {
     const t = i / lengthSegs;
     const frame = baseFrames[i];
@@ -180,27 +182,32 @@ export function createParallelTransportHairLockGeometry(
     // Tight coily crimp zig-zag (distinct from the curly helix).
     if (profile.crimp > 0.01 && fiberCurl > 0.05) {
       const crimpAmp = baseWidth * strandScale * profile.crimp * 0.4 * envelope * fiberCurl;
-      const crimpTurns = 8 + fiberCurl * 4;
+      const crimpTurns = Math.min(8 + fiberCurl * 4, maxTurns);
       center
         .addScaledVector(frame.binormal, crimpWave(t, crimpTurns, wavePhase) * crimpAmp)
         .addScaledVector(frame.normal, crimpWave(t, crimpTurns, wavePhase + 1.7) * crimpAmp * 0.5);
     }
 
     if (waveAmount > 0.001) {
+      // Calmer S-wave (thinner swooshes) + secondary wave at phase x1.71 so the
+      // bend reads organic instead of one fat plastic horn.
       const waveRadius = baseWidth * strandScale *
         (0.22 + waveAmount * 1.7) * Math.pow(Math.sin(t * Math.PI), 0.85);
       const waveTurns = 0.8 + waveAmount * 1.45;
       const angle = t * Math.PI * 2 * waveTurns + wavePhase;
+      // Secondary wave on the cross-axis (phase x1.71) adds organic irregularity
+      // without shaving the primary bend's peak.
+      const secondary = Math.sin(angle * 1.71 + wavePhase * 1.71) * waveRadius * 0.18;
       center
         .addScaledVector(frame.binormal, Math.sin(angle) * waveRadius)
-        .addScaledVector(frame.normal, Math.cos(angle) * waveRadius * 0.24);
+        .addScaledVector(frame.normal, Math.cos(angle) * waveRadius * 0.24 + secondary);
     }
     centers.push(center);
   }
 
   // B3: light loop relaxation smooths tight-coil/crimp kinks (budget-neutral).
   if (fiberCurl > 0.1) {
-    const relax = profile.crimp > 0.3 ? 0.3 : 0.08;
+    const relax = profile.crimp > 0.3 ? 0.42 : 0.12;
     for (let i = 1; i < centers.length - 1; i++) {
       const a = centers[i - 1];
       const b = centers[i + 1];
@@ -233,16 +240,28 @@ export function createParallelTransportHairLockGeometry(
   }
 
   const frames = computeFiberFrames(centers, initialNormal);
-  const section: Array<[number, number]> = [
-    [1.0, 0.0],
-    [0.64, 0.7],
-    [0.0, 1.0],
-    [-0.64, 0.7],
-    [-1.0, 0.0],
-    [-0.56, -0.34],
-    [0.0, -0.42],
-    [0.56, -0.34],
-  ];
+  // Cross-section family per texture: flat cambered ribbon (straight/wavy),
+  // round tube (curly ringlets), flattened crimped ribbon (coily).
+  const section: Array<[number, number]> = profile.sectionProfile === 'tube'
+    ? [
+        [1.0, 0.0], [0.7, 0.7], [0.0, 1.0], [-0.7, 0.7],
+        [-1.0, 0.0], [-0.7, -0.7], [0.0, -1.0], [0.7, -0.7],
+      ]
+    : profile.sectionProfile === 'crimped'
+      ? [
+          [1.0, 0.0], [0.6, 0.42], [0.0, 0.6], [-0.6, 0.42],
+          [-1.0, 0.0], [-0.6, -0.42], [0.0, -0.6], [0.6, -0.42],
+        ]
+      : [
+          [1.0, 0.0],
+          [0.64, 0.7],
+          [0.0, 1.0],
+          [-0.64, 0.7],
+          [-1.0, 0.0],
+          [-0.56, -0.34],
+          [0.0, -0.42],
+          [0.56, -0.34],
+        ];
   const sectionCount = section.length;
   const positions: number[] = [];
   const uvs: number[] = [];

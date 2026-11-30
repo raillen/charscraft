@@ -142,7 +142,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
       isHair: true,
       vertexColors: true,
       side: THREE.DoubleSide,
-      alphaTest: 0.42,
+      alphaTest: 0.42 - profile.frizz * 0.15,
     });
 
   const hairCardLockMat = makeCardMat('lock');

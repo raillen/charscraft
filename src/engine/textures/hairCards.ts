@@ -215,8 +215,9 @@ export function createHairCardTexture(params: {
     ctx.globalAlpha = 1;
 
     // A3 — alpha_final ≈ min(strand, density): blur coverage and mask the card.
+    // Frizzier textures get a wider blur so alpha edges soften (no confetti shards).
     ctx.save();
-    ctx.filter = `blur(${Math.max(0.5, s * 0.002)}px)`;
+    ctx.filter = `blur(${Math.max(0.5, s * (0.002 + profile.frizz * 0.01))}px)`;
     ctx.globalCompositeOperation = 'destination-in';
     ctx.drawImage(densityCanvas, 0, 0);
     ctx.restore();
