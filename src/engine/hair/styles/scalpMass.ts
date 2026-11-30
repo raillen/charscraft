@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HairStyleContext } from './context';
+import { HairStyleContext, shortCutWaveMul } from './context';
 import {
   createCohesiveAfroGeometry,
   createConformingHairCapGeometry,
@@ -155,7 +155,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
         hairTexture: hTex,
         // Thick crown clumps scale wave to clump width (still texture-proportional,
         // not a binary cap); curl uses the profile radius for defined texture.
-        waveAmount: profile.wave * 0.45,
+        // Short cuts calm the primary wave x0.6 so wavy crops don't swoosh like longs.
+        waveAmount: profile.wave * 0.45 * shortCutWaveMul(hs),
         curlAmount: profile.curl,
         wavePhase: rng.range(0, Math.PI * 2),
         strandScale: config.hair.strandThickness,

@@ -46,3 +46,14 @@ export interface HairStyleContext {
   sampleSkull: (azimuth: number, elevation: number) => SurfaceAnchor;
   skullPt: (nx: number, ny: number, nz: number, outPad?: number) => THREE.Vector3;
 }
+
+/** Above-the-ear cuts: the primary wave reads calmer so short styles don't swoosh like longs. */
+const SHORT_CUT_STYLES: ReadonlySet<HairStyleId> = new Set<HairStyleId>([
+  'short_crop', 'short_curly', 'pixie', 'quiff', 'pompadour',
+  'side_part', 'undercut', 'spiky', 'fauxhawk',
+]);
+
+/** Primary-wave scale: 0.6 for short cuts, 1.0 for longer styles (jury polish). */
+export function shortCutWaveMul(hs: HairStyleId): number {
+  return SHORT_CUT_STYLES.has(hs) ? 0.6 : 1.0;
+}

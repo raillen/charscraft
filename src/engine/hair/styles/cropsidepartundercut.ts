@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HairStyleContext } from './context';
+import { HairStyleContext, shortCutWaveMul } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
 import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
@@ -81,7 +81,7 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
       polyDensity: poly,
       hairTexture: hTex,
       wavePhase: rng.range(0, Math.PI * 2),
-      waveAmount: profile.wave * 0.7,
+      waveAmount: profile.wave * 0.7 * shortCutWaveMul(hs),
       curlAmount: profile.curl * 0.8,
       strandScale: config.hair.strandThickness,
       depthShade: i % 2 === 0 ? 1.04 : 0.86,
@@ -103,7 +103,7 @@ export function addCropSidePartUndercut(ctx: HairStyleContext): void {
       camber: 0.25,
       polyDensity: poly * 0.85,
       hairTexture: hTex,
-      waveAmount: profile.wave * 0.5,
+      waveAmount: profile.wave * 0.5 * shortCutWaveMul(hs),
       curlAmount: profile.curl * 0.6,
       strandScale: config.hair.strandThickness,
       depthShade: 0.88,
