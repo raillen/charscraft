@@ -28,7 +28,10 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 
 ## Pendente — Cabelo
 
-- [ ] **Coque duplo (twin_buns / space_buns):** os dois coques ainda parecem "ninhos" bagunçados com leque liso entre eles no topo. Refazer como coques limpos, volumosos e bem assentados.
+- [x] **Coque duplo (twin_buns / space_buns)** — reconstruído: scalp sleek puxado para
+  trás (sweep de mechas convergindo para os coques) no lugar da coroa radiada espigada;
+  coques maiores e mais no topo (`buns.ts`). Lê como dois coques limpos e assentados
+  (baseline `phase12-cabelo`). Artefato menor: hairline frontal levemente serrilhado.
 - [ ] **Diferenciação de cortes:** muitos cortes parecem o mesmo corte base. Dar silhuetas/estruturas realmente distintas por estilo (curto, médio, longo, cacheado, preso, etc.).
 - [x] **Franja do afro** — hairline frontal do afro elevado (`evaluateHairlineNy` frontNy 0.42→0.52) para assentar acima da sobrancelha; testes de cabelo verdes. Confirmação visual pendente (RAM).
 - [ ] Acabamento fino dos clumps (densidade na franja, menos "leque" nas pontas).

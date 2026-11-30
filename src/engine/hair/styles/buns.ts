@@ -12,10 +12,10 @@ export function addBuns(ctx: HairStyleContext): void {
   const isMessy = hs === 'messy_bun';
 
   const anchors =
-    hs === 'space_buns' || isPuff
+    hs === 'space_buns' || hs === 'twin_buns' || isPuff
       ? [
-          { pos: skullPt(-0.78, 0.9, -0.08, r * 0.18 * vol * hatScale), rotY: 0.6 },
-          { pos: skullPt(0.78, 0.9, -0.08, r * 0.18 * vol * hatScale), rotY: -0.6 },
+          { pos: skullPt(-0.66, 1.0, -0.1, r * 0.2 * vol * hatScale), rotY: 0.6 },
+          { pos: skullPt(0.66, 1.0, -0.1, r * 0.2 * vol * hatScale), rotY: -0.6 },
         ]
       : hs === 'high_bun' || hs === 'half_updo' || isMessy
       ? [
@@ -37,6 +37,39 @@ export function addBuns(ctx: HairStyleContext): void {
 
   const wrapCardGeos: THREE.BufferGeometry[] = [];
 
+  // Pulled-back scalp: smooth strands combed from the hairline up into each bun,
+  // so space/twin buns read as two seated buns over sleek hair, not a messy nest.
+  if (hs === 'space_buns' || hs === 'twin_buns') {
+    const sweepGeos: THREE.BufferGeometry[] = [];
+    const N = 40;
+    for (let i = 0; i < N; i++) {
+      const az = -Math.PI + (i / N) * Math.PI * 2;
+      const root = ctx.sampleSkull(az, 0.3);
+      const target = anchors[root.position.x >= 0 ? 1 : 0].pos;
+      const start = root.position.clone().addScaledVector(root.normal, r * 0.03);
+      const end = target.clone().add(new THREE.Vector3(0, -r * 0.1, 0));
+      const mid = start.clone().lerp(end, 0.5).addScaledVector(root.normal, r * 0.06);
+      const g = resolveLockGradient(primary, secondary, hl, i % 4 === 0 ? 0.2 : 0.08);
+      sweepGeos.push(createHairCardGeometry({
+        points: [start, mid, end],
+        baseWidth: r * 0.34,
+        tipWidth: r * 0.14,
+        initialNormal: root.normal,
+        camber: 0.3,
+        polyDensity: poly * 0.85,
+        hairTexture: ctx.hTex,
+        waveAmount: 0.02,
+        curlAmount: 0,
+        strandScale: ctx.config.hair.strandThickness,
+        depthShade: i % 2 === 0 ? 0.9 : 0.75,
+        widthSegs: 3,
+        lengthSegs: 6,
+        ...g,
+      }));
+    }
+    addMergedCards(ctx, sweepGeos, hairCardCrownMat, 'Bun_Scalp_Sweep');
+  }
+
   for (const a of anchors) {
     if (style === 'voxel') {
       const bun = new THREE.Mesh(
@@ -47,7 +80,7 @@ export function addBuns(ctx: HairStyleContext): void {
       bun.castShadow = true;
       hairGroup.add(bun);
     } else {
-      const br = r * 0.39 * vol * (hs === 'half_updo' ? 0.78 : hs === 'space_buns' ? 1.06 : isPuff ? 1.16 : isMessy ? 1.08 : 1);
+      const br = r * 0.39 * vol * (hs === 'half_updo' ? 0.78 : hs === 'space_buns' || hs === 'twin_buns' ? 1.25 : isPuff ? 1.16 : isMessy ? 1.08 : 1);
       const bunRings: LoftRing[] = [
         { y: -br * 0.45, rx: br * 0.68, rz: br * 0.68 },
         { y: -br * 0.08, rx: br * 0.96, rz: br * 0.94, pleats: 6, pleatAmp: 0.045 },

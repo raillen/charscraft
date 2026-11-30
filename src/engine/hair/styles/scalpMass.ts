@@ -299,7 +299,11 @@ export function addScalpMass(ctx: HairStyleContext): void {
   // gaps between the outer alpha cards; the cards above supply the broken silhouette.
   addRecessedRootShadow(ctx, 0.02, 0.55);
 
-  // Every style (including pulled-back) gets the dense broken radiating crown so the
-  // top of the head never reads as a smooth scalp fan; tails/buns are added on top.
+  // Space/twin buns use a sleek pulled-back scalp (sweep added in addBuns) instead
+  // of the dense radiating crown, which read as a messy nest between the buns.
+  if (hs === 'space_buns' || hs === 'twin_buns') return;
+
+  // Every other style gets the dense broken radiating crown so the top of the
+  // head never reads as a smooth scalp fan; tails/buns are added on top.
   addRadiatingCrownCards(ctx);
 }
