@@ -4,6 +4,7 @@ import { FaceLandmarks } from '../../anatomy/landmarks';
 import { HeadSurfaceParams, SurfaceAnchor } from '../../anatomy/faceSurface';
 import { ArtStyleId, CharacterConfig, HairStyleId, HairTextureType } from '../../../types/character';
 import { HeadwearHairFit } from '../scalp';
+import { HairTextureProfile } from '../textureProfile';
 
 /**
  * Shared, already-computed state for one hair build.
@@ -32,6 +33,7 @@ export interface HairStyleContext {
   secondary: string;
   hl: number;
   hTex: HairTextureType;
+  profile: HairTextureProfile;
   segs: number;
   hairVertMat: THREE.Material;
   hairDoubleVertMat: THREE.Material;

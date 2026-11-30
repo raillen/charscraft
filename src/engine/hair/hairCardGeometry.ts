@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HairTextureType } from '../../types/character';
+import { crimpWave, frizzNoise, getHairTextureProfile } from './textureProfile';
 
 export interface HairCardOptions {
   points: THREE.Vector3[];
@@ -92,7 +93,7 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     tipWidth,
     initialNormal,
     camber = 0.28,
-    twist = 0,
+    twist: twistOpt = 0,
     polyDensity = 1,
     hairTexture = 'straight',
     wavePhase = 0,
@@ -107,11 +108,19 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
   const preset = TEXTURE_CARD_DEFAULTS[hairTexture];
   const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.wave, 0, 1);
   const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.curl, 0, 1);
+  const profile = getHairTextureProfile(hairTexture, { waveAmount, curlAmount });
+  // B2: axial twist layer driven by the profile unless a caller overrides it.
+  const twist = twistOpt !== 0 ? twistOpt : profile.twist * 0.5;
   const density = THREE.MathUtils.clamp(polyDensity, 0.5, 1.5);
-  const lengthSegs = options.lengthSegs ?? Math.max(
+  const baseSegs = options.lengthSegs ?? Math.max(
     5,
     Math.round((curlAmount > 0.35 ? 11 : waveAmount > 0.2 ? 8 : 6) * density)
   );
+  // FIX (RC3): short cards (bangs/top) used to skip the coil entirely because of a
+  // `lengthSegs >= 8` gate. Now any card with real curl gets enough segments to coil.
+  const lengthSegs = curlAmount > 0.15
+    ? Math.max(baseSegs, Math.round(profile.cardMinSegs * density))
+    : baseSegs;
 
   const curve = new THREE.CatmullRomCurve3(points);
   const baseCenters = Array.from({ length: lengthSegs + 1 }, (_, i) => curve.getPoint(i / lengthSegs));
@@ -124,15 +133,29 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     const center = frame.center.clone();
     const rootEase = THREE.MathUtils.smoothstep(t, 0, 0.22);
 
-    // Helical coil bends need enough segments along the card to curve smoothly;
-    // short shingle/bang cards stay smooth instead of forming sawtooth kinks.
-    if (curlAmount > 0.01 && lengthSegs >= 8) {
-      const coilR = baseWidth * (0.08 + curlAmount * 0.16) * rootEase * (1 - t * 0.2);
-      const turns = 1.2 + curlAmount * 2.0;
+    // Profile-driven coil (no segment gate): curly = defined spring, coily = tighter.
+    if (curlAmount > 0.01 && profile.coilRadiusMul > 0) {
+      const coilR = baseWidth * profile.coilRadiusMul * (0.5 + curlAmount * 0.6) * rootEase * (1 - t * 0.2);
+      const turns = profile.coilTurns * (0.4 + curlAmount * 0.6);
       const angle = t * Math.PI * 2 * turns + wavePhase;
       center
         .addScaledVector(frame.binormal, Math.sin(angle) * coilR)
         .addScaledVector(frame.normal, Math.cos(angle) * coilR * 0.48);
+    }
+
+    // T1 frizz + tight coily crimp so even short cards differ by texture.
+    if (profile.frizz > 0.01) {
+      const fa = baseWidth * profile.frizz * 0.4 * rootEase * (0.3 + curlAmount * 0.7);
+      center
+        .addScaledVector(frame.binormal, frizzNoise(t, wavePhase, 0.13) * fa)
+        .addScaledVector(frame.normal, frizzNoise(t, wavePhase + 2.1, 0.47) * fa * 0.6);
+    }
+    if (profile.crimp > 0.01 && curlAmount > 0.05) {
+      const crimpAmp = baseWidth * profile.crimp * 0.32 * rootEase * curlAmount;
+      const crimpTurns = 7 + curlAmount * 4;
+      center
+        .addScaledVector(frame.binormal, crimpWave(t, crimpTurns, wavePhase) * crimpAmp)
+        .addScaledVector(frame.normal, crimpWave(t, crimpTurns, wavePhase + 1.7) * crimpAmp * 0.5);
     }
 
     if (waveAmount > 0.01) {
@@ -144,6 +167,17 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
         .addScaledVector(frame.normal, Math.cos(angle) * waveR * 0.18);
     }
     centers.push(center);
+  }
+
+  // B3: light loop relaxation removes sawtooth kinks from tight coils/crimp while
+  // keeping the root/tip anchors (no extra vertices, budget-neutral).
+  if (curlAmount > 0.15) {
+    const relax = profile.crimp > 0.3 ? 0.16 : 0.08;
+    for (let i = 1; i < centers.length - 1; i++) {
+      const a = centers[i - 1];
+      const b = centers[i + 1];
+      centers[i].lerp(new THREE.Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5), relax);
+    }
   }
 
   const frames = computeCardFrames(centers, initialNormal);

@@ -13,6 +13,7 @@ import { getRadialSegments } from '../geometryHelpers';
 import { MaterialSpec } from '../shaderSystem';
 import { createHairCardTexture, createHairStrandTexture } from '../textureGenerator';
 import { getHeadwearHairFit } from './scalp';
+import { getHairTextureProfile } from './textureProfile';
 import { HairStyleContext } from './styles/context';
 import { blendHex } from './palette';
 import { addScalpMass } from './styles/scalpMass';
@@ -87,6 +88,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const secondary = config.hair.highlights > 0.05 ? config.hair.secondaryColor : primary;
   const hl = config.hair.highlights;
   const hTex = config.hair.texture;
+  const profile = getHairTextureProfile(hTex, config.hair);
   const strandTex = createHairStrandTexture({
     texture: hTex,
     artStyle: style,
@@ -99,7 +101,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const hairVertMat = makeMat({
     color: '#ffffff',
     map: strandTex,
-    roughness: 0.58,
+    roughness: profile.roughness,
     metalness: 0.04,
     isHair: true,
     vertexColors: true,
@@ -108,7 +110,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const hairDoubleVertMat = makeMat({
     color: '#ffffff',
     map: strandTex,
-    roughness: 0.58,
+    roughness: profile.roughness,
     metalness: 0.04,
     isHair: true,
     vertexColors: true,
@@ -134,7 +136,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
         filter: config.materials.textureFilter,
         variant,
       }),
-      roughness: 0.56,
+      roughness: profile.roughness * 0.95,
       metalness: 0.04,
       isHair: true,
       vertexColors: true,
@@ -196,6 +198,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     secondary,
     hl,
     hTex,
+    profile,
     segs,
     hairVertMat,
     hairDoubleVertMat,
