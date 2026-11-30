@@ -37,6 +37,7 @@ import {
   addMulletBack,
   addPartLine,
   addPixieLocks,
+  addProtectiveBabyHairs,
   addQuiffClumps,
   addShortCurls,
   addSingleBraid,
@@ -248,6 +249,12 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     addLocs(styleCtx);
   } else if (hs === 'pompadour') {
     addPompadour(styleCtx);
+  }
+
+  // Contractual: protective styles keep their braid/loc structure but gain
+  // profile-driven baby hairs / loose edges that respond to the chosen texture.
+  if (hs === 'locs' || hs === 'cornrows' || hs === 'single_braid' || hs === 'twists' || hs === 'braids') {
+    addProtectiveBabyHairs(styleCtx);
   }
 
   if (hs === 'long_straight' || hs === 'long_curly' || hs === 'lob' || hs === 'shag' || hs === 'wolf_cut' || hs === 'wavy_shoulder' || hs === 'half_updo') {
