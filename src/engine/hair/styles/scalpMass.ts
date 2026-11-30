@@ -49,6 +49,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
   // Coily crown micro-tube: round octagon section at half width kills the
   // flat "wood chip" read of crimped ribbons in close-up.
   const coilyMicroTube = hTex === 'coily';
+  // Curly crown ringlets thin x0.85 so grazing angles lose the wide-ribbon read.
+  const crownWidthMul = coilyMicroTube ? 0.5 : hTex === 'curly' ? 0.85 : 1;
   const isUndercut = hs === 'undercut';
   const isShaggy = hs === 'shag' || hs === 'wolf_cut' || hs === 'spiky';
   // Per-style crown profiles: the base scalp/crown used to dominate every cut,
@@ -144,7 +146,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const shade = ring.shade;
       ring.target.push(createParallelTransportHairLockGeometry({
         points: pts,
-        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul * (coilyMicroTube ? 0.5 : 1),
+        baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul * crownWidthMul,
         tipWidth: r * 0.05,
         style,
         polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
@@ -199,6 +201,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
   const { config, style, r, vol, fit, primary, secondary, hl, poly, rng, hTex } = ctx;
   const profile = getHairTextureProfile(hTex, config.hair);
   const coilyMicroTube = hTex === 'coily';
+  const crownWidthMul = coilyMicroTube ? 0.5 : hTex === 'curly' ? 0.85 : 1;
   const innerGeos: THREE.BufferGeometry[] = [];
   const outerGeos: THREE.BufferGeometry[] = [];
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.8, 1.4);
@@ -242,7 +245,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
         // Inner layer keeps broader coverage (sqrt width) so the halo has no dark
         // gaps; outer tufts stay thin for the coily/curly fiber read.
         baseWidth: r * layer.width * vol * fit.afroScale *
-          (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul) * (coilyMicroTube ? 0.5 : 1),
+          (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul) * crownWidthMul,
         tipWidth: r * 0.06 * vol * fit.afroScale,
         style,
         polyDensity: poly * 0.85 * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
