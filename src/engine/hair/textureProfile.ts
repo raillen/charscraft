@@ -1,4 +1,5 @@
 import { HairParams, HairTextureType } from '../../types/character';
+import { HAIR_TEXTURE_CONTROLS } from '../../core/catalog';
 
 /**
  * Single source of truth for how each hair texture behaves.
@@ -19,9 +20,9 @@ export interface HairTextureProfile {
   wave: number;
   /** Effective curl amplitude (user override of the texture base). */
   curl: number;
-  /** Nominal texture wave (mirrors catalog HAIR_TEXTURE_CONTROLS; SSOT fallback). */
+  /** Nominal texture wave, derived from catalog HAIR_TEXTURE_CONTROLS (SSOT). */
   baseWave: number;
-  /** Nominal texture curl (mirrors catalog HAIR_TEXTURE_CONTROLS; SSOT fallback). */
+  /** Nominal texture curl, derived from catalog HAIR_TEXTURE_CONTROLS (SSOT). */
   baseCurl: number;
   /** Helix turns along a lock. */
   coilTurns: number;
@@ -91,11 +92,12 @@ export interface HairTextureProfile {
   lengthVariation: number;
 }
 
+/** Intrinsic fiber/paint character; nominal wave/curl come from the catalog (SSOT). */
+type FiberBase = Omit<HairTextureProfile, 'wave' | 'curl' | 'baseWave' | 'baseCurl'>;
 type TextureBase = Omit<HairTextureProfile, 'wave' | 'curl'>;
 
-const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
+const FIBER_BASE: Record<HairTextureType, FiberBase> = {
   straight: {
-    baseWave: 0.0, baseCurl: 0.0,
     coilTurns: 0, coilRadiusMul: 0, crimp: 0, frizz: 0.02,
     lengthMul: 1.0, flareMul: 1.0, volumeMul: 1.0, liftMul: 1.0,
     cardMinSegs: 6, roughness: 0.5, sheen: 0.5,
@@ -106,7 +108,6 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.05, tipBreakup: 0.1, highlightProbability: 0.18, colorVariation: 0.05, lengthVariation: 0.06,
   },
   wavy: {
-    baseWave: 0.62, baseCurl: 0.04,
     coilTurns: 1.4, coilRadiusMul: 0.3, crimp: 0, frizz: 0.06,
     lengthMul: 0.96, flareMul: 1.06, volumeMul: 1.04, liftMul: 1.02,
     cardMinSegs: 8, roughness: 0.55, sheen: 0.42,
@@ -117,7 +118,6 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.12, tipBreakup: 0.2, highlightProbability: 0.14, colorVariation: 0.07, lengthVariation: 0.08,
   },
   curly: {
-    baseWave: 0.18, baseCurl: 0.76,
     coilTurns: 5.5, coilRadiusMul: 0.55, crimp: 0.1, frizz: 0.16,
     lengthMul: 0.86, flareMul: 1.18, volumeMul: 1.12, liftMul: 1.08,
     cardMinSegs: 14, roughness: 0.62, sheen: 0.3,
@@ -128,7 +128,6 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.3, tipBreakup: 0.5, highlightProbability: 0.1, colorVariation: 0.09, lengthVariation: 0.12,
   },
   coily: {
-    baseWave: 0.04, baseCurl: 1.0,
     coilTurns: 7.0, coilRadiusMul: 0.3, crimp: 0.65, frizz: 0.34,
     lengthMul: 0.72, flareMul: 1.3, volumeMul: 1.22, liftMul: 1.14,
     cardMinSegs: 18, roughness: 0.78, sheen: 0.16,
@@ -139,6 +138,18 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.35, tipBreakup: 0.45, highlightProbability: 0.06, colorVariation: 0.1, lengthVariation: 0.15,
   },
 };
+
+// SSOT: nominal wave/curl are DERIVED from the catalog controls, never duplicated.
+const TEXTURE_BASE: Record<HairTextureType, TextureBase> = Object.fromEntries(
+  (Object.keys(FIBER_BASE) as HairTextureType[]).map((texture) => [
+    texture,
+    {
+      ...FIBER_BASE[texture],
+      baseWave: HAIR_TEXTURE_CONTROLS[texture].waveAmount,
+      baseCurl: HAIR_TEXTURE_CONTROLS[texture].curlAmount,
+    },
+  ])
+) as Record<HairTextureType, TextureBase>;
 
 /**
  * Resolve the profile for a texture. `hair` supplies the user's wave/curl

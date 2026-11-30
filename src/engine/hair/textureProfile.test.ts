@@ -7,6 +7,7 @@ import { ModularCharacterAssembly } from '../characterBuilder';
 import { createHairCardGeometry } from './hairCardGeometry';
 import {
   frizzNoise,
+  getHairTextureBase,
   getHairTextureProfile,
   hermiteWidth,
 } from './textureProfile';
@@ -57,6 +58,17 @@ test('texture profile is a distinct single source of truth per texture', () => {
   const overridden = getHairTextureProfile('curly', { waveAmount: 0.9, curlAmount: 0.2 });
   assert.equal(overridden.wave, 0.9);
   assert.equal(overridden.curl, 0.2);
+});
+
+test('texture base wave/curl derive from the catalog (no divergent defaults)', () => {
+  for (const t of TEXTURES) {
+    const base = getHairTextureBase(t);
+    assert.equal(base.baseWave, HAIR_TEXTURE_CONTROLS[t].waveAmount, `${t} baseWave must match catalog`);
+    assert.equal(base.baseCurl, HAIR_TEXTURE_CONTROLS[t].curlAmount, `${t} baseCurl must match catalog`);
+    const profile = getHairTextureProfile(t, HAIR_TEXTURE_CONTROLS[t]);
+    assert.equal(profile.baseWave, base.baseWave);
+    assert.equal(profile.baseCurl, base.baseCurl);
+  }
 });
 
 test('frizz noise is deterministic and hermite width is C1-continuous at the midpoint', () => {
