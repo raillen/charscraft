@@ -46,6 +46,19 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
   const isCurly = hs === 'short_curly' || hs === 'long_curly' || hTex === 'curly' || hTex === 'coily';
   const isUndercut = hs === 'undercut';
   const isShaggy = hs === 'shag' || hs === 'wolf_cut' || hs === 'spiky';
+  // Per-style crown profiles: the base scalp/crown used to dominate every cut,
+  // making short, long and tied silhouettes read as the same haircut.
+  const crownProfile =
+    hs === 'short_crop' ? { density: 0.62, pad: 0.62, lift: 0.8 }
+    : hs === 'side_part' ? { density: 0.85, pad: 0.88, lift: 1.0 }
+    : hs === 'pixie' ? { density: 0.75, pad: 0.8, lift: 0.85 }
+    : hs === 'quiff' || hs === 'pompadour' ? { density: 1.05, pad: 1.1, lift: 1.1 }
+    : hs === 'bob' ? { density: 0.72, pad: 0.78, lift: 0.9 }
+    : hs === 'lob' ? { density: 0.78, pad: 0.82, lift: 0.95 }
+    : hs === 'long_straight' ? { density: 0.5, pad: 0.62, lift: 0.8 }
+    : hs === 'shag' || hs === 'wolf_cut' ? { density: 1.0, pad: 1.05, lift: 1.08 }
+    : hs === 'mullet' ? { density: 0.72, pad: 0.82, lift: 0.85 }
+    : { density: 1.0, pad: 1.0, lift: 1.0 };
   const partX = config.hair.sidePart * 0.26;
   const partSign = config.hair.sidePart >= 0 ? 1 : -1;
   const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.7, 1.45);
@@ -65,8 +78,9 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
 
   for (let ri = 0; ri < rings.length; ri++) {
     const ring = rings[ri];
-    for (let i = 0; i < ring.count; i++) {
-      const frac = (i + ri * 0.37) / ring.count;
+    const count = Math.max(6, Math.round(ring.count * crownProfile.density));
+    for (let i = 0; i < count; i++) {
+      const frac = (i + ri * 0.37) / count;
       const az = -Math.PI + frac * Math.PI * 2 + rng.range(-0.04, 0.04);
       const nx = Math.sin(az);
       const nz = Math.cos(az);
@@ -91,8 +105,9 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       const undercutMul = isUndercut
         ? (ri === 0 && Math.abs(nx) > 0.55 ? 0.8 : 1.18)
         : 1.0;
-      const liftMul = (underHat ? 0.94 : isCurly ? 1.14 : isShaggy ? 1.08 : 1.0) * undercutMul;
-      const pad = r * ring.pad * THREE.MathUtils.lerp(0.88, vol, 0.46) * liftMul * hatScale;
+      const frontVolume = hs === 'quiff' || hs === 'pompadour' ? THREE.MathUtils.lerp(0.85, 1.2, frontness) : 1;
+      const liftMul = (underHat ? 0.94 : isCurly ? 1.14 : isShaggy ? 1.08 : 1.0) * undercutMul * crownProfile.lift * frontVolume;
+      const pad = r * ring.pad * THREE.MathUtils.lerp(0.88, vol, 0.46) * liftMul * hatScale * crownProfile.pad;
 
       const pts: THREE.Vector3[] = [];
       let rootNormal = new THREE.Vector3(0, 1, 0);

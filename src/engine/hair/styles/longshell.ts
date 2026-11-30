@@ -8,19 +8,20 @@ export function addLongShell(ctx: HairStyleContext): void {
   const { config, landmarks, hs, style, poly, r, fw, vol, len, cy, hatScale, hairGroup, rng, primary, secondary, hl, hTex, hairSolidMat, sampleSkull, skullPt } = ctx;
   const drop =
     hs === 'long_straight'
-      ? r * 1.98 * len
+      ? r * 1.85 * len
       : hs === 'long_curly'
       ? r * 1.55 * len
       : hs === 'wavy_shoulder'
       ? r * 1.38 * len
       : hs === 'lob'
-      ? r * 1.12 * len
-      : r * 0.92 * len;
+      ? r * 1.35 * len
+      : r * 0.82 * len;
   const isWavy = hs === 'wavy_shoulder' || hs === 'bob_curly' || hTex === 'wavy' || hTex === 'curly';
   const isCurly = hs === 'bob_curly' || hTex === 'curly' || hTex === 'coily';
 
   if (style !== 'voxel') {
-    const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5);
+    const density = THREE.MathUtils.clamp(config.hair.strandDensity, 0.6, 1.5) *
+      (hs === 'long_straight' ? 0.65 : hs === 'bob' ? 0.85 : hs === 'lob' ? 0.9 : 1.0);
     const startAz = 0.72;
     const endAz = Math.PI * 2 - 0.72;
 
@@ -69,14 +70,14 @@ export function addLongShell(ctx: HairStyleContext): void {
         geos.push(createParallelTransportHairLockGeometry({
           points: [p0, p1, p2, p3],
           baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45),
-          tipWidth: r * 0.04,
+          tipWidth: r * (hs === 'long_straight' ? 0.16 : hs === 'lob' ? 0.14 : hs === 'bob' ? 0.12 : 0.04),
           style,
           polyDensity: poly,
           thicknessRatio: isCurly ? 0.6 : 0.5,
           initialNormal: outward,
           rootTaper: 0.35,
           hairTexture: isWavy ? 'wavy' : hTex,
-          waveAmount: isWavy ? Math.max(0.28, config.hair.waveAmount) : config.hair.waveAmount,
+          waveAmount: hs === 'long_straight' ? 0 : hs === 'bob' ? 0.02 : hs === 'lob' ? 0.04 : isWavy ? Math.max(0.28, config.hair.waveAmount) : config.hair.waveAmount,
           curlAmount: config.hair.curlAmount,
           wavePhase: rng.range(0, Math.PI * 2),
           strandScale: config.hair.strandThickness,

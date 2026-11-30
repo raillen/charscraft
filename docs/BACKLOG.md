@@ -32,7 +32,7 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
   trás (sweep de mechas convergindo para os coques) no lugar da coroa radiada espigada;
   coques maiores e mais no topo (`buns.ts`). Lê como dois coques limpos e assentados
   (baseline `phase12-cabelo`). Artefato menor: hairline frontal levemente serrilhado.
-- [ ] **Diferenciação de cortes:** muitos cortes parecem o mesmo corte base. Dar silhuetas/estruturas realmente distintas por estilo (curto, médio, longo, cacheado, preso, etc.).
+- [x] **Diferenciação de cortes** — perfis de coroa por estilo (`scalpMass.ts`) + comprimentos/tipWidth/wave distintos na shell (`longshell.ts`): curto justo, quiff frontal, bob/lob/long com comprimentos e pontas distintas, mullet com cauda, undercut raspado. Baseline `phase13-silhuetas`.
 - [x] **Franja do afro** — hairline frontal do afro elevado (`evaluateHairlineNy` frontNy 0.42→0.52) para assentar acima da sobrancelha; testes de cabelo verdes. Confirmação visual pendente (RAM).
 - [ ] Acabamento fino dos clumps (densidade na franja, menos "leque" nas pontas).
 
