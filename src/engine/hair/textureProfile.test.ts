@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { DEFAULT_CHARACTER_CONFIG, HAIR_TEXTURE_CONTROLS } from '../../core/catalog';
-import { CharacterConfig, HairTextureType } from '../../types/character';
+import { CharacterConfig, HairStyleId, HairTextureType } from '../../types/character';
 import { ModularCharacterAssembly } from '../characterBuilder';
 import { createHairCardGeometry } from './hairCardGeometry';
 import {
@@ -42,6 +42,24 @@ function lateralSpan(geo: THREE.BufferGeometry): number {
   geo.computeBoundingBox();
   const size = geo.boundingBox!.getSize(new THREE.Vector3());
   return Math.max(size.x, size.z);
+}
+
+function hairTriangleCount(cfg: CharacterConfig): number {
+  const assembly = new ModularCharacterAssembly(cfg, false);
+  try {
+    const hair = assembly.rig.root.getObjectByName('Hair');
+    if (!hair) return 0;
+    let tris = 0;
+    hair.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const g = mesh.geometry;
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    });
+    return Math.round(tris);
+  } finally {
+    assembly.dispose();
+  }
 }
 
 test('texture profile is a distinct single source of truth per texture', () => {
@@ -156,5 +174,49 @@ test('identical config + seed produces identical hair geometry (determinism)', (
     }
   } finally {
     a.dispose(); b.dispose();
+  }
+});
+
+// RC2 regression: longshell-based styles (bob_curly / long_straight) must honor a
+// coily texture and NOT downgrade it to wavy/curly. The curtain fibers keep the
+// coily crimp character (distinct vertex budget + wider crimp span than wavy).
+test('RC2: bob_curly & long_straight honor coily without downgrading to wavy', () => {
+  for (const hs of ['bob_curly', 'long_straight'] as HairStyleId[]) {
+    const coily = hairMeshGeometry(configFor(hs, 'coily'), 'Curtain_Cards_Mid');
+    const curly = hairMeshGeometry(configFor(hs, 'curly'), 'Curtain_Cards_Mid');
+    const wavy = hairMeshGeometry(configFor(hs, 'wavy'), 'Curtain_Cards_Mid');
+    const straight = hairMeshGeometry(configFor(hs, 'straight'), 'Curtain_Cards_Mid');
+    try {
+      assert.notEqual(coily.attributes.position.count, wavy.attributes.position.count,
+        `${hs}: coily curtain must not equal wavy (no downgrade)`);
+      assert.notEqual(coily.attributes.position.count, curly.attributes.position.count,
+        `${hs}: coily curtain must not equal curly (no downgrade)`);
+      assert.ok(coily.attributes.position.count > wavy.attributes.position.count,
+        `${hs}: coily needs more crimp segments than wavy`);
+      assert.ok(lateralSpan(coily) > lateralSpan(straight) * 1.01,
+        `${hs}: coily crimp must spread beyond flat straight`);
+    } finally {
+      coily.dispose(); curly.dispose(); wavy.dispose(); straight.dispose();
+    }
+  }
+});
+
+// Budget guard: every style x texture stays under a controlled triangle ceiling so
+// refinement (more segments / locks) can never silently explode the mesh budget.
+test('hair triangle budget is controlled per style x texture', () => {
+  const BUDGET_CAP = 130000;
+  const styles: HairStyleId[] = [
+    'short_crop', 'spiky', 'side_part', 'undercut', 'bob', 'bob_curly', 'long_straight',
+    'long_curly', 'lob', 'shag', 'wolf_cut', 'buzz_cut', 'quiff', 'fauxhawk', 'cornrows',
+    'locs', 'space_buns', 'half_updo', 'mohawk', 'pixie', 'ponytail', 'high_bun', 'twin_buns',
+    'messy_bun', 'afro_puffs', 'curly_afro', 'short_curly', 'mullet', 'twists', 'braids',
+    'single_braid', 'wavy_shoulder', 'pompadour',
+  ];
+  for (const hs of styles) {
+    for (const t of TEXTURES) {
+      const tris = hairTriangleCount(configFor(hs, t));
+      assert.ok(tris <= BUDGET_CAP, `${hs}/${t} hair budget ${tris} exceeds ${BUDGET_CAP}`);
+      assert.ok(tris > 0, `${hs}/${t} must produce hair geometry`);
+    }
   }
 });
