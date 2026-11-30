@@ -150,3 +150,45 @@ silhueta (crista/espinho/stubble) é preservada; só o grão da fibra muda. Buzz
   cacheados (~100–115k) são os mais pesados.
 - Renders da matriz usam vistas frente/3-4 frontal; a resposta de textura de caudas
   (ponytail/braids) está no código e nos tris, não necessariamente nessas vistas.
+
+## Polimento final — 5 ajustes dos júris (30/11/2026, rodada 3)
+
+**TL;DR:** 5 melhorias pequenas e opcionais recomendadas pelos 2 júris, cada uma em
+commit próprio. **131/131 testes**, typecheck/build verdes; teto de 130k tris por
+estilo × textura preservado. `prng.ts` intocado; voxel/export preservados.
+
+### O que mudou
+1. **Coroa do crespo em micro-tube** (`hairLocks.ts` + `scalpMass.ts`): a coroa do
+   crespo (radiante + afro) passa à seção octogonal arredondada (`tube`) com
+   **0.5× da largura** e espessura quase redonda, via knob `sectionOverride`.
+   Mata a leitura de "lasca de madeira" em close; crimp/frizz da centerline
+   permanecem. Budget neutro (mesma contagem de vértices).
+2. **Fade edge-on nos cards** (`shaders/glsl.ts`): no shader custom, cards de cabelo
+   com `alphaTest` recebem `alpha *= smoothstep(0, 0.25, |dot(Nworld, Vworld)|)`,
+   aplicado ao teste de discard e ao alpha final. Só age near-edge-on
+   (|dot| < 0.25); o corpo do card mantém alpha cheio — sem buracos no corpo.
+3. **Ondulado curto ×0.6** (`context.ts` + `scalpMass`/`cropsidepartundercut`/
+   `pompadour`): helper único `shortCutWaveMul` escala a onda primária dos cortes
+   curtos (short_crop, short_curly, pixie, quiff, pompadour, side_part, undercut,
+   spiky, fauxhawk); estilos longos preservados.
+4. **Coroa cacheada ×0.85** (`scalpMass.ts`): locks da coroa curly 15% mais finos
+   nos dois builders — some a leitura de fita larga em ângulos rasantes.
+5. **Teste RC4 ponytail** (`textureProfile.test.ts`): cauda coily ≠ curly em
+   contagem de vértices (1305 vs 1080) e span lateral (+2.5%), além do shrinkage
+   distinto. Passou na geometria atual — nenhum builder alterado.
+
+### Commits (rodada 3)
+- `c3f10ee` feat(hair): coily crown micro-tube — round octagon section at half width
+- `7de728c` feat(hair): edge-on fade for alpha-tested hair cards
+- `03a6c6b` feat(hair): calm primary wave x0.6 on short cuts
+- `6d8f94e` feat(hair): thin curly crown locks x0.85
+- `e72a956` test(hair): RC4 ponytail coily tail must differ from curly
+
+### Limitações honestas (rodada 3)
+- O fade edge-on é **exclusivo do shader custom no viewer**: a matriz baseline usa
+  shader `standard` e o export GLB converte shader → standard, então o fade não
+  aparece nesses renders nem no GLB exportado.
+- O micro-tube melhora a leitura de fibra da coroa crespa, mas o low-poly painterly
+  permanece em close extremo.
+- A distinção ponytail coily/curly é garantida por teste (vértices/span/shrinkage);
+  de frente as silhuetas seguem próximas por design (mesma cauda, fibras diferentes).

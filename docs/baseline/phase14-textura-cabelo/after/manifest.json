@@ -129,14 +129,14 @@
   "style": "short_crop",
   "texture": "wavy",
   "view": "frente",
-  "tris": 18574,
+  "tris": 14110,
   "file": "short_crop-wavy-frente.png"
  },
  {
   "style": "short_crop",
   "texture": "wavy",
   "view": "tres",
-  "tris": 18574,
+  "tris": 14110,
   "file": "short_crop-wavy-tres.png"
  },
  {
@@ -297,14 +297,14 @@
   "style": "pixie",
   "texture": "wavy",
   "view": "frente",
-  "tris": 23070,
+  "tris": 17550,
   "file": "pixie-wavy-frente.png"
  },
  {
   "style": "pixie",
   "texture": "wavy",
   "view": "tres",
-  "tris": 23070,
+  "tris": 17550,
   "file": "pixie-wavy-tres.png"
  },
  {
