@@ -19,6 +19,10 @@ export interface HairTextureProfile {
   wave: number;
   /** Effective curl amplitude (user override of the texture base). */
   curl: number;
+  /** Nominal texture wave (mirrors catalog HAIR_TEXTURE_CONTROLS; SSOT fallback). */
+  baseWave: number;
+  /** Nominal texture curl (mirrors catalog HAIR_TEXTURE_CONTROLS; SSOT fallback). */
+  baseCurl: number;
   /** Helix turns along a lock. */
   coilTurns: number;
   /** Coil radius as a fraction of lock base width. */
@@ -91,6 +95,7 @@ type TextureBase = Omit<HairTextureProfile, 'wave' | 'curl'>;
 
 const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
   straight: {
+    baseWave: 0.0, baseCurl: 0.0,
     coilTurns: 0, coilRadiusMul: 0, crimp: 0, frizz: 0.02,
     lengthMul: 1.0, flareMul: 1.0, volumeMul: 1.0, liftMul: 1.0,
     cardMinSegs: 6, roughness: 0.5, sheen: 0.5,
@@ -101,6 +106,7 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.05, tipBreakup: 0.1, highlightProbability: 0.18, colorVariation: 0.05, lengthVariation: 0.06,
   },
   wavy: {
+    baseWave: 0.62, baseCurl: 0.04,
     coilTurns: 1.4, coilRadiusMul: 0.3, crimp: 0, frizz: 0.06,
     lengthMul: 0.96, flareMul: 1.06, volumeMul: 1.04, liftMul: 1.02,
     cardMinSegs: 8, roughness: 0.55, sheen: 0.42,
@@ -111,24 +117,26 @@ const TEXTURE_BASE: Record<HairTextureType, TextureBase> = {
     tipSpread: 0.12, tipBreakup: 0.2, highlightProbability: 0.14, colorVariation: 0.07, lengthVariation: 0.08,
   },
   curly: {
-    coilTurns: 4.5, coilRadiusMul: 0.6, crimp: 0.1, frizz: 0.16,
+    baseWave: 0.18, baseCurl: 0.76,
+    coilTurns: 5.5, coilRadiusMul: 0.55, crimp: 0.1, frizz: 0.16,
     lengthMul: 0.86, flareMul: 1.18, volumeMul: 1.12, liftMul: 1.08,
-    cardMinSegs: 12, roughness: 0.62, sheen: 0.3,
-    sectionThicknessMul: 1.4, sectionWidthMul: 1.0, sectionProfile: 'tube', midWidthMul: 1.06,
-    clump: 0.55, clumpCount: 5, twist: 0.3, lockWidthMul: 0.7, lockCountMul: 1.3,
+    cardMinSegs: 14, roughness: 0.62, sheen: 0.3,
+    sectionThicknessMul: 1.4, sectionWidthMul: 0.85, sectionProfile: 'tube', midWidthMul: 1.06,
+    clump: 0.55, clumpCount: 5, twist: 0.3, lockWidthMul: 0.5, lockCountMul: 1.6,
     primaryOpacity: 235, secondaryOpacity: 120, flyawayOpacity: 145,
     rootWidthPct: 1.0, middleWidthPct: 1.08, tipWidthPct: 0.3, widthVariation: 0.2,
     tipSpread: 0.3, tipBreakup: 0.5, highlightProbability: 0.1, colorVariation: 0.09, lengthVariation: 0.12,
   },
   coily: {
-    coilTurns: 7.0, coilRadiusMul: 0.3, crimp: 0.8, frizz: 0.42,
+    baseWave: 0.04, baseCurl: 1.0,
+    coilTurns: 7.0, coilRadiusMul: 0.3, crimp: 0.65, frizz: 0.34,
     lengthMul: 0.72, flareMul: 1.3, volumeMul: 1.22, liftMul: 1.14,
-    cardMinSegs: 14, roughness: 0.78, sheen: 0.16,
-    sectionThicknessMul: 0.8, sectionWidthMul: 1.2, sectionProfile: 'crimped', midWidthMul: 1.08,
+    cardMinSegs: 18, roughness: 0.78, sheen: 0.16,
+    sectionThicknessMul: 0.8, sectionWidthMul: 1.0, sectionProfile: 'crimped', midWidthMul: 1.08,
     clump: 0.7, clumpCount: 6, twist: 0.5, lockWidthMul: 0.55, lockCountMul: 1.15,
     primaryOpacity: 235, secondaryOpacity: 125, flyawayOpacity: 160,
     rootWidthPct: 1.0, middleWidthPct: 1.1, tipWidthPct: 0.35, widthVariation: 0.25,
-    tipSpread: 0.4, tipBreakup: 0.65, highlightProbability: 0.06, colorVariation: 0.1, lengthVariation: 0.15,
+    tipSpread: 0.35, tipBreakup: 0.45, highlightProbability: 0.06, colorVariation: 0.1, lengthVariation: 0.15,
   },
 };
 
@@ -174,9 +182,13 @@ export function frizzNoise(t: number, phase: number, offset: number): number {
   return n / FRIZZ_WEIGHT_SUM;
 }
 
-/** Triangle wave in [-1, 1] for the tight coily crimp zig-zag. */
+/**
+ * Softened zig-zag in [-1, 1] for the coily crimp. A power-shaped sine rounds the
+ * corners of a pure triangle wave so tight crimp reads organic, not angular confetti.
+ */
 export function crimpWave(t: number, turns: number, phase: number): number {
-  return Math.asin(Math.sin(t * Math.PI * 2 * turns + phase)) / (Math.PI / 2);
+  const s = Math.sin(t * Math.PI * 2 * turns + phase);
+  return Math.sign(s) * Math.pow(Math.abs(s), 0.7);
 }
 
 /**

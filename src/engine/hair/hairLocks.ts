@@ -3,6 +3,7 @@ import { ArtStyleId, HairTextureType } from '../../types/character';
 import {
   crimpWave,
   frizzNoise,
+  getHairTextureBase,
   getHairTextureProfile,
   hermiteWidth,
 } from './textureProfile';
@@ -35,13 +36,6 @@ interface FiberFrame {
   normal: THREE.Vector3;
   binormal: THREE.Vector3;
 }
-
-const TEXTURE_DEFAULTS: Record<HairTextureType, { wave: number; curl: number }> = {
-  straight: { wave: 0, curl: 0 },
-  wavy: { wave: 0.62, curl: 0.04 },
-  curly: { wave: 0.18, curl: 0.76 },
-  coily: { wave: 0.04, curl: 1 },
-};
 
 function safeTangent(tangent: THREE.Vector3): THREE.Vector3 {
   if (tangent.lengthSq() < 1e-10) return new THREE.Vector3(0, -1, 0);
@@ -126,13 +120,13 @@ export function createParallelTransportHairLockGeometry(
     midColor,
     tipColor,
   } = options;
-  const preset = TEXTURE_DEFAULTS[hairTexture];
-  const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.wave, 0, 1);
-  const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.curl, 0, 1);
+  const preset = getHairTextureBase(hairTexture);
+  const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.baseWave, 0, 1);
+  const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.baseCurl, 0, 1);
   const profile = getHairTextureProfile(hairTexture, { waveAmount, curlAmount });
   // Fiber character holds even if the curl slider is lowered: the texture still
   // defines crimp/frizz/section, scaled by how much curl is actually present.
-  const fiberCurl = THREE.MathUtils.clamp(Math.max(curlAmount, preset.curl * 0.6), 0, 1);
+  const fiberCurl = THREE.MathUtils.clamp(Math.max(curlAmount, preset.baseCurl * 0.6), 0, 1);
   const strandScale = Math.max(0.2, options.strandScale ?? 1);
   const density = Math.max(0.5, Math.min(1.5, polyDensity));
   const lengthSegs = Math.max(
@@ -206,7 +200,7 @@ export function createParallelTransportHairLockGeometry(
 
   // B3: light loop relaxation smooths tight-coil/crimp kinks (budget-neutral).
   if (fiberCurl > 0.1) {
-    const relax = profile.crimp > 0.3 ? 0.16 : 0.08;
+    const relax = profile.crimp > 0.3 ? 0.3 : 0.08;
     for (let i = 1; i < centers.length - 1; i++) {
       const a = centers[i - 1];
       const b = centers[i + 1];

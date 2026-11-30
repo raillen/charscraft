@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HairTextureType } from '../../types/character';
-import { crimpWave, frizzNoise, getHairTextureProfile } from './textureProfile';
+import { crimpWave, frizzNoise, getHairTextureBase, getHairTextureProfile } from './textureProfile';
 
 export interface HairCardOptions {
   points: THREE.Vector3[];
@@ -27,13 +27,6 @@ export interface HairCardOptions {
   /** Length subdivisions override. */
   lengthSegs?: number;
 }
-
-const TEXTURE_CARD_DEFAULTS: Record<HairTextureType, { wave: number; curl: number }> = {
-  straight: { wave: 0.04, curl: 0.0 },
-  wavy: { wave: 0.42, curl: 0.06 },
-  curly: { wave: 0.25, curl: 0.52 },
-  coily: { wave: 0.14, curl: 0.85 },
-};
 
 function computeCardFrames(
   centers: THREE.Vector3[],
@@ -105,9 +98,9 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     widthSegs = 4,
   } = options;
 
-  const preset = TEXTURE_CARD_DEFAULTS[hairTexture];
-  const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.wave, 0, 1);
-  const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.curl, 0, 1);
+  const preset = getHairTextureBase(hairTexture);
+  const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.baseWave, 0, 1);
+  const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.baseCurl, 0, 1);
   const profile = getHairTextureProfile(hairTexture, { waveAmount, curlAmount });
   // B2: axial twist layer driven by the profile unless a caller overrides it.
   const twist = twistOpt !== 0 ? twistOpt : profile.twist * 0.5;
@@ -172,7 +165,7 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
   // B3: light loop relaxation removes sawtooth kinks from tight coils/crimp while
   // keeping the root/tip anchors (no extra vertices, budget-neutral).
   if (curlAmount > 0.15) {
-    const relax = profile.crimp > 0.3 ? 0.16 : 0.08;
+    const relax = profile.crimp > 0.3 ? 0.3 : 0.08;
     for (let i = 1; i < centers.length - 1; i++) {
       const a = centers[i - 1];
       const b = centers[i + 1];

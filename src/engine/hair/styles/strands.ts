@@ -222,6 +222,51 @@ export function addFlyawayFibers(ctx: HairStyleContext): void {
   addMergedCards(ctx, geometries, ctx.hairCardLockMat, 'Flyaway_Fibers', false);
 }
 
+/**
+ * Profile-driven baby hairs / loose edges for protective styles (locs, cornrows,
+ * braids, twists, single_braid). The braid/loc structure keeps its intent; the
+ * hairline edges respond to the chosen texture (wave/curl/frizz from the profile).
+ * Placed at temples/sides/nape so the front eye window stays clear.
+ */
+export function addProtectiveBabyHairs(ctx: HairStyleContext): void {
+  if (ctx.style === 'voxel') return;
+  const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
+  const profile = getHairTextureProfile(ctx.hTex, config.hair);
+  const count = Math.max(8, Math.min(18, Math.round(12 * config.hair.strandDensity)));
+  const geos: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const back = i % 3 === 2;
+    const az = back ? Math.PI + side * rng.range(0.2, 0.8) : side * rng.range(0.95, 1.6);
+    const el = rng.range(0.3, 0.5);
+    const root = sampleSkull(az, el);
+    const outward = root.normal.clone();
+    const length = r * rng.range(0.09, 0.16) * profile.lengthMul;
+    const start = root.position.clone().addScaledVector(outward, r * 0.05 * vol);
+    const points = [
+      start,
+      start.clone().addScaledVector(outward, r * 0.02).add(new THREE.Vector3(side * length * 0.3, -length * 0.4, 0)),
+      start.clone().add(new THREE.Vector3(side * length * 0.5, -length, -length * 0.2)),
+    ];
+    const gradient = resolveLockGradient(primary, secondary, hl, 0.3);
+    geos.push(createHairCardGeometry({
+      points,
+      baseWidth: r * 0.05 * profile.lockWidthMul,
+      tipWidth: r * 0.014,
+      initialNormal: outward,
+      camber: 0.25,
+      depthShade: 1.0,
+      hairTexture: ctx.hTex,
+      wavePhase: rng.range(0, Math.PI * 2),
+      waveAmount: profile.wave * 0.6,
+      curlAmount: profile.curl * 0.7,
+      widthSegs: 2,
+      ...gradient,
+    }));
+  }
+  addMergedCards(ctx, geos, ctx.hairCardLockMat, 'Baby_Hairs', false);
+}
+
 /** Swept, layered pixie hair cards with a feathered crown and tapered side locks. */
 export function addPixieLocks(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, primary, secondary, hl, rng } = ctx;
