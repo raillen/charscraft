@@ -1,0 +1,338 @@
+[
+ {
+  "style": "long_straight",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 19150,
+  "file": "long_straight-straight-frente.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 19150,
+  "file": "long_straight-straight-tres.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 19534,
+  "file": "long_straight-wavy-frente.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 19534,
+  "file": "long_straight-wavy-tres.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 35182,
+  "file": "long_straight-curly-frente.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 35182,
+  "file": "long_straight-curly-tres.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 37774,
+  "file": "long_straight-coily-frente.png"
+ },
+ {
+  "style": "long_straight",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 37774,
+  "file": "long_straight-coily-tres.png"
+ },
+ {
+  "style": "bob",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 24862,
+  "file": "bob-straight-frente.png"
+ },
+ {
+  "style": "bob",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 24862,
+  "file": "bob-straight-tres.png"
+ },
+ {
+  "style": "bob",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 25054,
+  "file": "bob-wavy-frente.png"
+ },
+ {
+  "style": "bob",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 25054,
+  "file": "bob-wavy-tres.png"
+ },
+ {
+  "style": "bob",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 45918,
+  "file": "bob-curly-frente.png"
+ },
+ {
+  "style": "bob",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 45918,
+  "file": "bob-curly-tres.png"
+ },
+ {
+  "style": "bob",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 49374,
+  "file": "bob-coily-frente.png"
+ },
+ {
+  "style": "bob",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 49374,
+  "file": "bob-coily-tres.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 13710,
+  "file": "short_crop-straight-frente.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 13710,
+  "file": "short_crop-straight-tres.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 13710,
+  "file": "short_crop-wavy-frente.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 13710,
+  "file": "short_crop-wavy-tres.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 24014,
+  "file": "short_crop-curly-frente.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 24014,
+  "file": "short_crop-curly-tres.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 25934,
+  "file": "short_crop-coily-frente.png"
+ },
+ {
+  "style": "short_crop",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 25934,
+  "file": "short_crop-coily-tres.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 68902,
+  "file": "curly_afro-straight-frente.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 68902,
+  "file": "curly_afro-straight-tres.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 68902,
+  "file": "curly_afro-wavy-frente.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 68902,
+  "file": "curly_afro-wavy-tres.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 68902,
+  "file": "curly_afro-curly-frente.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 68902,
+  "file": "curly_afro-curly-tres.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 68902,
+  "file": "curly_afro-coily-frente.png"
+ },
+ {
+  "style": "curly_afro",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 68902,
+  "file": "curly_afro-coily-tres.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 21134,
+  "file": "ponytail-straight-frente.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 21134,
+  "file": "ponytail-straight-tres.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 21214,
+  "file": "ponytail-wavy-frente.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 21214,
+  "file": "ponytail-wavy-tres.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 37710,
+  "file": "ponytail-curly-frente.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 37710,
+  "file": "ponytail-curly-tres.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 40750,
+  "file": "ponytail-coily-frente.png"
+ },
+ {
+  "style": "ponytail",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 40750,
+  "file": "ponytail-coily-tres.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "straight",
+  "view": "frente",
+  "tris": 16990,
+  "file": "pixie-straight-frente.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "straight",
+  "view": "tres",
+  "tris": 16990,
+  "file": "pixie-straight-tres.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "wavy",
+  "view": "frente",
+  "tris": 17150,
+  "file": "pixie-wavy-frente.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "wavy",
+  "view": "tres",
+  "tris": 17150,
+  "file": "pixie-wavy-tres.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "curly",
+  "view": "frente",
+  "tris": 30238,
+  "file": "pixie-curly-frente.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "curly",
+  "view": "tres",
+  "tris": 30238,
+  "file": "pixie-curly-tres.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "coily",
+  "view": "frente",
+  "tris": 32510,
+  "file": "pixie-coily-frente.png"
+ },
+ {
+  "style": "pixie",
+  "texture": "coily",
+  "view": "tres",
+  "tris": 32510,
+  "file": "pixie-coily-tres.png"
+ }
+]
