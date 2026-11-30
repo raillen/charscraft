@@ -183,7 +183,15 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     }
 
     vec4 tex = texture2D(uMap, sampleUv);
-    if (uAlphaTest > 0.001 && tex.a < uAlphaTest) discard;
+    // Edge-on fade for alpha-tested hair cards: a card seen edge-on reads as a
+    // thin straight sliver. Dissolve it only near grazing view angles; the card
+    // body (|dot(N,V)| >= 0.25) keeps full alpha, so no holes open in the body.
+    float hairEdgeFade = 1.0;
+    if (uIsHair > 0.5 && uAlphaTest > 0.001) {
+      vec3 hairViewDir = normalize(cameraPosition - vWorldPos);
+      hairEdgeFade = smoothstep(0.0, 0.25, abs(dot(normalize(vNormalWorld), hairViewDir)));
+    }
+    if (uAlphaTest > 0.001 && tex.a * hairEdgeFade < uAlphaTest) discard;
     // In WebGL2 with SRGBColorSpace, both uColor and tex.rgb are linear RGB!
     vec3 albedo = mix(uColor, uColor * tex.rgb, uHasMap) * vVertColor;
 
@@ -347,6 +355,6 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       srgbCol = clamp(srgbCol + g, 0.0, 1.0);
     }
 
-    gl_FragColor = vec4(srgbCol, uOpacity * tex.a);
+    gl_FragColor = vec4(srgbCol, uOpacity * tex.a * hairEdgeFade);
   }
 `;
