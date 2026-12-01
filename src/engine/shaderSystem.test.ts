@@ -93,4 +93,26 @@ test('createStyledMaterial and updateShaderUniformsOnTree activate PS1 uniforms 
   assert.equal(mat.uniforms.uVertexSnap.value, 0.6);
   assert.equal(mat.uniforms.uAffineWarp.value, 0.4);
   assert.equal(mat.uniforms.uJitter.value, 0.25);
+  assert.equal(mat.toneMapped, false);
 });
+
+test('PropCraft PS1 RGB555 quantization and nocash PSX-SPX 4x4 dither matrix match spec', async () => {
+  const { PS1_DITHER_MATRIX_4X4, quantizeChannelRgb555 } = await import('./shaders/ps1Quantize');
+  assert.equal(PS1_DITHER_MATRIX_4X4.length, 4);
+  assert.deepEqual(PS1_DITHER_MATRIX_4X4[0], [-4, 0, -3, 1]);
+  assert.deepEqual(PS1_DITHER_MATRIX_4X4[1], [2, -2, 3, -1]);
+  assert.deepEqual(PS1_DITHER_MATRIX_4X4[2], [-3, 1, -4, 0]);
+  assert.deepEqual(PS1_DITHER_MATRIX_4X4[3], [3, -1, 2, -2]);
+
+  // Pure black and white clamp cleanly to 0 and 255
+  assert.equal(quantizeChannelRgb555(0, 0, 0), 0);
+  assert.equal(quantizeChannelRgb555(255, 2, 1), 255);
+  // Midtone dithers across adjacent 5-bit RGB555 steps depending on pixel coordinate
+  const low = quantizeChannelRgb555(124, 0, 0); // 124 - 4 = 120 -> floor(120/8)=15
+  const high = quantizeChannelRgb555(124, 2, 1); // 124 + 3 = 127 -> floor(127/8)=15; test 125: 125+3=128->16
+  assert.equal(low, Math.round((15 / 31) * 255));
+  assert.equal(high, Math.round((15 / 31) * 255));
+  assert.equal(quantizeChannelRgb555(125, 0, 0), Math.round((15 / 31) * 255));
+  assert.equal(quantizeChannelRgb555(125, 2, 1), Math.round((16 / 31) * 255));
+});
+

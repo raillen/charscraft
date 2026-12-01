@@ -109,7 +109,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
           DNA da seed: <strong>{dna.archetypeLabel}</strong> · {dna.theme.label}
         </p>
         {copiedSeed && (
-          <p className="text-[10.5px] text-[#2563EB] dark:text-[#60A5FA]">
+          <p className="text-[10.5px] text-[#0F766E] dark:text-[#5EEAD4]">
             Seed copiada para a área de transferência.
           </p>
         )}
@@ -125,7 +125,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
               key={palette.id}
               type="button"
               onClick={() => onApplyPalette(palette)}
-              className="flex flex-col gap-1 p-1.5 rounded border border-[#E2E5EA] dark:border-[#272D38] hover:border-[#2563EB] transition-colors text-left"
+              className="flex flex-col gap-1 p-1.5 rounded-lg border border-[#E2E5EA] dark:border-[#272D38] hover:border-[#0F766E] dark:hover:border-[#14B8A6] transition-colors text-left"
             >
               <span className="text-[10.5px] font-medium text-[#334155] dark:text-[#E2E8F0] truncate">
                 {palette.name}
@@ -161,10 +161,10 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
                 aria-disabled={disabled || undefined}
                 onClick={() => onApplyPreset(preset)}
                 title={disabled ? `${preset.description} — indisponível no momento` : preset.description}
-                className={`p-2 rounded border text-left transition-colors ${
+                className={`p-2 rounded-lg border text-left transition-colors ${
                   disabled
                     ? 'border-dashed border-[#D7DCE3] dark:border-[#303744] bg-[#F7F8FA] dark:bg-[#151920] text-[#94A3B8] dark:text-[#64748B] cursor-not-allowed opacity-70'
-                    : 'border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23] hover:border-[#2563EB]'
+                    : 'border-[#E2E5EA] dark:border-[#272D38] bg-[#FAFBFD] dark:bg-[#181C23] hover:border-[#0F766E] dark:hover:border-[#14B8A6]'
                 }`}
               >
                 <div className="text-[11px] font-semibold text-[#181A1F] dark:text-[#F1F3F5] truncate">
@@ -197,7 +197,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white whitespace-nowrap"
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-[#0F766E] hover:bg-[#0D665F] text-white whitespace-nowrap transition-colors"
           >
             <BookmarkSimple size={13} />
             <span>Salvar</span>
@@ -208,7 +208,7 @@ export const PresetsSection: React.FC<PresetsSectionProps> = ({
           onApply={onApplyPreset}
           onDelete={onDeleteCustomPreset}
         />
-        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#2563EB] cursor-pointer pt-1">
+        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F766E] dark:hover:text-[#5EEAD4] cursor-pointer pt-1">
           <UploadSimple size={13} />
           <span>Importar configuração JSON</span>
           <input
@@ -250,7 +250,7 @@ const CustomPresetList: React.FC<CustomPresetListProps> = ({ presets, onApply, o
               className={`flex-1 text-left text-[11px] font-medium truncate ${
                 disabled
                   ? 'text-[#94A3B8] dark:text-[#64748B] cursor-not-allowed'
-                  : 'text-[#181A1F] dark:text-[#F1F3F5] hover:text-[#2563EB]'
+                  : 'text-[#181A1F] dark:text-[#F1F3F5] hover:text-[#0F766E] dark:hover:text-[#5EEAD4]'
               }`}
             >
               {preset.name}

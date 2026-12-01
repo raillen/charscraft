@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
 import { resolveStrandColors } from '../palette';
 import { addMergedCards } from './cardUtils';
@@ -16,6 +17,7 @@ export function addPonytail(ctx: HairStyleContext): void {
   tie.position.copy(tieAnchor);
   tie.rotation.x = 0.28;
   tie.castShadow = true;
+  tie.userData.skipNormalTransfer = true;
   hairGroup.add(tie);
 
   const tailSpecs = [
@@ -95,6 +97,8 @@ export function addPonytail(ctx: HairStyleContext): void {
   // Cascading sculpted beveled ponytail locks wrapping cleanly around the tail
   const lockCount = 7;
   const lockGeos: THREE.BufferGeometry[] = [];
+  const tipWispGeos: THREE.BufferGeometry[] = [];
+  const wispMat = hTex === 'curly' || hTex === 'coily' ? ctx.hairCardCurlMat : ctx.hairCardLockMat;
   const flare = profile.flareMul;
   for (let i = 0; i < lockCount; i++) {
     const angle = (i / lockCount) * Math.PI * 2;
@@ -110,13 +114,13 @@ export function addPonytail(ctx: HairStyleContext): void {
       highlightWeight: i % 2 === 0 ? 0.68 : 0.24,
       depthShade: i % 2 === 0 ? 1.02 : 0.9,
     });
+    const p0 = tieAnchor.clone().add(new THREE.Vector3(ox * 0.26, 0, oz * 0.26));
+    const p1 = tieAnchor.clone().add(new THREE.Vector3(ox * 1.25, -r * 0.16, -r * 0.46 * vol + oz));
+    const p2 = tieAnchor.clone().add(new THREE.Vector3(ox * 1.55, -r * 0.94 * tLen * dropMul, -r * 0.58 * vol + oz * 1.15));
+    const p3 = tieAnchor.clone().add(new THREE.Vector3(ox * 1.0, -r * 1.68 * tLen * dropMul, -r * 0.3 + oz));
+
     lockGeos.push(createParallelTransportHairLockGeometry({
-      points: [
-        tieAnchor.clone().add(new THREE.Vector3(ox * 0.26, 0, oz * 0.26)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.25, -r * 0.16, -r * 0.46 * vol + oz)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.55, -r * 0.94 * tLen * dropMul, -r * 0.58 * vol + oz * 1.15)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.0, -r * 1.68 * tLen * dropMul, -r * 0.3 + oz)),
-      ],
+      points: [p0, p1, p2, p3],
       baseWidth: r * 0.22 * vol * profile.lockWidthMul,
       tipWidth: r * 0.04,
       style,
@@ -131,6 +135,30 @@ export function addPonytail(ctx: HairStyleContext): void {
       strandScale: config.hair.strandThickness,
       ...colors,
     }));
+
+    // Tier 3 Hybrid 1-bit alpha wispy tips fanning softly past the solid tail ends
+    if (i % 2 === 0) {
+      const wStart = p1.clone().lerp(p2, 0.45).addScaledVector(normal, r * 0.018);
+      const wMid = p2.clone().lerp(p3, 0.45).addScaledVector(normal, r * 0.022);
+      const wEnd = p3.clone().add(new THREE.Vector3(ox * 0.25, -r * 0.16 * tLen, -r * 0.04));
+      tipWispGeos.push(createHairCardGeometry({
+        points: [wStart, wMid, wEnd],
+        baseWidth: r * 0.2 * vol * profile.lockWidthMul,
+        tipWidth: r * 0.14 * vol,
+        initialNormal: normal,
+        camber: 0.3,
+        polyDensity: poly * 0.75,
+        hairTexture: hTex,
+        wavePhase: i * 1.15,
+        waveAmount: config.hair.waveAmount * 0.55,
+        curlAmount: config.hair.curlAmount * 0.65,
+        strandScale: config.hair.strandThickness,
+        widthSegs: 3,
+        lengthSegs: 6,
+        ...colors,
+      }));
+    }
   }
   addMergedCards(ctx, lockGeos, hairVertMat, 'Ponytail_Cards');
+  addMergedCards(ctx, tipWispGeos, wispMat, 'Ponytail_Tip_Wisps', false);
 }

@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
 import { resolveStrandColors, shadeHex } from '../palette';
+import { addMergedCards } from './cardUtils';
 import { HairColorZoneId } from '../../../types/character';
 
 function addMergedFibers(
@@ -57,6 +59,8 @@ export function addLongStrands(ctx: HairStyleContext): void {
   const baseCount = isCurly ? 13 : ctx.hs === 'shag' || ctx.hs === 'wolf_cut' ? 12 : 11;
   const count = Math.max(7, Math.min(20, Math.round(baseCount * density * profile.lockCountMul)));
   const lockGeos: THREE.BufferGeometry[] = [];
+  const tipWispGeos: THREE.BufferGeometry[] = [];
+  const wispMat = isCurly ? ctx.hairCardCurlMat : ctx.hairCardLockMat;
   const dropBase =
     ctx.hs === 'long_curly' ? 1.48
     : ctx.hs === 'wavy_shoulder' ? 1.24
@@ -106,6 +110,7 @@ export function addLongStrands(ctx: HairStyleContext): void {
       isFront: Math.abs(azimuth) < 1.15,
     });
 
+    const phase = rng.range(0, Math.PI * 2);
     lockGeos.push(createParallelTransportHairLockGeometry({
       points,
       baseWidth: width,
@@ -113,12 +118,36 @@ export function addLongStrands(ctx: HairStyleContext): void {
       thicknessRatio: isCurly ? 0.5 : 0.34,
       initialNormal: outward,
       rootTaper: 0.36,
-      ...fiberOptions(ctx, rng.range(0, Math.PI * 2)),
+      ...fiberOptions(ctx, phase),
       ...colors,
     }));
+
+    // Tier 3 Hybrid 1-bit alpha hemline tip wisps: feather the silhouette softly at the bottom 45%
+    if (i % 2 === 0) {
+      const wStart = points[1].clone().lerp(points[2], 0.52).addScaledVector(outward, r * 0.009);
+      const wMid = points[2].clone().lerp(points[3], 0.54).addScaledVector(outward, r * 0.011);
+      const wTip = points[3].clone().add(new THREE.Vector3(flare * 0.06, -r * 0.1 * len * profile.lengthMul, r * 0.008));
+      tipWispGeos.push(createHairCardGeometry({
+        points: [wStart, wMid, wTip],
+        baseWidth: width * 0.84,
+        tipWidth: width * 0.54,
+        initialNormal: outward,
+        camber: 0.28,
+        polyDensity: ctx.poly * 0.72,
+        hairTexture: ctx.hTex,
+        wavePhase: phase + 0.35,
+        waveAmount: config.hair.waveAmount * 0.65,
+        curlAmount: config.hair.curlAmount * 0.75,
+        strandScale: config.hair.strandThickness,
+        widthSegs: 3,
+        lengthSegs: 6,
+        ...colors,
+      }));
+    }
   }
 
   addMergedFibers(ctx, lockGeos, 'Long_Layered_Fibers', true);
+  addMergedCards(ctx, tipWispGeos, wispMat, 'Long_Tip_Wisps', false);
 }
 
 /**
@@ -208,53 +237,57 @@ export function addShortCurls(ctx: HairStyleContext, surfaceAccent = false): voi
   );
 }
 
-/** Sparse sculpted accent wisps that break the outer silhouette cleanly without noise. */
+/** Sparse 1-bit alpha-tested hybrid accent wisps that break the outer silhouette cleanly without noise. */
 export function addFlyawayFibers(ctx: HairStyleContext): void {
   const { config, r, vol, sampleSkull, rng } = ctx;
   if (ctx.style === 'voxel' || ctx.fit.suppressTopLocks || config.hair.flyaways <= 0.15 || ctx.hs === 'bald' || ctx.hs === 'mohawk') return;
   const count = 2 + Math.round(config.hair.flyaways * 3);
   const geometries: THREE.BufferGeometry[] = [];
+  const cardMat = ctx.hTex === 'curly' || ctx.hTex === 'coily' ? ctx.hairCardCurlMat : ctx.hairCardLockMat;
   for (let i = 0; i < count; i++) {
     const side = i % 2 === 0 ? -1 : 1;
     const azimuth = side * rng.range(0.68, 1.52);
     const elevation = rng.range(0.64, 1.02);
     const root = sampleSkull(azimuth, elevation);
     const outward = root.normal.clone();
-    const length = r * rng.range(0.22, 0.34) * (0.75 + config.hair.flyaways * 0.32);
-    const start = root.position.clone().addScaledVector(outward, r * 0.074 * vol);
+    const length = r * rng.range(0.2, 0.31) * (0.78 + config.hair.flyaways * 0.3);
+    const start = root.position.clone().addScaledVector(outward, r * 0.062 * vol);
     const points = [
       start,
-      start.clone().addScaledVector(outward, r * 0.025).add(new THREE.Vector3(side * length * 0.26, -length * 0.16, -length * 0.18)),
-      start.clone().addScaledVector(outward, r * 0.015).add(new THREE.Vector3(side * length * 0.38, -length * 0.62, -length * 0.28)),
+      start.clone().addScaledVector(outward, r * 0.022).add(new THREE.Vector3(side * length * 0.22, -length * 0.18, -length * 0.14)),
+      start.clone().addScaledVector(outward, r * 0.014).add(new THREE.Vector3(side * length * 0.3, -length * 0.58, -length * 0.22)),
     ];
     const colors = resolveStrandColors(config.hair, {
       zone: side > 0 ? 'left_side' : 'right_side',
       sideX: side,
       layer: 'outer',
       lockIndex: i + 11,
-      highlightWeight: 0.42,
+      highlightWeight: 0.48,
     });
-    geometries.push(createParallelTransportHairLockGeometry({
+    geometries.push(createHairCardGeometry({
       points,
-      baseWidth: r * 0.058 * vol,
-      tipWidth: r * 0.01,
-      thicknessRatio: 0.38,
+      baseWidth: r * 0.092 * vol,
+      tipWidth: r * 0.052 * vol,
       initialNormal: outward,
-      rootTaper: 0.3,
-      lengthSegs: 4,
-      ...fiberOptions(ctx, rng.range(0, Math.PI * 2)),
-      waveAmount: config.hair.waveAmount * 0.35,
-      curlAmount: config.hair.curlAmount * 0.22,
+      camber: 0.28,
+      polyDensity: ctx.poly * 0.72,
+      hairTexture: ctx.hTex,
+      wavePhase: rng.range(0, Math.PI * 2),
+      waveAmount: config.hair.waveAmount * 0.38,
+      curlAmount: config.hair.curlAmount * 0.28,
+      strandScale: config.hair.strandThickness,
+      widthSegs: 3,
+      lengthSegs: 5,
       ...colors,
     }));
   }
-  addMergedFibers(ctx, geometries, 'Flyaway_Fibers', false);
+  addMergedCards(ctx, geometries, cardMat, 'Flyaway_Fibers', false);
 }
 
 /**
- * Profile-driven sculpted baby hairs / loose edges for protective styles (locs,
- * cornrows, braids, twists, single_braid). Placed at temples/sides/nape so the
- * front eye window stays clear.
+ * Profile-driven 1-bit alpha-tested baby hairs / loose edges for protective styles
+ * (locs, cornrows, braids, twists, single_braid). Placed at temples/sides/nape so
+ * the front eye window stays clear.
  */
 export function addProtectiveBabyHairs(ctx: HairStyleContext): void {
   if (ctx.style === 'voxel') return;
@@ -269,11 +302,11 @@ export function addProtectiveBabyHairs(ctx: HairStyleContext): void {
     const el = rng.range(0.32, 0.5);
     const root = sampleSkull(az, el);
     const outward = root.normal.clone();
-    const length = r * rng.range(0.085, 0.15) * profile.lengthMul;
-    const start = root.position.clone().addScaledVector(outward, r * 0.052 * vol);
+    const length = r * rng.range(0.095, 0.16) * profile.lengthMul;
+    const start = root.position.clone().addScaledVector(outward, r * 0.054 * vol);
     const points = [
       start,
-      start.clone().addScaledVector(outward, r * 0.02).add(new THREE.Vector3(side * length * 0.3, -length * 0.4, 0)),
+      start.clone().addScaledVector(outward, r * 0.022).add(new THREE.Vector3(side * length * 0.3, -length * 0.4, 0)),
       start.clone().add(new THREE.Vector3(side * length * 0.48, -length, -length * 0.2)),
     ];
     const colors = resolveStrandColors(config.hair, {
@@ -281,27 +314,27 @@ export function addProtectiveBabyHairs(ctx: HairStyleContext): void {
       sideX: Math.sin(az),
       layer: 'outer',
       lockIndex: i,
-      highlightWeight: 0.25,
+      highlightWeight: 0.28,
       isFront: !back,
     });
-    geos.push(createParallelTransportHairLockGeometry({
+    geos.push(createHairCardGeometry({
       points,
-      baseWidth: r * 0.042 * profile.lockWidthMul,
-      tipWidth: r * 0.008,
-      thicknessRatio: 0.34,
+      baseWidth: r * 0.068 * profile.lockWidthMul,
+      tipWidth: r * 0.036,
       initialNormal: outward,
-      rootTaper: 0.28,
-      lengthSegs: 4,
-      style: ctx.style,
-      polyDensity: ctx.poly,
+      camber: 0.24,
+      polyDensity: ctx.poly * 0.72,
       hairTexture: ctx.hTex,
       wavePhase: rng.range(0, Math.PI * 2),
-      waveAmount: profile.wave * 0.55,
-      curlAmount: profile.curl * 0.65,
+      waveAmount: profile.wave * 0.45,
+      curlAmount: profile.curl * 0.55,
+      strandScale: config.hair.strandThickness,
+      widthSegs: 3,
+      lengthSegs: 4,
       ...colors,
     }));
   }
-  addMergedFibers(ctx, geos, 'Baby_Hairs', false);
+  addMergedCards(ctx, geos, ctx.hairCardCurlMat, 'Baby_Hairs', false);
 }
 
 /** Swept, layered sculpted pixie locks with feathered crown and sharp tapered tips. */
@@ -767,5 +800,6 @@ export function addSingleBraid(ctx: HairStyleContext): void {
   const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.1, r * 0.028, 6, 12), tieMat);
   tie.position.set(start.x, start.y - drop * 0.92, start.z - r * 0.18);
   tie.rotation.x = Math.PI / 2;
+  tie.userData.skipNormalTransfer = true;
   hairGroup.add(tie);
 }

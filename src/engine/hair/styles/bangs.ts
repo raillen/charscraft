@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
+import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
 import { resolveStrandColors } from '../palette';
 import { addMergedCards } from './cardUtils';
@@ -41,6 +42,8 @@ export function addBangs(ctx: HairStyleContext): void {
   const tuck = fit.bangsTuck;
   const profile = getHairTextureProfile(hTex, config.hair);
   const lockGeos: THREE.BufferGeometry[] = [];
+  const wispGeos: THREE.BufferGeometry[] = [];
+  const wispMat = hTex === 'curly' || hTex === 'coily' ? ctx.hairCardCurlMat : ctx.hairCardLockMat;
 
   for (let i = 0; i < bangCount; i++) {
     let frac: number;
@@ -107,7 +110,7 @@ export function addBangs(ctx: HairStyleContext): void {
       pTip.y = browClearY + (bangsStyle === 'spiky' && i % 2 === 1 ? r * 0.04 : 0);
     }
 
-    // Sculpted solid beveled locks for bangs (zero muddy alpha-cutout forehead edges!)
+    // Tier 2: Sculpted solid beveled 3D hero locks for crisp macro bangs volume
     const isOuterCurtain = (bangsStyle === 'curtain' || bangsStyle === 'parted') && Math.abs(frac) > 0.5;
     const zone = isOuterCurtain
       ? (frac > 0 ? 'front_left' : 'front_right')
@@ -146,7 +149,36 @@ export function addBangs(ctx: HairStyleContext): void {
       strandScale: config.hair.strandThickness,
       ...colors,
     }));
+
+    // Tier 3 (Option B Hybrid): Sparse 1-bit alpha-tested feather cards softening
+    // the bangs tips without obscuring brows or creating noisy double layers.
+    const wantsWisp = bangsStyle === 'wispy'
+      ? i % 2 === 0 || i === bangCount - 1
+      : bangsStyle !== 'micro' && (i % 2 === 1);
+    if (wantsWisp) {
+      const wRoot = pRoot.clone().lerp(pMid, 0.34).addScaledVector(midAnchor.normal, r * 0.008);
+      const wMid = pMid.clone().addScaledVector(midAnchor.normal, r * 0.01);
+      const wTip = pTip.clone().addScaledVector(tipAnchor.normal, r * 0.008);
+      wTip.y = Math.max(browClearY + r * 0.005, wTip.y - r * 0.022);
+      wispGeos.push(createHairCardGeometry({
+        points: [wRoot, wMid, wTip],
+        baseWidth: baseW * (bangsStyle === 'wispy' ? 0.92 : 0.78),
+        tipWidth: baseW * 0.52,
+        initialNormal: midAnchor.normal,
+        camber: 0.26,
+        polyDensity: poly * 0.75,
+        hairTexture: hTex,
+        wavePhase: rng.range(0, Math.PI * 2),
+        waveAmount: profile.wave * 0.28,
+        curlAmount: profile.curl * 0.38,
+        strandScale: config.hair.strandThickness,
+        widthSegs: 3,
+        lengthSegs: 5,
+        ...colors,
+      }));
+    }
   }
 
   addMergedCards(ctx, lockGeos, ctx.hairVertMat, 'Bangs_Cards');
+  addMergedCards(ctx, wispGeos, wispMat, 'Bangs_Wisps', false);
 }

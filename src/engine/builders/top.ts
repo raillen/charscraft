@@ -9,7 +9,7 @@ import {
   createHairLockGeometry,
 } from '../geometryHelpers';
 import type { LoftRing } from '../geometryHelpers';
-import { createContinuousArmGeometry, applyLimbSkinWeights, BONE_INDEX } from '../anatomy/skinWeights';
+import { createContinuousArmGeometry, createContinuousLegGeometry, applyLimbSkinWeights, BONE_INDEX } from '../anatomy/skinWeights';
 import { applySkinWeights, applyTorsoSkinning, skinRigidGroup } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { captureSecondaryMotion } from '../secondaryMotion';
@@ -17,12 +17,18 @@ import {
   resolveTopSilhouette,
   resolveSkirtLength,
   openFrontTorso,
-  openSleevelessArmholes,
 } from '../garments/fitting';
-import { applyBodyFit, createTorsoRadialProfile, sampleTorsoSurfaceZ } from '../garments/bodyFit';
+import {
+  applyBodyFit,
+  createRadialProfileFromGeometry,
+  createTorsoRadialProfile,
+  sampleTorsoSurfaceZ,
+} from '../garments/bodyFit';
 import {
   GARMENT_LAYER_OFFSETS,
   isOnePieceDress,
+  isOnePieceOverall,
+  isOuterwearTop,
   resolveTopLayerOffset,
   resolveTopWaistLimit,
 } from '../garments/layers';
@@ -87,7 +93,8 @@ function createUnifiedDressGeometry(
   ctx: ModuleBuildContext,
   skirtLen: number,
   layerOffset: number,
-  isLongDress: boolean
+  isLongDress: boolean,
+  isSleeveless: boolean
 ): THREE.BufferGeometry {
   const { config, metrics: m } = ctx;
   const style = config.artStyle;
@@ -172,7 +179,7 @@ function createUnifiedDressGeometry(
     },
     {
       y: m.torsoHeight * (isElder && isFem ? 0.68 : 0.72),
-      rx: chestRx * 1.01,
+      rx: chestRx * (isSleeveless ? 0.89 : 1.01),
       rz: chestRz,
       zOffset: 0.010,
       frontBulge: bustAmt * 0.52,
@@ -181,14 +188,14 @@ function createUnifiedDressGeometry(
     },
     {
       y: m.torsoHeight * 0.85,
-      rx: chestRx * 0.89,
-      rz: chestRz * 0.84,
+      rx: chestRx * (isSleeveless ? 0.74 : 0.89),
+      rz: chestRz * (isSleeveless ? 0.81 : 0.84),
       zOffset: 0.003,
       squareness: 0.06,
     },
     {
       y: m.torsoHeight * 0.93,
-      rx: THREE.MathUtils.lerp(chestRx * 0.72, neckCollarRx, 0.38),
+      rx: THREE.MathUtils.lerp(chestRx * (isSleeveless ? 0.58 : 0.72), neckCollarRx, 0.38),
       rz: THREE.MathUtils.lerp(chestRz * 0.68, neckCollarRz, 0.38),
       squareness: 0.05,
     },
@@ -251,6 +258,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
   const top = config.top;
   const neckR = m.neckRadius;
   const onePieceDress = isOnePieceDress(config);
+  const onePieceOverall = isOnePieceOverall(config);
 
   const clothTex = createGarmentTexture({
     garment: top,
@@ -299,23 +307,22 @@ export function buildTop(ctx: ModuleBuildContext): void {
   );
 
   const topLayerOffset = resolveTopLayerOffset(config);
+  const silhouette = resolveTopSilhouette(config, m);
+  const outerDepthOffset = Math.max(silhouette.depth, topLayerOffset);
   const torsoProfile = createTorsoRadialProfile(config, m);
   const surfaceZFront = (localY: number, x: number, extra = 0) =>
-    sampleTorsoSurfaceZ(torsoProfile, m.hipY + localY, x, topLayerOffset + extra, 'front');
+    sampleTorsoSurfaceZ(torsoProfile, m.hipY + localY, x, outerDepthOffset + extra, 'front');
   const surfaceZBack = (localY: number, x: number, extra = 0) =>
-    sampleTorsoSurfaceZ(torsoProfile, m.hipY + localY, x, topLayerOffset + extra, 'back');
+    sampleTorsoSurfaceZ(torsoProfile, m.hipY + localY, x, outerDepthOffset + extra, 'back');
 
   const fitPad = topLayerOffset + top.fit * 0.016;
-  const silhouette = resolveTopSilhouette(config, m);
-  const isOpenFront = !onePieceDress && (top.style === 'jacket' || top.style === 'coat' || top.style === 'vest');
-  const isLong = !onePieceDress && (top.style === 'coat' || top.style === 'tunic');
+  const isOpenFront = !onePieceDress && !onePieceOverall && (top.style === 'jacket' || top.style === 'coat' || top.style === 'vest');
+  const isLong = !onePieceDress && !onePieceOverall && (top.style === 'coat' || top.style === 'tunic');
   const isSkirtBottom =
-    !onePieceDress && (config.bottom.style === 'skirt_short' || config.bottom.style === 'skirt_long');
+    !onePieceDress && !onePieceOverall && (config.bottom.style === 'skirt_short' || config.bottom.style === 'skirt_long');
   const sleeveFactor =
     top.style === 'tank' || top.style === 'vest'
       ? 0
-      : onePieceDress
-      ? top.sleeveLength
       : top.sleeveLength;
   const isSleeveless = sleeveFactor <= 0.05;
 
@@ -333,20 +340,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
       attachClothLegCollision(dressMat, dressCollision, m.hipY);
     }
 
-    let dressGeo = createUnifiedDressGeometry(ctx, skirtLen, topLayerOffset, isLongDress);
-    if (isSleeveless && style !== 'voxel') {
-      const opened = openSleevelessArmholes(dressGeo, {
-        shoulderX: m.shoulderX,
-        shoulderY: m.shoulderY,
-        armRadius: m.armRadius,
-        hipY: 0,
-        margin: 0.008,
-      });
-      if (opened !== dressGeo) {
-        dressGeo.dispose();
-        dressGeo = opened;
-      }
-    }
+    const dressGeo = createUnifiedDressGeometry(ctx, skirtLen, topLayerOffset, isLongDress, isSleeveless);
 
     const dressMesh = new THREE.SkinnedMesh(dressGeo, dressMat);
     dressMesh.name = 'Dress_Unified_Skinned';
@@ -360,15 +354,25 @@ export function buildTop(ctx: ModuleBuildContext): void {
     dressMesh.userData.secondaryMinY = m.hipY - skirtLen;
     dressGrp.add(dressMesh);
 
-    // Subtle integrated dress waist ribbon / seam accent (only when no external belt is worn)
+    if (style !== 'voxel') {
+      applyBodyFit(dressGrp, m, {
+        config,
+        torso: true,
+        shoulders: !isSleeveless,
+        legs: true,
+        margin: topLayerOffset,
+      });
+    }
+
+    // Subtle integrated dress waist ribbon / seam accent (placed after bodyFit so it stays proudly outside the bodice!)
     if (config.accessories.belt === 'none' && style !== 'voxel') {
       const ribbonY = m.torsoHeight * 0.38;
-      const ribbonRx = m.waistW + fitPad * 0.90 + 0.004;
-      const ribbonRz = m.torsoDepth * (0.88 + (config.body.bodyFat ?? 0.25) * 0.16) + fitPad * 0.90 + 0.004;
+      const ribbonRx = m.waistW + fitPad + 0.011;
+      const ribbonRz = m.torsoDepth * (0.88 + (config.body.bodyFat ?? 0.25) * 0.16) + fitPad + 0.011;
       const ribbonGeo = createLoftGeometry(
         [
-          { y: ribbonY - 0.018, rx: ribbonRx * 1.01, rz: ribbonRz * 1.01, squareness: 0.10 },
-          { y: ribbonY + 0.018, rx: ribbonRx, rz: ribbonRz, squareness: 0.10 },
+          { y: ribbonY - 0.016, rx: ribbonRx * 1.01, rz: ribbonRz * 1.01, squareness: 0.10 },
+          { y: ribbonY + 0.016, rx: ribbonRx, rz: ribbonRz, squareness: 0.10 },
         ],
         getRadialSegments(style, poly, 20),
         true,
@@ -384,18 +388,290 @@ export function buildTop(ctx: ModuleBuildContext): void {
       dressGrp.add(ribbonMesh);
     }
 
-    if (style !== 'voxel') {
-      applyBodyFit(dressGrp, m, {
-        config,
-        torso: true,
-        shoulders: isSleeveless,
-        legs: true,
-        margin: topLayerOffset,
-      });
-    }
     ctx.addOutline(dressGrp, config);
     captureSecondaryMotion(dressGrp);
     ctx.register('top', ctx.rig.root, dressGrp);
+  } else if (onePieceOverall) {
+    // === UNIFIED ONE-PIECE OVERALLS BRANCH (Inner Shirt + Seamless Bib, Straps, Pelvis & Trouser Legs) ===
+    const overallDenimMat = mainMat;
+    const innerShirtMat = secMat;
+    const overallTorsoGrp = new THREE.Group();
+    overallTorsoGrp.name = 'Top_OnePieceOverall';
+
+    // 1. Fitted inner shirt sitting cleanly on inner layer (tucked under denim bib & waist)
+    const innerShirtOffset = GARMENT_LAYER_OFFSETS.topTucked + 0.004;
+    const innerShirtGeo = createTorsoGeometry({
+      style,
+      polyDensity: poly,
+      height: m.torsoHeight,
+      chestW: m.chestW + innerShirtOffset,
+      waistW: m.waistW + innerShirtOffset,
+      hipW: m.hipW + innerShirtOffset,
+      depth: m.torsoDepth + innerShirtOffset,
+      neckRadius: neckR,
+      musculature: config.body.musculature * 0.72,
+      bodyFat: config.body.bodyFat,
+      torsoShape: config.body.torsoShape,
+      gender: config.body.gender,
+      age: config.body.age,
+      isClothing: true,
+      sleeveless: isSleeveless,
+      bottomExtend: 0,
+    });
+    const innerShirtMesh = new THREE.Mesh(innerShirtGeo, innerShirtMat);
+    innerShirtMesh.name = 'Overall_InnerShirt';
+    innerShirtMesh.userData.innerLayer = true;
+    innerShirtMesh.castShadow = true;
+    innerShirtMesh.receiveShadow = true;
+    overallTorsoGrp.add(innerShirtMesh);
+
+    if (top.collarDetail) {
+      const collarRx = Math.max(neckR * 1.28, (m.chestW + innerShirtOffset) * 0.31);
+      const collarRz = Math.max(neckR * 1.20, (m.torsoDepth + innerShirtOffset) * 0.48);
+      const collar = new THREE.Mesh(
+        new THREE.TorusGeometry(collarRx, 0.008 * m.widthScale, 8, getRadialSegments(style, poly, 16)),
+        innerShirtMat
+      );
+      collar.scale.set(1, collarRz / collarRx, 1);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, m.torsoHeight * 1.004, 0.002);
+      collar.userData.innerLayer = true;
+      collar.userData.noOutline = true;
+      overallTorsoGrp.add(collar);
+    }
+
+    // 2. Seamless denim waist/pelvis wrap rising smoothly to mid-waist (cleanly OUTSIDE inner shirt!)
+    const denimPad = GARMENT_LAYER_OFFSETS.top + top.fit * 0.010;
+    const pelvisRings: LoftRing[] = [
+      { y: -0.072, rx: m.hipW * 0.94 + denimPad * 0.85, rz: m.torsoDepth * 0.78 + denimPad * 0.78, zOffset: -0.008, squareness: 0.20 },
+      { y: -0.025, rx: m.hipW * 0.99 + denimPad * 0.92, rz: m.torsoDepth * 0.92 + denimPad * 0.86, zOffset: -0.004, squareness: 0.18 },
+      { y: m.torsoHeight * 0.12, rx: m.hipW * 0.98 + denimPad * 0.88, rz: m.torsoDepth * 0.92 + denimPad * 0.84, zOffset: 0.002, squareness: 0.16 },
+      { y: m.torsoHeight * 0.34, rx: m.waistW * 1.01 + denimPad * 0.88, rz: m.torsoDepth * 0.90 + denimPad * 0.84, zOffset: 0.003, squareness: 0.16 },
+    ];
+    const pelvisGeo =
+      style === 'voxel'
+        ? new THREE.BoxGeometry((m.hipW + denimPad) * 2.04, m.torsoHeight * 0.42, (m.torsoDepth + denimPad) * 2.02)
+        : createLoftGeometry(pelvisRings, getRadialSegments(style, poly, 18), true, true, {
+            axialSubdivisions: 1,
+            smoothProfile: true,
+            smoothUvSeam: true,
+          });
+    if (style === 'voxel') pelvisGeo.translate(0, m.torsoHeight * 0.15, 0);
+    const pelvisMesh = new THREE.Mesh(pelvisGeo, overallDenimMat);
+    pelvisMesh.name = 'Overall_Unified_Pelvis';
+    pelvisMesh.castShadow = true;
+    pelvisMesh.receiveShadow = true;
+    overallTorsoGrp.add(pelvisMesh);
+
+    // 3. Sculpted front denim bib rising directly out of the waist into the chest + pocket + side brass buttons
+    const bibBotY = m.torsoHeight * 0.32;
+    const bibTopY = m.torsoHeight * 0.70;
+    const bibMidY = (bibBotY + bibTopY) * 0.5;
+    const bibZBot = surfaceZFront(bibBotY, 0, 0.006);
+    const bibZTop = surfaceZFront(bibTopY, 0, 0.008);
+    const bibZMid = Math.max(bibZBot, bibZTop, surfaceZFront(bibMidY, 0, 0.008));
+    const bibGeo = createBeveledBox(
+      m.chestW * 1.06,
+      bibTopY - bibBotY + 0.025,
+      0.024,
+      style === 'voxel' ? 0 : 0.008,
+      style
+    );
+    const bibMesh = new THREE.Mesh(bibGeo, overallDenimMat);
+    bibMesh.name = 'Overall_Unified_Bib';
+    bibMesh.position.set(0, bibMidY, bibZMid);
+    bibMesh.rotation.x = Math.atan2(bibZBot - bibZTop, bibTopY - bibBotY) * 0.55;
+    bibMesh.castShadow = true;
+    overallTorsoGrp.add(bibMesh);
+
+    // Front chest kangaroo pocket on bib
+    if (top.pocketDetail) {
+      const bibPocket = new THREE.Mesh(
+        createBeveledBox(m.chestW * 0.58, (bibTopY - bibBotY) * 0.46, 0.014, style === 'voxel' ? 0 : 0.004, style),
+        overallDenimMat
+      );
+      bibPocket.position.set(0, bibMidY + 0.005, bibZMid + 0.013);
+      bibPocket.userData.noOutline = true;
+      overallTorsoGrp.add(bibPocket);
+    }
+
+    // Contoured denim shoulder straps + brass clasps + hip side buttons
+    for (const side of [-1, 1] as const) {
+      const sx = side * m.chestW * (style === 'voxel' ? 0.48 : 0.42);
+      if (style === 'voxel') {
+        const strapW = 0.046;
+        const strapT = 0.022;
+        const zFront = (m.torsoDepth + denimPad) * 0.98 + 0.014;
+        const frontBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, m.torsoHeight * 0.36, strapT), overallDenimMat);
+        frontBar.position.set(sx, m.torsoHeight * 0.84, zFront);
+        overallTorsoGrp.add(frontBar);
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, strapT, zFront * 2 + strapT), overallDenimMat);
+        topBar.position.set(sx, m.torsoHeight + 0.008, 0);
+        overallTorsoGrp.add(topBar);
+        const backBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, m.torsoHeight * 0.68, strapT), overallDenimMat);
+        backBar.position.set(sx, m.torsoHeight * 0.66, -zFront);
+        overallTorsoGrp.add(backBar);
+      } else {
+        const strap = new THREE.Mesh(
+          createHairLockGeometry(
+            [
+              new THREE.Vector3(sx, bibTopY - 0.01, surfaceZFront(bibTopY, sx, 0.012)),
+              new THREE.Vector3(sx * 1.02, m.torsoHeight * 0.85, surfaceZFront(m.torsoHeight * 0.85, sx, 0.012)),
+              new THREE.Vector3(sx * 1.01, m.torsoHeight * 0.995, 0.006),
+              new THREE.Vector3(sx * 0.94, m.torsoHeight * 0.76, surfaceZBack(m.torsoHeight * 0.76, sx, 0.012)),
+              new THREE.Vector3(sx * 0.88, m.torsoHeight * 0.34, surfaceZBack(m.torsoHeight * 0.34, sx, 0.010)),
+            ],
+            0.025 * m.widthScale,
+            0.022 * m.widthScale,
+            style,
+            poly,
+            0.32
+          ),
+          overallDenimMat
+        );
+        strap.castShadow = true;
+        overallTorsoGrp.add(strap);
+      }
+
+      // Brass overall strap buckle clasp
+      const clasp = new THREE.Mesh(createBeveledBox(0.028, 0.022, 0.014, 0.004, style), accentMat);
+      clasp.position.set(sx, bibTopY - 0.008, surfaceZFront(bibTopY, sx, 0.018));
+      clasp.userData.noOutline = true;
+      overallTorsoGrp.add(clasp);
+
+      // Hip side brass button
+      const hipBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 10), accentMat);
+      hipBtn.rotation.z = Math.PI / 2;
+      hipBtn.position.set(side * (m.waistW + denimPad + 0.005), m.torsoHeight * 0.31, 0.015);
+      hipBtn.userData.noOutline = true;
+      overallTorsoGrp.add(hipBtn);
+    }
+
+    if (style === 'voxel') {
+      ctx.addOutline(overallTorsoGrp, config);
+      ctx.register('top', ctx.rig.hips, overallTorsoGrp);
+    } else {
+      const skinnedOverall = skinRigidGroup(overallTorsoGrp, ctx.rig, BONE_INDEX.chest, ctx.rig.hips);
+      const innerGroup = new THREE.Group();
+      const outerGroup = new THREE.Group();
+      for (const mesh of [...skinnedOverall.children]) {
+        if (!(mesh instanceof THREE.SkinnedMesh)) continue;
+        if (mesh.name === 'Overall_Unified_Pelvis') {
+          applySkinWeights(mesh.geometry, (point) => {
+            const localY = point.y - m.hipY;
+            if (localY > m.torsoHeight * 0.14) {
+              const t = THREE.MathUtils.clamp(localY / Math.max(0.01, m.torsoHeight), 0, 1);
+              const spine = THREE.MathUtils.smoothstep(t, 0.12, 0.45);
+              return { indices: [BONE_INDEX.hips, BONE_INDEX.spine, 0, 0], weights: [1 - spine, spine, 0, 0] };
+            }
+            const side = point.x < 0 ? -1 : 1;
+            const lower = 1 - THREE.MathUtils.smoothstep(localY, -0.02, 0.13);
+            const lateral = THREE.MathUtils.smoothstep(Math.abs(point.x), 0.02, 0.12);
+            const leg = lower * lateral * 0.76;
+            return {
+              indices: [BONE_INDEX.hips, side > 0 ? BONE_INDEX.thighL : BONE_INDEX.thighR, 0, 0],
+              weights: [1 - leg, leg, 0, 0],
+            };
+          });
+        } else {
+          applyTorsoSkinning(mesh.geometry, m.hipY, m.torsoHeight);
+        }
+        if (mesh.userData.innerLayer) innerGroup.add(mesh);
+        else outerGroup.add(mesh);
+      }
+      if (innerGroup.children.length > 0) {
+        applyBodyFit(innerGroup, m, { config, torso: true, shoulders: true, margin: innerShirtOffset });
+        for (const child of [...innerGroup.children]) skinnedOverall.add(child);
+      }
+      if (outerGroup.children.length > 0) {
+        applyBodyFit(outerGroup, m, { config, torso: true, shoulders: true, margin: GARMENT_LAYER_OFFSETS.top });
+        for (const child of [...outerGroup.children]) skinnedOverall.add(child);
+      }
+      ctx.addOutline(skinnedOverall, config);
+      ctx.register('top', ctx.rig.root, skinnedOverall);
+    }
+
+    // 4. Unified continuous denim trouser legs matching overallDenimMat 100% seamlessly
+    const legPad = Math.max(GARMENT_LAYER_OFFSETS.bottom, 0.018 + config.bottom.volume * 0.015);
+    const shinFrac = Math.min(0.97, 0.92 * config.bottom.length);
+    const sLen = m.shinLen * shinFrac;
+    for (const side of [-1, 1] as const) {
+      const shinBone = side > 0 ? ctx.rig.shinL : ctx.rig.shinR;
+      if (style !== 'voxel') {
+        const legGrp = new THREE.Group();
+        const legGeo = createContinuousLegGeometry({
+          style,
+          polyDensity: poly,
+          side,
+          hipOffsetX: m.hipOffsetX,
+          hipY: m.hipY,
+          thighLen: m.thighLen,
+          shinLen: m.shinLen,
+          legRadius: m.legRadius,
+          musculature: config.body.musculature,
+          bodyFat: config.body.bodyFat,
+          isTrouser: true,
+          trouserPad: legPad,
+          isBaggy: false,
+          isJoggers: false,
+          shinFraction: shinFrac,
+        });
+        const legMesh = new THREE.SkinnedMesh(legGeo, overallDenimMat);
+        legMesh.name = side > 0 ? 'Overall_Leg_L_Skinned' : 'Overall_Leg_R_Skinned';
+        legMesh.castShadow = true;
+        legMesh.receiveShadow = true;
+        legMesh.frustumCulled = false;
+        legMesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
+        legGrp.add(legMesh);
+        applyBodyFit(legGrp, m, { config, legs: true, margin: GARMENT_LAYER_OFFSETS.bottom * 0.9 });
+        ctx.addOutline(legGrp, config);
+        ctx.register('top', ctx.rig.root, legGrp);
+
+        if (config.bottom.cuffDetail) {
+          const cuffGrp = new THREE.Group();
+          const cuffR = m.legRadius * 0.80 + legPad * 0.70;
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(cuffR, 0.012 * m.widthScale, 8, 16), innerShirtMat);
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.set(0, -sLen + 0.008, 0);
+          cuffGrp.add(cuff);
+          ctx.addOutline(cuffGrp, config);
+          ctx.register('top', shinBone, cuffGrp);
+        }
+      } else {
+        const thighBone = side > 0 ? ctx.rig.thighL : ctx.rig.thighR;
+        const tGeo = createLimbSegmentGeometry({
+          style,
+          polyDensity: poly,
+          length: m.thighLen * 1.01,
+          topRadius: m.legRadius * 1.14 + legPad,
+          midRadius: m.legRadius * 1.06 + legPad,
+          bottomRadius: m.legRadius * 0.92 + legPad * 0.95,
+          muscleProfile: 'thigh',
+          capTopHemisphere: true,
+          capBottomHemisphere: true,
+        });
+        const tGrp = new THREE.Group();
+        tGrp.add(new THREE.Mesh(tGeo, overallDenimMat));
+        ctx.addOutline(tGrp, config);
+        ctx.register('top', thighBone, tGrp);
+
+        const sGeo = createLimbSegmentGeometry({
+          style,
+          polyDensity: poly,
+          length: sLen,
+          topRadius: m.legRadius * 0.92 + legPad * 0.94,
+          midRadius: m.legRadius * 0.88 + legPad * 0.85,
+          bottomRadius: m.legRadius * 0.80 + legPad * 0.68,
+          muscleProfile: 'shin',
+          capTopHemisphere: true,
+          capBottomHemisphere: false,
+        });
+        const sGrp = new THREE.Group();
+        sGrp.add(new THREE.Mesh(sGeo, overallDenimMat));
+        ctx.addOutline(sGrp, config);
+        ctx.register('top', shinBone, sGrp);
+      }
+    }
   } else {
     // === STANDARD TOP / OUTERWEAR / ARMOR / TUNIC BRANCH ===
     const torsoClothGrp = new THREE.Group();
@@ -427,20 +703,17 @@ export function buildTop(ctx: ModuleBuildContext): void {
         : silhouette.bottomExtend,
     });
 
+    // Sample the EXACT sculpted outer garment shell so bands, pockets, ribbed hems,
+    // lapels, and buttons sit millimeter-flush on every torsoShape, bodyFat, and bust!
+    const outerProfile = createRadialProfileFromGeometry(outerGeo);
+    const outerZFront = (localY: number, x: number, extra = 0) =>
+      sampleTorsoSurfaceZ(outerProfile, localY, x, extra, 'front');
+    const outerZBack = (localY: number, x: number, extra = 0) =>
+      sampleTorsoSurfaceZ(outerProfile, localY, x, extra, 'back');
+
     let outerMeshGeo = outerGeo;
 
     if (isSleeveless && style !== 'voxel') {
-      const opened = openSleevelessArmholes(outerMeshGeo, {
-        shoulderX: m.shoulderX,
-        shoulderY: m.shoulderY,
-        armRadius: m.armRadius,
-        hipY: m.hipY,
-        margin: 0.008,
-      });
-      if (opened !== outerMeshGeo) {
-        outerMeshGeo.dispose();
-        outerMeshGeo = opened;
-      }
       mainMat.side = THREE.DoubleSide;
     }
 
@@ -483,30 +756,63 @@ export function buildTop(ctx: ModuleBuildContext): void {
     outerMesh.receiveShadow = true;
     torsoClothGrp.add(outerMesh);
 
-    // Subtle ribbed hem welt on casual tops (hoodies, sweaters, jerseys)
-    if (!isLong && !isSkirtBottom && !isOpenFront && !top.tucked && style !== 'voxel') {
-      const hemR = createLoftGeometry(
-        [
-          { y: -0.022, rx: m.hipW + fitPad + 0.008, rz: m.torsoDepth + fitPad + 0.005, squareness: 0.18 },
-          { y: 0.030, rx: m.hipW + fitPad + 0.009, rz: m.torsoDepth + fitPad + 0.006, squareness: 0.18 },
-        ],
-        getRadialSegments(style, poly, 16),
-        true,
-        true
-      );
-      const hemMat =
-        top.style === 'hoodie' || top.style === 'sweater' || top.style === 'sport_jersey'
-          ? secMat
-          : mainMat;
+    // Subtle conformed ribbed hem welt ONLY on knitwear/jerseys (never stiff hoops on t-shirts/tanks!)
+    if (
+      !isLong &&
+      !isSkirtBottom &&
+      !isOpenFront &&
+      !top.tucked &&
+      style !== 'voxel' &&
+      (top.style === 'hoodie' || top.style === 'sweater' || top.style === 'sport_jersey')
+    ) {
+      const hemCols = Math.max(20, getRadialSegments(style, poly, 20));
+      const hemRows = 2;
+      const hemPos: number[] = [];
+      const hemUvs: number[] = [];
+      const hemIdx: number[] = [];
+      const hemMinY = -0.012;
+      const hemMaxY = 0.032;
+      for (let r = 0; r <= hemRows; r++) {
+        const v = r / hemRows;
+        const ly = THREE.MathUtils.lerp(hemMinY, hemMaxY, v);
+        const sampleY = Math.max(outerProfile.yMin, ly);
+        for (let c = 0; c <= hemCols; c++) {
+          const u = c / hemCols;
+          const theta = u * Math.PI * 2;
+          const surfR = outerProfile.radiusAt(sampleY, theta) + 0.006;
+          hemPos.push(Math.sin(theta) * surfR, ly, Math.cos(theta) * surfR);
+          hemUvs.push(u, v);
+        }
+      }
+      const hStride = hemCols + 1;
+      for (let r = 0; r < hemRows; r++) {
+        for (let c = 0; c < hemCols; c++) {
+          const a = r * hStride + c;
+          const b = a + 1;
+          const cIdx = (r + 1) * hStride + c;
+          const d = cIdx + 1;
+          hemIdx.push(a, cIdx, b, b, cIdx, d);
+        }
+      }
+      const hemR = new THREE.BufferGeometry();
+      hemR.setAttribute('position', new THREE.Float32BufferAttribute(hemPos, 3));
+      hemR.setAttribute('uv', new THREE.Float32BufferAttribute(hemUvs, 2));
+      hemR.setIndex(hemIdx);
+      hemR.computeVertexNormals();
+      const hemMat = secMat.clone();
+      hemMat.side = THREE.DoubleSide;
       const hem = new THREE.Mesh(hemR, hemMat);
+      hem.name = 'Top_RibbedHem';
+      hem.userData.noOutline = true;
+      hem.userData.trimOverlay = true;
       hem.castShadow = true;
       torsoClothGrp.add(hem);
     }
 
-    // Tailored open-front jacket / coat / vest: inner shirt sits strictly on the `top` layer
-    // (12 mm INSIDE the outerwear shell, 24 mm OUTSIDE skin), while lapels/buttons ride the outer shell!
+    // Tailored open-front jacket / coat / vest: inner shirt sits strictly on the `inner` layer
+    // (16 mm INSIDE the outerwear shell, 20 mm OUTSIDE skin), while lapels/buttons ride the outer shell!
     if (isOpenFront) {
-      const innerOffset = GARMENT_LAYER_OFFSETS.top - 0.006; // 0.024 -> cleanly above skin, inside outerwear (0.042)
+      const innerOffset = GARMENT_LAYER_OFFSETS.bottom + 0.002; // 0.020 -> cleanly above skin, inside outerwear (0.036)
       const shirtBottomY = isSkirtBottom ? m.torsoHeight * 0.18 : m.torsoHeight * 0.04;
       const innerGeo = createTorsoGeometry({
         style,
@@ -535,26 +841,37 @@ export function buildTop(ctx: ModuleBuildContext): void {
 
       const openingScale =
         top.style === 'coat' ? 0.17 : top.style === 'vest' ? 0.13 : 0.15;
-      const lapelX = m.chestW * (openingScale + 0.03);
+      const hemCutY = -0.02;
+      const neckCutY = m.torsoHeight * 1.012;
+      const cutSpan = Math.max(0.001, neckCutY - hemCutY);
+      const openingHalfAt = (ly: number) => {
+        const ny = THREE.MathUtils.clamp((ly - hemCutY) / cutSpan, 0, 1);
+        return m.chestW * openingScale * (0.78 + 0.36 * ny);
+      };
+      const lapelBotY = isLong && !isSkirtBottom ? -0.02 : shirtBottomY;
       for (const side of [-1, 1] as const) {
-        const sx = side * lapelX;
+        const yStops = [0.95, 0.80, 0.65, 0.50, 0.34, 0.18];
+        const pts: THREE.Vector3[] = yStops.map((fy) => {
+          const ly = m.torsoHeight * fy;
+          const lx = side * openingHalfAt(ly);
+          return new THREE.Vector3(lx, ly, outerZFront(ly, lx, 0.004));
+        });
+        const botLx = side * openingHalfAt(Math.max(0.01, lapelBotY));
+        pts.push(
+          new THREE.Vector3(
+            botLx,
+            lapelBotY,
+            outerZFront(Math.max(0.01, lapelBotY), botLx, 0.004)
+          )
+        );
         const trim = new THREE.Mesh(
           createHairLockGeometry(
-            [
-              new THREE.Vector3(sx * 0.88, m.torsoHeight * 0.96, surfaceZFront(m.torsoHeight * 0.96, sx * 0.88, 0.012)),
-              new THREE.Vector3(sx * 1.02, m.torsoHeight * 0.72, surfaceZFront(m.torsoHeight * 0.72, sx * 1.02, 0.016)),
-              new THREE.Vector3(sx * 0.96, m.torsoHeight * 0.42, surfaceZFront(m.torsoHeight * 0.42, sx * 0.96, 0.014)),
-              new THREE.Vector3(
-                sx * 0.98,
-                isLong && !isSkirtBottom ? -0.04 : shirtBottomY,
-                surfaceZFront(Math.max(0.01, shirtBottomY), sx * 0.98, 0.014)
-              ),
-            ],
-            0.024 * m.widthScale,
+            pts,
             0.020 * m.widthScale,
+            0.017 * m.widthScale,
             style,
             poly,
-            0.48
+            0.40
           ),
           top.style === 'jacket' ? mainMat : accentMat
         );
@@ -565,73 +882,20 @@ export function buildTop(ctx: ModuleBuildContext): void {
       const btnCount = isLong ? 3 : 2;
       for (let b = 0; b < btnCount; b++) {
         const by = m.torsoHeight * (0.28 + b * 0.18);
-        const bx = lapelX * 1.15;
+        const bx = openingHalfAt(by) + 0.018 * m.widthScale;
         const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.01, 10), accentMat);
         btn.rotation.x = Math.PI / 2;
-        btn.position.set(bx, by, surfaceZFront(by, bx, 0.012));
+        btn.position.set(bx, by, outerZFront(by, bx, 0.005));
         btn.userData.noOutline = true;
         torsoClothGrp.add(btn);
       }
     }
 
-    // Overall bib & contoured shoulder straps sampled strictly outside TorsoRadialProfile
-    if (top.style === 'overall_top') {
-      const bibY = m.torsoHeight * 0.46;
-      const bibZ = surfaceZFront(bibY, 0, 0.012);
-      for (const side of [-1, 1] as const) {
-        const sx = side * m.chestW * (style === 'voxel' ? 0.48 : 0.42);
-        if (style === 'voxel') {
-          const strapW = 0.046;
-          const strapT = 0.022;
-          const zFront = (m.torsoDepth + fitPad) * 0.98 + 0.014;
-          const frontBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, m.torsoHeight * 0.42, strapT), secMat);
-          frontBar.position.set(sx, m.torsoHeight * 0.79, zFront);
-          torsoClothGrp.add(frontBar);
-          const topBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, strapT, zFront * 2 + strapT), secMat);
-          topBar.position.set(sx, m.torsoHeight + 0.008, 0);
-          torsoClothGrp.add(topBar);
-          const backBar = new THREE.Mesh(new THREE.BoxGeometry(strapW, m.torsoHeight * 0.56, strapT), secMat);
-          backBar.position.set(sx, m.torsoHeight * 0.72, -zFront);
-          torsoClothGrp.add(backBar);
-        } else {
-          const strap = new THREE.Mesh(
-            createHairLockGeometry(
-              [
-                new THREE.Vector3(sx, m.torsoHeight * 0.62, surfaceZFront(m.torsoHeight * 0.62, sx, 0.014)),
-                new THREE.Vector3(sx * 1.02, m.torsoHeight * 0.82, surfaceZFront(m.torsoHeight * 0.82, sx, 0.014)),
-                new THREE.Vector3(sx * 1.02, m.torsoHeight * 0.99, 0.008),
-                new THREE.Vector3(sx * 0.95, m.torsoHeight * 0.78, surfaceZBack(m.torsoHeight * 0.78, sx, 0.014)),
-                new THREE.Vector3(sx * 0.92, m.torsoHeight * 0.52, surfaceZBack(m.torsoHeight * 0.52, sx, 0.012)),
-              ],
-              0.024,
-              0.022,
-              style,
-              poly,
-              0.32
-            ),
-            secMat
-          );
-          torsoClothGrp.add(strap);
-        }
-
-        const clasp = new THREE.Mesh(createBeveledBox(0.030, 0.024, 0.014, 0.004, style), accentMat);
-        clasp.position.set(sx, m.torsoHeight * 0.62, surfaceZFront(m.torsoHeight * 0.62, sx, 0.018));
-        clasp.userData.noOutline = true;
-        torsoClothGrp.add(clasp);
-      }
-      const bib = new THREE.Mesh(
-        createBeveledBox(m.chestW * 0.96, m.torsoHeight * 0.34, 0.022, 0.007, style),
-        secMat
-      );
-      bib.position.set(0, bibY, bibZ);
-      torsoClothGrp.add(bib);
-    }
-
     // Sculpted Fantasy Cuirass Breastplate anchored outside TorsoRadialProfile
     if (top.style === 'armor_chest') {
-      const zMid = surfaceZFront(m.torsoHeight * 0.68, 0, 0.014);
-      const zLow = surfaceZFront(m.torsoHeight * 0.34, 0, 0.010);
-      const zTop = surfaceZFront(m.torsoHeight * 0.90, 0, 0.008);
+      const zMid = outerZFront(m.torsoHeight * 0.68, 0, 0.014);
+      const zLow = outerZFront(m.torsoHeight * 0.34, 0, 0.010);
+      const zTop = outerZFront(m.torsoHeight * 0.90, 0, 0.008);
       const plateGeo = createLoftGeometry(
         [
           { y: m.torsoHeight * 0.34, rx: m.waistW * 0.84, rz: 0.042, zOffset: zLow - 0.014, squareness: 0.42 },
@@ -667,8 +931,8 @@ export function buildTop(ctx: ModuleBuildContext): void {
       const hoodDrape = new THREE.Mesh(
         createLoftGeometry(
           [
-            { y: backY1, rx: m.chestW * 0.56, rz: 0.068 * m.widthScale, zOffset: surfaceZBack(backY1, 0, 0.030), squareness: 0.24 },
-            { y: backY2, rx: m.chestW * 0.62, rz: 0.082 * m.widthScale, zOffset: surfaceZBack(backY2, 0, 0.032), squareness: 0.20 },
+            { y: backY1, rx: m.chestW * 0.56, rz: 0.068 * m.widthScale, zOffset: outerZBack(backY1, 0, 0.024), squareness: 0.24 },
+            { y: backY2, rx: m.chestW * 0.62, rz: 0.082 * m.widthScale, zOffset: outerZBack(backY2, 0, 0.026), squareness: 0.20 },
           ],
           12,
           true,
@@ -684,9 +948,9 @@ export function buildTop(ctx: ModuleBuildContext): void {
         const cord = new THREE.Mesh(
           createHairLockGeometry(
             [
-              new THREE.Vector3(cx, m.torsoHeight * 0.94, surfaceZFront(m.torsoHeight * 0.94, cx, 0.008)),
-              new THREE.Vector3(cx * 1.15, m.torsoHeight * 0.76, surfaceZFront(m.torsoHeight * 0.76, cx, 0.014)),
-              new THREE.Vector3(cx * 1.05, m.torsoHeight * 0.58, surfaceZFront(m.torsoHeight * 0.58, cx, 0.014)),
+              new THREE.Vector3(cx, m.torsoHeight * 0.94, outerZFront(m.torsoHeight * 0.94, cx, 0.006)),
+              new THREE.Vector3(cx * 1.15, m.torsoHeight * 0.76, outerZFront(m.torsoHeight * 0.76, cx, 0.008)),
+              new THREE.Vector3(cx * 1.05, m.torsoHeight * 0.58, outerZFront(m.torsoHeight * 0.58, cx, 0.008)),
             ],
             0.0075 * m.widthScale,
             0.006 * m.widthScale,
@@ -701,33 +965,63 @@ export function buildTop(ctx: ModuleBuildContext): void {
       }
 
       const pouchY = m.torsoHeight * 0.21;
+      const pouchZ = outerZFront(pouchY, 0, 0.005);
+      const pouchZBot = outerZFront(pouchY - 0.04, 0, 0.005);
+      const pouchZTop = outerZFront(pouchY + 0.04, 0, 0.005);
       const pocket = new THREE.Mesh(
         createBeveledBox(
-          m.waistW * 1.24,
-          m.torsoHeight * 0.22,
-          0.028 * m.widthScale,
-          style === 'voxel' ? 0 : 0.012,
+          m.waistW * 1.20,
+          m.torsoHeight * 0.21,
+          0.022 * m.widthScale,
+          style === 'voxel' ? 0 : 0.010,
           style
         ),
         secMat
       );
-      pocket.position.set(0, pouchY, surfaceZFront(pouchY, 0, 0.008));
+      pocket.position.set(0, pouchY, pouchZ);
+      pocket.rotation.x = Math.atan2(pouchZTop - pouchZBot, 0.08) * 0.85;
+      pocket.userData.noOutline = true;
       torsoClothGrp.add(pocket);
     }
 
     if (top.style === 'sport_jersey') {
-      const band = new THREE.Mesh(
-        createLoftGeometry(
-          [
-            { y: m.torsoHeight * 0.56, rx: m.chestW + fitPad + 0.006, rz: m.torsoDepth + fitPad + 0.014, squareness: 0.22 },
-            { y: m.torsoHeight * 0.70, rx: m.chestW + fitPad + 0.008, rz: m.torsoDepth + fitPad + 0.016, squareness: 0.22 },
-          ],
-          getRadialSegments(style, poly, 16),
-          false,
-          false
-        ),
-        accentMat
-      );
+      const bandCols = Math.max(24, getRadialSegments(style, poly, 24));
+      const bandRows = 4;
+      const bandPos: number[] = [];
+      const bandUvs: number[] = [];
+      const bandIdx: number[] = [];
+      for (let r = 0; r <= bandRows; r++) {
+        const v = r / bandRows;
+        const localY = m.torsoHeight * THREE.MathUtils.lerp(0.54, 0.68, v);
+        for (let c = 0; c <= bandCols; c++) {
+          const u = c / bandCols;
+          const theta = u * Math.PI * 2;
+          const surfR = outerProfile.radiusAt(localY, theta) + 0.009;
+          bandPos.push(Math.sin(theta) * surfR, localY, Math.cos(theta) * surfR);
+          bandUvs.push(u, v);
+        }
+      }
+      const bStride = bandCols + 1;
+      for (let r = 0; r < bandRows; r++) {
+        for (let c = 0; c < bandCols; c++) {
+          const a = r * bStride + c;
+          const b = a + 1;
+          const cIdx = (r + 1) * bStride + c;
+          const d = cIdx + 1;
+          bandIdx.push(a, cIdx, b, b, cIdx, d);
+        }
+      }
+      const bandGeo = new THREE.BufferGeometry();
+      bandGeo.setAttribute('position', new THREE.Float32BufferAttribute(bandPos, 3));
+      bandGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bandUvs, 2));
+      bandGeo.setIndex(bandIdx);
+      bandGeo.computeVertexNormals();
+      const bandMat = accentMat.clone();
+      bandMat.side = THREE.DoubleSide;
+      const band = new THREE.Mesh(bandGeo, bandMat);
+      band.name = 'SportJersey_Band';
+      band.userData.noOutline = true;
+      band.userData.trimOverlay = true;
       torsoClothGrp.add(band);
     }
 
@@ -773,14 +1067,21 @@ export function buildTop(ctx: ModuleBuildContext): void {
 
     if (top.pocketDetail && top.style !== 'hoodie' && top.style !== 'armor_chest' && !isOpenFront) {
       const py = m.torsoHeight * 0.68;
-      const px = m.chestW * 0.46;
+      const px = m.chestW * 0.42;
+      const pz = outerZFront(py, px, 0.0055);
+      const pzLeft = outerZFront(py, px - 0.022, 0.0055);
+      const pzRight = outerZFront(py, px + 0.022, 0.0055);
+      const pzBot = outerZFront(py - 0.025, px, 0.0055);
+      const pzTop = outerZFront(py + 0.025, px, 0.0055);
       const pkt = new THREE.Mesh(
-        createBeveledBox(0.050 * m.widthScale, 0.052 * m.widthScale, 0.012, 0.004, style),
+        createBeveledBox(0.048 * m.widthScale, 0.050 * m.widthScale, 0.012, 0.003, style),
         secMat
       );
-      pkt.position.set(px, py, surfaceZFront(py, px, 0.012));
-      pkt.rotation.y = 0.24;
+      pkt.position.set(px, py, pz);
+      pkt.rotation.y = Math.atan2(pzLeft - pzRight, 0.044);
+      pkt.rotation.x = Math.atan2(pzTop - pzBot, 0.050);
       pkt.userData.noOutline = true;
+      pkt.userData.trimOverlay = true;
       torsoClothGrp.add(pkt);
     }
 
@@ -791,20 +1092,22 @@ export function buildTop(ctx: ModuleBuildContext): void {
       const skinnedTorso = skinRigidGroup(torsoClothGrp, ctx.rig, BONE_INDEX.chest, ctx.rig.hips);
       const innerGroup = new THREE.Group();
       const outerGroup = new THREE.Group();
+      const trimGroup = new THREE.Group();
       for (const mesh of [...skinnedTorso.children]) {
         if (!(mesh instanceof THREE.SkinnedMesh)) continue;
         applyTorsoSkinning(mesh.geometry, m.hipY, m.torsoHeight);
         if (mesh.userData.innerLayer) innerGroup.add(mesh);
+        else if (mesh.userData.trimOverlay) trimGroup.add(mesh);
         else outerGroup.add(mesh);
       }
-      // Fit inner shirt strictly to the inner layer (0.024) and outerwear to outerwear layer (0.042)
+      // Fit inner shirt strictly to the inner layer (0.021) and outerwear to outerwear layer
       // so the two layers NEVER interpenetrate across any body shape!
       if (innerGroup.children.length > 0) {
         applyBodyFit(innerGroup, m, {
           config,
           torso: true,
-          shoulders: true,
-          margin: GARMENT_LAYER_OFFSETS.top - 0.006,
+          shoulders: false,
+          margin: GARMENT_LAYER_OFFSETS.bottom + 0.002,
         });
         for (const child of [...innerGroup.children]) skinnedTorso.add(child);
       }
@@ -812,10 +1115,20 @@ export function buildTop(ctx: ModuleBuildContext): void {
         applyBodyFit(outerGroup, m, {
           config,
           torso: true,
-          shoulders: true,
+          shoulders: !isSleeveless,
           margin: topLayerOffset,
         });
         for (const child of [...outerGroup.children]) skinnedTorso.add(child);
+      }
+      if (trimGroup.children.length > 0) {
+        applyBodyFit(trimGroup, m, {
+          config,
+          torso: true,
+          shoulders: false,
+          margin: outerDepthOffset + 0.008,
+          relax: false,
+        });
+        for (const child of [...trimGroup.children]) skinnedTorso.add(child);
       }
       ctx.addOutline(skinnedTorso, config);
       captureSecondaryMotion(skinnedTorso);
@@ -823,10 +1136,20 @@ export function buildTop(ctx: ModuleBuildContext): void {
     }
   }
 
-  // === SLEEVES (Shared by Standard Tops & Unified One-Piece Dresses!) ===
+  // === SLEEVES (Shared by Standard Tops, Unified Dresses & Inner Shirt of Overalls!) ===
   if (sleeveFactor > 0.05) {
-    const sPad = Math.max(0.014, topLayerOffset * 0.58) + top.fit * 0.012;
-    const sleeveFitMargin = Math.max(0.010, topLayerOffset * 0.45);
+    const isOuterwear = isOuterwearTop(top.style);
+    const fatTighten = 1 - THREE.MathUtils.clamp(config.body.bodyFat ?? 0.25, 0, 1) * 0.28;
+    // Tailored sleeve cap volume: prevents puffy/inflated shoulders on jackets & coats while keeping full clearance
+    const baseSleevePad = isOuterwear
+      ? 0.015 * fatTighten
+      : onePieceOverall
+      ? 0.012 * fatTighten
+      : Math.min(0.016, Math.max(0.012, topLayerOffset * 0.50)) * fatTighten;
+    const sPad = baseSleevePad + top.fit * (isOuterwear ? 0.007 : 0.010);
+    const sleeveFitMargin = isOuterwear ? 0.011 : Math.max(0.010, topLayerOffset * 0.42);
+    const sleeveMat = onePieceOverall ? secMat : mainMat;
+    const sleeveCuffMat = onePieceOverall ? secMat : secMat;
     for (const side of [-1, 1] as const) {
       const upperBone = side > 0 ? ctx.rig.upperArmL : ctx.rig.upperArmR;
       const foreBone = side > 0 ? ctx.rig.forearmL : ctx.rig.forearmR;
@@ -851,7 +1174,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
           forearmFraction: forearmFrac,
         });
         applySleeveShoulderBlend(sleeveGeo, m, side);
-        const sleeveMesh = new THREE.SkinnedMesh(sleeveGeo, mainMat);
+        const sleeveMesh = new THREE.SkinnedMesh(sleeveGeo, sleeveMat);
         sleeveMesh.name = side > 0 ? 'Sleeve_L_Skinned' : 'Sleeve_R_Skinned';
         sleeveMesh.castShadow = true;
         sleeveMesh.receiveShadow = true;
@@ -929,26 +1252,12 @@ export function buildTop(ctx: ModuleBuildContext): void {
           forearmFraction: 0.001,
         });
         applySleeveShoulderBlend(uGeo, m, side);
-        const uMesh = new THREE.SkinnedMesh(uGeo, mainMat);
+        const uMesh = new THREE.SkinnedMesh(uGeo, sleeveMat);
         uMesh.frustumCulled = false;
         uMesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
         uMesh.castShadow = true;
         uMesh.receiveShadow = true;
         uGrp.add(uMesh);
-
-        if (sleeveFactor <= 0.52 && style !== 'voxel') {
-          const sHemGeo = new THREE.TorusGeometry(cuffR, 0.008 * m.widthScale, 6, 14);
-          sHemGeo.rotateX(Math.PI / 2);
-          sHemGeo.translate(side * m.shoulderX, m.shoulderY - uLen + 0.004, 0);
-          applySleeveShoulderBlend(sHemGeo, m, side);
-          const sHem = new THREE.SkinnedMesh(
-            sHemGeo,
-            top.style === 'sport_jersey' ? accentMat : mainMat
-          );
-          sHem.frustumCulled = false;
-          sHem.bind(ctx.rig.skeleton, new THREE.Matrix4());
-          uGrp.add(sHem);
-        }
 
         if (style !== 'voxel') {
           applyBodyFit(uGrp, m, {
@@ -957,6 +1266,23 @@ export function buildTop(ctx: ModuleBuildContext): void {
             shoulders: true,
             margin: sleeveFitMargin,
           });
+        }
+
+        if (sleeveFactor <= 0.52 && style !== 'voxel') {
+          const fatArm = THREE.MathUtils.clamp(config.body.bodyFat ?? 0.25, 0, 1);
+          const hemRadius = (m.armRadius * (0.98 + fatArm * 0.14) + sPad * 0.96) * 1.03;
+          const sHemGeo = new THREE.TorusGeometry(hemRadius, 0.009 * m.widthScale, 6, 16);
+          sHemGeo.rotateX(Math.PI / 2);
+          sHemGeo.translate(side * m.shoulderX, m.shoulderY - uLen - 0.001, 0);
+          applySleeveShoulderBlend(sHemGeo, m, side);
+          const sHem = new THREE.SkinnedMesh(
+            sHemGeo,
+            top.style === 'sport_jersey' ? accentMat : sleeveCuffMat
+          );
+          sHem.userData.noOutline = true;
+          sHem.frustumCulled = false;
+          sHem.bind(ctx.rig.skeleton, new THREE.Matrix4());
+          uGrp.add(sHem);
         }
 
         if (top.style === 'armor_chest') {
@@ -997,7 +1323,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
             capTopHemisphere: true,
             capBottomHemisphere: false,
           });
-          const fMesh = new THREE.Mesh(fGeo, mainMat);
+          const fMesh = new THREE.Mesh(fGeo, sleeveMat);
           fMesh.castShadow = true;
           fMesh.receiveShadow = true;
           fGrp.add(fMesh);

@@ -526,7 +526,7 @@ export function randomizeCharacter(
     const rng = accessoriesRng;
     const tallHair = ['high_bun', 'twin_buns', 'space_buns', 'mohawk', 'fauxhawk', 'quiff', 'curly_afro', 'pompadour', 'afro_puffs', 'messy_bun'].includes(next.hair.style);
     const headwearCandidates = tallHair
-      ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown')
+      ? (genderPool.headwear as readonly HeadwearId[]).filter((h) => h === 'none' || h === 'headband' || h === 'crown' || h === 'headphones')
       : genderPool.headwear;
     const headwearPool: readonly HeadwearId[] = headwearCandidates.length > 0 ? headwearCandidates : ['none'];
 
@@ -545,7 +545,7 @@ export function randomizeCharacter(
     next.accessories.hands = pickOrKeep(locks, 'accessories', 'hands', current.accessories.hands, rng.chance(0.48) ? (rng.pick(genderPool.hands) as HandAccessoryId) : 'none');
     next.accessories.handsColor = pickOrKeep(locks, 'accessories', 'handsColor', current.accessories.handsColor, next.body.gender === 'feminine' ? '#E9C46A' : palette.colors.bottomPrimary);
 
-    next.accessories.facewear = pickOrKeep(locks, 'accessories', 'facewear', current.accessories.facewear, rng.chance(0.1) ? rng.pick<FacewearId>(['mask_surgical', 'bandana_mask', 'cyber_mask']) : 'none');
+    next.accessories.facewear = pickOrKeep(locks, 'accessories', 'facewear', current.accessories.facewear, rng.chance(0.12) ? rng.pick<FacewearId>(['mask_surgical', 'bandana_mask', 'cyber_mask', 'gas_mask', 'oni_mask']) : 'none');
     next.accessories.facewearColor = pickOrKeep(locks, 'accessories', 'facewearColor', current.accessories.facewearColor, palette.colors.bottomPrimary);
 
     next.accessories.earrings = pickOrKeep(locks, 'accessories', 'earrings', current.accessories.earrings, rng.pick(genderPool.earrings) as EarringId);

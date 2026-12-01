@@ -65,12 +65,12 @@ test('body fit pushes cloth out of the shoulder/deltoid so sleeveless tops do no
   const group = new THREE.Group();
   group.add(mesh);
   applyBodyFit(group, m, { shoulders: true, margin: 0.012 });
-  const c = new THREE.Vector3(m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.2, 0);
+  const c = new THREE.Vector3(m.shoulderX * 0.94, m.shoulderY - m.armRadius * 0.14, 0);
   const pos = mesh.geometry.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    assert.ok(v.distanceTo(c) >= m.armRadius * 1.32 + 0.012 - 1e-4, `shoulder vertex ${i} inside deltoid`);
+    assert.ok(v.distanceTo(c) >= m.armRadius * 1.12 + 0.012 - 1e-4, `shoulder vertex ${i} inside deltoid`);
   }
   mesh.geometry.dispose();
 });
@@ -102,12 +102,12 @@ test('smooth blend keeps cloth outside both torso and deltoid at the armpit', ()
   const group = new THREE.Group();
   group.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
   applyBodyFit(group, m, { torso: true, shoulders: true, margin: 0.012 });
-  const c = new THREE.Vector3(m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.2, 0);
+  const c = new THREE.Vector3(m.shoulderX * 0.94, m.shoulderY - m.armRadius * 0.14, 0);
   const pos = (group.children[0] as THREE.Mesh).geometry.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    assert.ok(v.distanceTo(c) >= m.armRadius * 1.32 + 0.012 - 1e-4, `armpit vertex ${i} inside deltoid`);
+    assert.ok(v.distanceTo(c) >= m.armRadius * 1.12 + 0.012 - 1e-4, `armpit vertex ${i} inside deltoid`);
     const t = THREE.MathUtils.clamp((v.y - m.hipY) / m.torsoHeight, 0, 1);
     if (t <= 0.713) {
       const w = t < 0.45

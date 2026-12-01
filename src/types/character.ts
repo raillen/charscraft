@@ -188,14 +188,53 @@ export interface FabricDecal {
   mirrorX: boolean;
 }
 
-export type HeadwearId = 'none' | 'cap' | 'beanie' | 'fedora' | 'wizard_hat' | 'helmet' | 'crown' | 'headband' | 'beret';
-export type EyewearId = 'none' | 'round_glasses' | 'square_glasses' | 'sunglasses' | 'visor' | 'goggles' | 'monocle';
-export type NeckwearId = 'none' | 'scarf' | 'necklace' | 'tie' | 'choker' | 'bandana';
-export type BackAccessoryId = 'none' | 'backpack' | 'cape' | 'satchel' | 'quiver' | 'jetpack' | 'wings_mini';
-export type HandAccessoryId = 'none' | 'gloves' | 'fingerless' | 'watch' | 'bracelets';
-export type FacewearId = 'none' | 'mask_surgical' | 'bandana_mask' | 'cyber_mask';
-export type EarringId = 'none' | 'studs' | 'hoops' | 'drops';
-export type BeltStyleId = 'none' | 'classic' | 'utility' | 'sash';
+export type HeadwearId =
+  | 'none'
+  | 'cap'
+  | 'beanie'
+  | 'fedora'
+  | 'cowboy_hat'
+  | 'bucket_hat'
+  | 'wizard_hat'
+  | 'helmet'
+  | 'crown'
+  | 'headband'
+  | 'beret'
+  | 'headphones';
+export type EyewearId =
+  | 'none'
+  | 'round_glasses'
+  | 'square_glasses'
+  | 'sunglasses'
+  | 'aviators'
+  | 'visor'
+  | 'goggles'
+  | 'monocle'
+  | 'eyepatch';
+export type NeckwearId =
+  | 'none'
+  | 'scarf'
+  | 'necklace'
+  | 'tie'
+  | 'bowtie'
+  | 'choker'
+  | 'bandana'
+  | 'chain_gold'
+  | 'collar_spikes';
+export type BackAccessoryId =
+  | 'none'
+  | 'backpack'
+  | 'cape'
+  | 'satchel'
+  | 'quiver'
+  | 'katana'
+  | 'jetpack'
+  | 'wings_mini'
+  | 'demon_wings';
+export type HandAccessoryId = 'none' | 'gloves' | 'fingerless' | 'watch' | 'bracelets' | 'bracers';
+export type FacewearId = 'none' | 'mask_surgical' | 'bandana_mask' | 'cyber_mask' | 'gas_mask' | 'oni_mask';
+export type EarringId = 'none' | 'studs' | 'hoops' | 'drops' | 'ear_cuff' | 'feather_earrings';
+export type BeltStyleId = 'none' | 'classic' | 'utility' | 'sash' | 'chain_belt' | 'holster_belt';
 
 export type ShaderId =
   | 'standard'

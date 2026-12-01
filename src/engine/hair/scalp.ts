@@ -66,6 +66,7 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         coverElevation: 0.28,
       };
     case 'fedora':
+    case 'cowboy_hat':
       return {
         crownScale: 0.95,
         suppressTopLocks: true,
@@ -74,6 +75,16 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         suppressBangs: false,
         bangsTuck: 0.38,
         coverElevation: 0.38,
+      };
+    case 'bucket_hat':
+      return {
+        crownScale: 0.94,
+        suppressTopLocks: true,
+        suppressAllHair: false,
+        afroScale: 0.84,
+        suppressBangs: false,
+        bangsTuck: 0.56,
+        coverElevation: 0.3,
       };
     case 'wizard_hat':
       return {
@@ -106,6 +117,7 @@ export function getHeadwearHairFit(headwear: HeadwearId): HeadwearHairFit {
         coverElevation: null,
       };
     case 'headband':
+    case 'headphones':
       return {
         crownScale: 1.0,
         suppressTopLocks: false,

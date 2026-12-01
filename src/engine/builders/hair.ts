@@ -3,6 +3,7 @@ import { ModuleBuildContext } from './context';
 import { buildModularHairGroup } from '../hair/hairstyles';
 import { captureSecondaryMotion } from '../secondaryMotion';
 import { applyHairClearance } from '../hair/clearance';
+import { applyHairNormalTransfer } from '../hair/normalTransfer';
 import { HeadSurfaceParams } from '../anatomy/faceSurface';
 export function buildHair(ctx: ModuleBuildContext): void {
   const { config, wireframe } = ctx;
@@ -36,6 +37,10 @@ export function buildHair(ctx: ModuleBuildContext): void {
         topFit: config.top.fit,
         back: config.accessories.back,
         headwear: config.accessories.headwear,
+      });
+      applyHairNormalTransfer(hairGroup, {
+        surfaceParams,
+        faceWidth: surfaceParams.head.faceWidth * (config.body.gender === 'feminine' ? 0.96 : 1.0),
       });
     }
     const dynamicMeshes: THREE.Mesh[] = [];

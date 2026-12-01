@@ -59,15 +59,27 @@ test('mask top edge drops below the nose when glasses are worn', () => {
 test('a closed helmet hides every eyewear layer and keeps its own visor', () => {
   assert.equal(areEyewearVisible('helmet'), false);
   assert.equal(helmetHasBuiltInVisor('helmet'), true);
-  for (const headwear of ['none', 'cap', 'beanie', 'fedora', 'crown', 'headband', 'beret'] as const) {
+  for (const headwear of [
+    'none',
+    'cap',
+    'beanie',
+    'fedora',
+    'cowboy_hat',
+    'bucket_hat',
+    'headphones',
+    'crown',
+    'headband',
+    'beret',
+  ] as const) {
     assert.equal(areEyewearVisible(headwear), true, headwear);
     assert.equal(helmetHasBuiltInVisor(headwear), false, headwear);
   }
 });
 
-test('helmets hide earrings while open headwear keeps them visible', () => {
+test('helmets and headphones hide earrings while open headwear keeps them visible', () => {
   assert.equal(areEarringsVisible('helmet'), false);
-  for (const headwear of ['none', 'cap', 'beanie', 'fedora', 'crown', 'headband'] as const) {
+  assert.equal(areEarringsVisible('headphones'), false);
+  for (const headwear of ['none', 'cap', 'beanie', 'fedora', 'cowboy_hat', 'bucket_hat', 'crown', 'headband'] as const) {
     assert.equal(areEarringsVisible(headwear), true, headwear);
   }
 });

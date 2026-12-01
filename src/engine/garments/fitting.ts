@@ -80,6 +80,9 @@ export function resolveSleeveEndY(config: CharacterConfig, metrics: BodyMetrics)
 
 /** Skirt or unified one-piece dress length below hipY in metres. */
 export function resolveSkirtLength(config: CharacterConfig, metrics: BodyMetrics): number {
+  if (config.top.style === 'overall_top') {
+    return 0;
+  }
   if (config.top.style === 'dress_long') {
     return (metrics.thighLen + metrics.shinLen * 0.72) * THREE.MathUtils.clamp(config.bottom.length, 0.55, 1.0);
   }
@@ -110,6 +113,10 @@ export function resolveBottomLegCutoff(
   config: CharacterConfig,
   metrics: BodyMetrics
 ): number | null {
+  if (config.top.style === 'overall_top') {
+    const shinFraction = Math.min(0.97, 0.92 * config.bottom.length);
+    return metrics.hipY - metrics.thighLen - metrics.shinLen * shinFraction;
+  }
   const skirtHem = resolveSkirtHemY(config, metrics);
   if (skirtHem !== null) return skirtHem;
   if (config.bottom.style === 'shorts') {
@@ -143,39 +150,127 @@ export function openFrontTorso(
 ): THREE.BufferGeometry {
   if (!geometry.index) return geometry;
   const index = geometry.index;
-  const position = geometry.attributes.position;
+  const position = geometry.attributes.position as THREE.BufferAttribute | undefined;
   if (!position) return geometry;
+  const normalAttr = geometry.attributes.normal as THREE.BufferAttribute | undefined;
+  const uvAttr = geometry.attributes.uv as THREE.BufferAttribute | undefined;
 
-  const hemY = params.hemY ?? 0.012;
-  const neckY = params.neckY ?? params.height * 0.94;
+  const hemY = params.hemY ?? -0.02;
+  const neckY = params.neckY ?? params.height * 0.96;
   const span = Math.max(0.001, neckY - hemY);
-  const kept: number[] = [];
 
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i);
-    const b = index.getX(i + 1);
-    const c = index.getX(i + 2);
-    const cx = (position.getX(a) + position.getX(b) + position.getX(c)) / 3;
-    const cy = (position.getY(a) + position.getY(b) + position.getY(c)) / 3;
-    const cz = (position.getZ(a) + position.getZ(b) + position.getZ(c)) / 3;
+  const halfWidthAt = (y: number): number => {
+    const normalizedY = THREE.MathUtils.clamp((y - hemY) / span, 0, 1);
+    return params.chestW * params.openingScale * (0.78 + 0.36 * normalizedY);
+  };
 
-    const normalizedY = THREE.MathUtils.clamp((cy - hemY) / span, 0, 1);
-    const openingHalfWidth = params.chestW * params.openingScale * (0.72 + 0.55 * normalizedY);
-    const insideOpening =
-      cz > 0.01 && cy > hemY && cy < neckY && Math.abs(cx) < openingHalfWidth;
-
-    if (!insideOpening) {
-      kept.push(a, b, c);
-    }
+  interface ClipVert {
+    x: number; y: number; z: number;
+    nx: number; ny: number; nz: number;
+    u: number; v: number;
   }
 
-  if (kept.length === 0) return geometry;
+  const readVert = (idx: number): ClipVert => ({
+    x: position.getX(idx),
+    y: position.getY(idx),
+    z: position.getZ(idx),
+    nx: normalAttr ? normalAttr.getX(idx) : 0,
+    ny: normalAttr ? normalAttr.getY(idx) : 0,
+    nz: normalAttr ? normalAttr.getZ(idx) : 1,
+    u: uvAttr ? uvAttr.getX(idx) : 0,
+    v: uvAttr ? uvAttr.getY(idx) : 0,
+  });
 
-  const filtered = geometry.clone();
-  filtered.setIndex(kept);
-  filtered.computeBoundingSphere();
-  filtered.computeBoundingBox();
-  return filtered;
+  const lerpVert = (a: ClipVert, b: ClipVert, t: number): ClipVert => {
+    const nx = a.nx + (b.nx - a.nx) * t;
+    const ny = a.ny + (b.ny - a.ny) * t;
+    const nz = a.nz + (b.nz - a.nz) * t;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    return {
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      z: a.z + (b.z - a.z) * t,
+      nx: nx / nLen,
+      ny: ny / nLen,
+      nz: nz / nLen,
+      u: a.u + (b.u - a.u) * t,
+      v: a.v + (b.v - a.v) * t,
+    };
+  };
+
+  // Clip a polygon against the half-space evalSigned(v) >= 0 (Sutherland-Hodgman)
+  const clipPoly = (poly: ClipVert[], evalSigned: (v: ClipVert) => number): ClipVert[] => {
+    if (poly.length === 0) return [];
+    const out: ClipVert[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const curr = poly[i];
+      const next = poly[(i + 1) % poly.length];
+      const dCurr = evalSigned(curr);
+      const dNext = evalSigned(next);
+      const currIn = dCurr >= 0;
+      const nextIn = dNext >= 0;
+      if (currIn) out.push(curr);
+      if (currIn !== nextIn) {
+        const denom = dCurr - dNext;
+        const t = Math.abs(denom) > 1e-7 ? THREE.MathUtils.clamp(dCurr / denom, 0, 1) : 0.5;
+        out.push(lerpVert(curr, next, t));
+      }
+    }
+    return out;
+  };
+
+  const outPos: number[] = [];
+  const outNorm: number[] = [];
+  const outUv: number[] = [];
+  const outIdx: number[] = [];
+
+  const pushTri = (v0: ClipVert, v1: ClipVert, v2: ClipVert) => {
+    const base = outPos.length / 3;
+    for (const v of [v0, v1, v2]) {
+      outPos.push(v.x, v.y, v.z);
+      if (normalAttr) outNorm.push(v.nx, v.ny, v.nz);
+      if (uvAttr) outUv.push(v.u, v.v);
+    }
+    outIdx.push(base, base + 1, base + 2);
+  };
+
+  const emitPoly = (poly: ClipVert[]) => {
+    for (let k = 1; k + 1 < poly.length; k++) {
+      pushTri(poly[0], poly[k], poly[k + 1]);
+    }
+  };
+
+  for (let i = 0; i < index.count; i += 3) {
+    const va = readVert(index.getX(i));
+    const vb = readVert(index.getX(i + 1));
+    const vc = readVert(index.getX(i + 2));
+    const cz = (va.z + vb.z + vc.z) / 3;
+    const cy = (va.y + vb.y + vc.y) / 3;
+
+    // Back faces and areas above neck/below hem stay untouched
+    if (cz <= 0.01 || cy <= hemY || cy >= neckY) {
+      pushTri(va, vb, vc);
+      continue;
+    }
+
+    const tri = [va, vb, vc];
+    const rightPoly = clipPoly(tri, (v) => v.x - halfWidthAt(v.y));
+    const leftPoly = clipPoly(tri, (v) => -v.x - halfWidthAt(v.y));
+    if (rightPoly.length >= 3) emitPoly(rightPoly);
+    if (leftPoly.length >= 3) emitPoly(leftPoly);
+  }
+
+  if (outIdx.length === 0) return geometry;
+
+  const clipped = new THREE.BufferGeometry();
+  clipped.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+  if (normalAttr) clipped.setAttribute('normal', new THREE.Float32BufferAttribute(outNorm, 3));
+  if (uvAttr) clipped.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2));
+  clipped.setIndex(outIdx);
+  if (!normalAttr) clipped.computeVertexNormals();
+  clipped.computeBoundingSphere();
+  clipped.computeBoundingBox();
+  return clipped;
 }
 
 /**

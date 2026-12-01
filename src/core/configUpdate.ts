@@ -108,13 +108,13 @@ function resolveShaderParams(config: CharacterConfig, shader: ShaderId): ShaderP
         : config.shader.outlineThickness,
     shadowSteps: isCel ? 3 : isPixelArt ? 4 : shader === 'toon' ? Math.max(3, config.shader.shadowSteps) : config.shader.shadowSteps,
     ps1VertexSnap: isRetroPs1
-      ? Math.max(0.52, config.shader.ps1VertexSnap)
+      ? Math.max(0.62, config.shader.ps1VertexSnap)
       : config.shader.ps1VertexSnap,
     ps1AffineWarp: isRetroPs1
-      ? Math.max(0.42, config.shader.ps1AffineWarp)
+      ? Math.max(0.84, config.shader.ps1AffineWarp)
       : config.shader.ps1AffineWarp,
     dithering: isRetroPs1
-      ? Math.max(0.55, config.shader.dithering)
+      ? Math.max(0.85, config.shader.dithering)
       : isPixelArt
         ? Math.max(0.45, config.shader.dithering)
         : 0,

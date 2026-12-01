@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { ColorPalette } from '../../core/catalog';
 import { adaptCharacterToGender } from '../../core/prng';
-import { isOnePieceDress } from '../../engine/garments/layers';
+import { isOnePieceDress, isOnePieceOverall } from '../../engine/garments/layers';
 import {
   ArtStyleId,
   CharacterConfig,
@@ -128,7 +128,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   }, [config.seed]);
 
   const { patch, patchJoint, patchExpression } = useSectionPatches(onUpdateConfig);
-  const onePieceDressActive = isOnePieceDress(config);
+  const onePieceKind: 'dress' | 'overall' | null = isOnePieceDress(config)
+    ? 'dress'
+    : isOnePieceOverall(config)
+    ? 'overall'
+    : null;
 
   const toggleCard = (id: AccordionId) => {
     setOpenCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -331,21 +335,28 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 locks={locks}
                 onToggleLock={onToggleLock}
               />,
-              onePieceDressActive ? 'Vestido (peça única)' : 'Parte superior'
+              onePieceKind === 'dress'
+                ? 'Vestido (peça única)'
+                : onePieceKind === 'overall'
+                ? 'Macacão (peça única)'
+                : 'Parte superior'
             )}
             {card(
               'bottom',
               <BottomSection
                 value={config.bottom}
                 onPatch={(values) => patch('bottom', values)}
-                isOnePieceDressActive={onePieceDressActive}
+                onePieceKind={onePieceKind}
                 onSwitchToSeparateOutfit={() =>
                   onUpdateConfig((prev) => ({
                     ...prev,
                     top: { ...prev.top, style: 'tshirt' },
                     bottom: {
                       ...prev.bottom,
-                      style: prev.bottom.style === 'dress_skirt' ? 'jeans' : prev.bottom.style,
+                      style:
+                        prev.bottom.style === 'dress_skirt' || prev.bottom.style === 'overalls'
+                          ? 'jeans'
+                          : prev.bottom.style,
                     },
                   }))
                 }

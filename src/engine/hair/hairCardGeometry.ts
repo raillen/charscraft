@@ -225,9 +225,10 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
       positions.push(vertex.x, vertex.y, vertex.z);
       uvs.push(u, 1 - t);
 
-      // Subtle edge-darken + root-to-tip depth shade gives cards sculpted separation
-      const edgeShade = 0.88 + (1 - Math.abs(signedU)) * 0.14;
-      const shade = depthShade * edgeShade;
+      // Subtle root AO + edge-darken gives hybrid 1-bit alpha cards seamless continuity with 3D locks
+      const rootAo = THREE.MathUtils.lerp(0.82, 1.0, THREE.MathUtils.smoothstep(t, 0, 0.24));
+      const edgeShade = 0.88 + (1 - Math.abs(signedU)) * 0.15;
+      const shade = depthShade * edgeShade * rootAo;
       colors.push(
         Math.min(1, cTmp.r * shade),
         Math.min(1, cTmp.g * shade),

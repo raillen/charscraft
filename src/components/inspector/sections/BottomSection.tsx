@@ -7,6 +7,7 @@ import { FabricDecalEditor } from './FabricDecalEditor';
 
 interface BottomSectionProps extends SliceSectionProps<BottomClothingParams> {
   isOnePieceDressActive?: boolean;
+  onePieceKind?: 'dress' | 'overall' | null;
   onSwitchToSeparateOutfit?: () => void;
 }
 
@@ -14,13 +15,24 @@ export const BottomSection: React.FC<BottomSectionProps> = ({
   value,
   onPatch,
   isOnePieceDressActive = false,
+  onePieceKind = null,
   onSwitchToSeparateOutfit,
 }) => {
-  if (isOnePieceDressActive) {
+  const activeOnePiece = onePieceKind ?? (isOnePieceDressActive ? 'dress' : null);
+
+  if (activeOnePiece) {
     return (
       <div className="rounded-lg border border-[#E2E8F0] dark:border-[#272D38] bg-[#F8FAFC] dark:bg-[#181C24] p-3 space-y-2.5">
         <p className="text-[11.5px] text-[#475569] dark:text-[#CBD5E1] leading-relaxed">
-          O personagem está usando um <strong className="text-[#0F766E] dark:text-[#5EEAD4]">vestido de peça única</strong>. A saia e o corpete são modelados juntos em <strong>Parte Superior</strong>.
+          {activeOnePiece === 'overall' ? (
+            <>
+              O personagem está usando um <strong className="text-[#0F766E] dark:text-[#5EEAD4]">macacão de peça única</strong>. A jardineira, as alças e a calça são modeladas juntas em <strong>Parte Superior</strong>.
+            </>
+          ) : (
+            <>
+              O personagem está usando um <strong className="text-[#0F766E] dark:text-[#5EEAD4]">vestido de peça única</strong>. A saia e o corpete são modelados juntos em <strong>Parte Superior</strong>.
+            </>
+          )}
         </p>
         {onSwitchToSeparateOutfit && (
           <button

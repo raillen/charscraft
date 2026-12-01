@@ -85,33 +85,14 @@ function meanEdgeLength(geometry: THREE.BufferGeometry): number {
   return count > 0 ? sum / count : 0.02;
 }
 
-export function createTorsoRadialProfile(
-  config: CharacterConfig,
-  m: BodyMetrics
+/**
+ * Builds a radial height-field profile directly from any existing BufferGeometry
+ * (e.g., an already-sculpted torso clothing shell) so pockets, stripes, lapels,
+ * and ribbed hems conform to the EXACT millimeter of the rendered garment.
+ */
+export function createRadialProfileFromGeometry(
+  geometry: THREE.BufferGeometry
 ): TorsoRadialProfile {
-  const key = profileKey(config, m);
-  const cached = profileCache.get(key);
-  if (cached) return cached;
-
-  const geometry = createTorsoGeometry({
-    style: config.artStyle,
-    polyDensity: config.materials.polyDensity,
-    height: m.torsoHeight,
-    chestW: m.chestW,
-    waistW: m.waistW,
-    hipW: m.hipW,
-    depth: m.torsoDepth,
-    neckRadius: m.neckRadius,
-    musculature: config.body.musculature,
-    bodyFat: config.body.bodyFat,
-    torsoShape: config.body.torsoShape,
-    gender: config.body.gender,
-    age: config.body.age,
-    bodyNeckHeight: m.neckHeight,
-    bodyNeckDetail: config.body.neckDefinition,
-    radialSegments: PROFILE_COLS,
-  });
-  geometry.translate(0, m.hipY, 0);
   geometry.computeBoundingBox();
   const box = geometry.boundingBox ?? new THREE.Box3();
   const yMin = box.min.y;
@@ -139,32 +120,38 @@ export function createTorsoRadialProfile(
     seen[index] = 1;
   }
 
-  // Fill empty bins so the interpolation never collapses a garment inward.
-  for (let row = 0; row < PROFILE_ROWS; row++) {
-    for (let col = 0; col < PROFILE_COLS; col++) {
-      const index = row * PROFILE_COLS + col;
-      if (seen[index]) continue;
-      let sum = 0;
-      let count = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const r = row + dr;
-          const c = (col + dc + PROFILE_COLS) % PROFILE_COLS;
-          if (r < 0 || r >= PROFILE_ROWS) continue;
-          const value = radii[r * PROFILE_COLS + c];
-          if (value > 1e-5) {
-            sum += value;
-            count++;
+  // Fill empty bins via multi-pass neighbor averaging so coarse clothing meshes stay smooth.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let row = 0; row < PROFILE_ROWS; row++) {
+      for (let col = 0; col < PROFILE_COLS; col++) {
+        const index = row * PROFILE_COLS + col;
+        if (seen[index]) continue;
+        let sum = 0;
+        let count = 0;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const r = row + dr;
+            const c = (col + dc + PROFILE_COLS) % PROFILE_COLS;
+            if (r < 0 || r >= PROFILE_ROWS) continue;
+            const value = radii[r * PROFILE_COLS + c];
+            if (value > 1e-5) {
+              sum += value;
+              count++;
+            }
           }
         }
+        if (count > 0) {
+          radii[index] = sum / count;
+          seen[index] = 1;
+        }
       }
-      radii[index] = count > 0 ? sum / count : 0.14;
     }
   }
+  for (let i = 0; i < radii.length; i++) {
+    if (radii[i] <= 1e-5) radii[i] = 0.14;
+  }
 
-  geometry.dispose();
-
-  const profile: TorsoRadialProfile = {
+  return {
     yMin,
     yMax,
     rows: PROFILE_ROWS,
@@ -189,6 +176,37 @@ export function createTorsoRadialProfile(
       return a * (1 - rowT) + b * rowT;
     },
   };
+}
+
+export function createTorsoRadialProfile(
+  config: CharacterConfig,
+  m: BodyMetrics
+): TorsoRadialProfile {
+  const key = profileKey(config, m);
+  const cached = profileCache.get(key);
+  if (cached) return cached;
+
+  const geometry = createTorsoGeometry({
+    style: config.artStyle,
+    polyDensity: config.materials.polyDensity,
+    height: m.torsoHeight,
+    chestW: m.chestW,
+    waistW: m.waistW,
+    hipW: m.hipW,
+    depth: m.torsoDepth,
+    neckRadius: m.neckRadius,
+    musculature: config.body.musculature,
+    bodyFat: config.body.bodyFat,
+    torsoShape: config.body.torsoShape,
+    gender: config.body.gender,
+    age: config.body.age,
+    bodyNeckHeight: m.neckHeight,
+    bodyNeckDetail: config.body.neckDefinition,
+    radialSegments: PROFILE_COLS,
+  });
+  geometry.translate(0, m.hipY, 0);
+  const profile = createRadialProfileFromGeometry(geometry);
+  geometry.dispose();
 
   if (profileCache.size > 12) profileCache.clear();
   profileCache.set(key, profile);
@@ -208,13 +226,28 @@ export function sampleTorsoSurfaceZ(
   margin: number,
   side: 'front' | 'back' = 'front'
 ): number {
-  const approxR = Math.max(0.04, profile.radiusAt(worldY, side === 'front' ? 0 : Math.PI));
-  const clampedX = THREE.MathUtils.clamp(x, -approxR * 0.92, approxR * 0.92);
-  const baseZ = Math.sqrt(Math.max(1e-5, approxR * approxR - clampedX * clampedX)) * (side === 'front' ? 1 : -1);
-  const theta = Math.atan2(clampedX, baseZ);
-  const r = profile.radiusAt(worldY, theta) + margin;
-  const zMag = Math.sqrt(Math.max(0.0004, r * r - clampedX * clampedX));
-  return side === 'front' ? zMag : -zMag;
+  const y = THREE.MathUtils.clamp(worldY, profile.yMin, profile.yMax);
+  // Exact polar search: for front (+Z), theta in [-PI/2, +PI/2] has monotonic X(theta) = sin(theta) * (r(theta) + margin).
+  // For back (-Z), mirror theta' in [-PI/2, +PI/2] via theta = PI - theta' so sin(theta) = sin(theta') and cos(theta) = -cos(theta').
+  const evalX = (t: number): number => {
+    const theta = side === 'front' ? t : Math.PI - t;
+    return Math.sin(theta) * (profile.radiusAt(y, theta) + margin);
+  };
+  const maxRightX = evalX(Math.PI * 0.48);
+  const maxLeftX = evalX(-Math.PI * 0.48);
+  const targetX = THREE.MathUtils.clamp(x, maxLeftX * 0.96, maxRightX * 0.96);
+
+  let lo = -Math.PI * 0.48;
+  let hi = Math.PI * 0.48;
+  for (let iter = 0; iter < 12; iter++) {
+    const mid = (lo + hi) * 0.5;
+    if (evalX(mid) < targetX) lo = mid;
+    else hi = mid;
+  }
+  const bestT = (lo + hi) * 0.5;
+  const bestTheta = side === 'front' ? bestT : Math.PI - bestT;
+  const r = profile.radiusAt(y, bestTheta) + margin;
+  return Math.cos(bestTheta) * r;
 }
 
 /**
@@ -259,14 +292,16 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
 
   const fat = THREE.MathUtils.clamp(opts.config?.body.bodyFat ?? 0.25, 0, 1);
   const musc = THREE.MathUtils.clamp(opts.config?.body.musculature ?? 0.35, 0, 1);
-  const armFatMul = 1.12 + fat * 0.14 + musc * (1 - fat * 0.55) * 0.14;
-  const legFatMul = 1.14 + fat * 0.14 + musc * (1 - fat * 0.55) * 0.08;
+  const definedMusc = musc * (1 - fat * 0.55);
+  // True bare-body radii (effectiveMargin is applied once during SDF projection below!)
+  const armFatMul = 1.02 + fat * 0.12 + definedMusc * 0.14;
+  const legFatMul = 1.05 + fat * 0.12 + definedMusc * 0.08;
 
   if (opts.shoulders) {
     for (const side of [-1, 1] as const) {
       spheres.push({
-        c: new THREE.Vector3(side * m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.18, 0),
-        r: m.armRadius * (1.28 + musc * 0.14 + fat * 0.10) + margin,
+        c: new THREE.Vector3(side * m.shoulderX * 0.94, m.shoulderY - m.armRadius * 0.14, 0),
+        r: m.armRadius * (1.06 + definedMusc * 0.15 + fat * 0.08),
       });
     }
   }
@@ -275,8 +310,8 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
       const shoulder = new THREE.Vector3(side * m.shoulderX, m.shoulderY, 0);
       const elbow = new THREE.Vector3(side * m.shoulderX, m.shoulderY - m.upperArmLen, 0);
       const wrist = new THREE.Vector3(side * m.shoulderX, m.shoulderY - m.upperArmLen - m.forearmLen, 0);
-      capsules.push({ a: shoulder, b: elbow, r: m.armRadius * armFatMul + margin });
-      capsules.push({ a: elbow, b: wrist, r: m.armRadius * (0.92 + fat * 0.08) + margin });
+      capsules.push({ a: shoulder, b: elbow, r: m.armRadius * armFatMul });
+      capsules.push({ a: elbow, b: wrist, r: m.armRadius * (0.86 + fat * 0.08) });
     }
   }
   if (opts.legs) {
@@ -284,8 +319,8 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
       const hip = new THREE.Vector3(side * m.hipOffsetX, m.hipY - m.legRadius * 0.58, 0);
       const knee = new THREE.Vector3(side * m.hipOffsetX, m.hipY - 0.01 - m.thighLen, 0);
       const ankle = new THREE.Vector3(side * m.hipOffsetX, m.hipY - 0.01 - m.thighLen - m.shinLen, 0);
-      capsules.push({ a: hip, b: knee, r: m.legRadius * legFatMul + margin });
-      capsules.push({ a: knee, b: ankle, r: m.legRadius * (0.94 + fat * 0.08) + margin });
+      capsules.push({ a: hip, b: knee, r: m.legRadius * legFatMul });
+      capsules.push({ a: knee, b: ankle, r: m.legRadius * (0.88 + fat * 0.08) });
     }
   }
 
@@ -318,7 +353,7 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
   // Primitives blended with a polynomial smooth-min so the offset surface is C1
   // across the armpit / shoulder / neck junctions instead of creasing.
   const BIG = 1e3;
-  const blend = m.armRadius * 0.6;
+  const blend = m.armRadius * 0.36;
   const smin = (a: number, b: number): number => {
     const h = THREE.MathUtils.clamp(0.5 + (0.5 * (b - a)) / blend, 0, 1);
     return b * (1 - h) + a * h - blend * h * (1 - h);

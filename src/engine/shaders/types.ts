@@ -24,6 +24,9 @@ export interface SceneLightState {
   fillSkyColor: THREE.Color;
   fillGroundColor: THREE.Color;
   rimColor: THREE.Color;
+  fogColor: THREE.Color;
+  fogNear: number;
+  fogFar: number;
   keyIntensity: number;
   ambientIntensity: number;
 }
@@ -34,6 +37,9 @@ export const DEFAULT_SCENE_LIGHT_STATE: SceneLightState = {
   fillSkyColor: new THREE.Color(0xdce8ff),
   fillGroundColor: new THREE.Color(0x7c746b),
   rimColor: new THREE.Color(0xc2dcff),
+  fogColor: new THREE.Color(0xeef1f5),
+  fogNear: 4.5,
+  fogFar: 13.0,
   keyIntensity: 1.55,
   ambientIntensity: 0.72,
 };

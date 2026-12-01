@@ -18,51 +18,74 @@ function drawPointedMask(
 ): void {
   const tips = variant === 'crown'
     ? [
-        { x: 0.16, y: 0.8, w: 0.12 },
-        { x: 0.38, y: 0.94, w: 0.14 },
-        { x: 0.62, y: 0.97, w: 0.14 },
-        { x: 0.85, y: 0.82, w: 0.12 },
+        { x: 0.14, y: 0.78, w: 0.11 },
+        { x: 0.34, y: 0.93, w: 0.13 },
+        { x: 0.54, y: 0.98, w: 0.13 },
+        { x: 0.74, y: 0.9, w: 0.12 },
+        { x: 0.89, y: 0.76, w: 0.1 },
       ]
     : variant === 'curl'
       ? [
-          { x: 0.2, y: 0.78, w: 0.13 },
-          { x: 0.42, y: 0.96, w: 0.14 },
-          { x: 0.63, y: 0.94, w: 0.14 },
-          { x: 0.82, y: 0.76, w: 0.12 },
+          { x: 0.18, y: 0.76, w: 0.12 },
+          { x: 0.38, y: 0.95, w: 0.13 },
+          { x: 0.58, y: 0.98, w: 0.13 },
+          { x: 0.78, y: 0.88, w: 0.12 },
+          { x: 0.89, y: 0.72, w: 0.1 },
         ]
       : [
-          { x: 0.22, y: 0.78, w: 0.12 },
-          { x: 0.44, y: 0.98, w: 0.14 },
-          { x: 0.66, y: 0.9, w: 0.13 },
-          { x: 0.83, y: 0.76, w: 0.11 },
+          { x: 0.16, y: 0.74, w: 0.11 },
+          { x: 0.36, y: 0.92, w: 0.13 },
+          { x: 0.55, y: 0.99, w: 0.14 },
+          { x: 0.74, y: 0.9, w: 0.12 },
+          { x: 0.88, y: 0.72, w: 0.1 },
         ];
 
-  const rootLeft = variant === 'crown' ? 0.01 : 0.04;
-  const rootRight = variant === 'crown' ? 0.99 : 0.96;
-  const splitY = variant === 'crown' ? 0.68 : 0.66;
+  const rootLeft = variant === 'crown' ? 0.02 : 0.06;
+  const rootRight = variant === 'crown' ? 0.98 : 0.94;
+  const splitY = variant === 'crown' ? 0.56 : 0.52;
 
   ctx.beginPath();
-  ctx.moveTo(s * rootLeft, s * 0.03);
-  ctx.quadraticCurveTo(s * 0.5, 0, s * rootRight, s * 0.03);
-  ctx.quadraticCurveTo(s * (rootRight + 0.01), s * 0.42, s * Math.min(0.98, tips[tips.length - 1].x + 0.09), s * splitY);
+  ctx.moveTo(s * rootLeft, s * 0.01);
+  ctx.quadraticCurveTo(s * 0.5, 0, s * rootRight, s * 0.01);
+  ctx.quadraticCurveTo(
+    s * (rootRight + 0.01),
+    s * 0.32,
+    s * Math.min(0.97, tips[tips.length - 1].x + 0.07),
+    s * splitY
+  );
 
   for (let i = tips.length - 1; i >= 0; i--) {
     const tip = tips[i];
-    const rightEdge = Math.min(0.98, tip.x + tip.w * 0.55);
-    const leftEdge = Math.max(0.02, tip.x - tip.w * 0.55);
-    const curlShift = variant === 'curl' ? (i % 2 === 0 ? 0.035 : -0.035) : 0;
-    ctx.quadraticCurveTo(s * (rightEdge + curlShift), s * (splitY + (tip.y - splitY) * 0.55), s * tip.x, s * tip.y);
+    const rightEdge = Math.min(0.97, tip.x + tip.w * 0.52);
+    const leftEdge = Math.max(0.03, tip.x - tip.w * 0.52);
+    const curlShift = variant === 'curl' ? (i % 2 === 0 ? 0.032 : -0.032) : 0;
+    ctx.quadraticCurveTo(
+      s * (rightEdge + curlShift),
+      s * (splitY + (tip.y - splitY) * 0.58),
+      s * tip.x,
+      s * tip.y
+    );
     if (i > 0) {
       const prev = tips[i - 1];
       const valleyX = (tip.x + prev.x) * 0.5;
-      const valleyY = splitY + (i % 2 === 0 ? 0.05 : 0.02);
-      ctx.quadraticCurveTo(s * (leftEdge - curlShift), s * (splitY + (tip.y - splitY) * 0.5), s * valleyX, s * valleyY);
+      const valleyY = splitY + (i % 2 === 0 ? 0.04 : 0.01);
+      ctx.quadraticCurveTo(
+        s * (leftEdge - curlShift),
+        s * (splitY + (tip.y - splitY) * 0.52),
+        s * valleyX,
+        s * valleyY
+      );
     } else {
-      ctx.quadraticCurveTo(s * (leftEdge - curlShift), s * (splitY + (tip.y - splitY) * 0.5), s * Math.max(0.02, tip.x - 0.09), s * splitY);
+      ctx.quadraticCurveTo(
+        s * (leftEdge - curlShift),
+        s * (splitY + (tip.y - splitY) * 0.52),
+        s * Math.max(0.03, tip.x - 0.07),
+        s * splitY
+      );
     }
   }
 
-  ctx.quadraticCurveTo(s * Math.max(0.0, rootLeft - 0.01), s * 0.42, s * rootLeft, 0);
+  ctx.quadraticCurveTo(s * Math.max(0.0, rootLeft - 0.01), s * 0.32, s * rootLeft, s * 0.01);
   ctx.closePath();
 }
 
@@ -76,10 +99,9 @@ interface StrandLayerSpec {
 }
 
 /**
- * Procedural alpha hair card painted with a layered strand recipe (reimplemented
- * generic techniques: volumetric mass + 3 strand layers + density-mask alpha +
- * per-strand Hermite width / color ramp / frizz / clumping / tip spread).
- * Root stays at the canvas top (v=1) and tips at the bottom prongs (v=0).
+ * Procedural 1-bit-alpha-ready stylized/PS2 hair card texture:
+ * Solid painted root (v=1) tapering into crisp multi-prong stylized tips (v=0)
+ * with directional painted strand grooves, root AO, and an anisotropic sheen band.
  */
 export function createHairCardTexture(params: {
   texture: HairTextureType;
@@ -90,7 +112,7 @@ export function createHairCardTexture(params: {
 }): THREE.Texture {
   const variant = params.variant ?? 'lock';
   const size = params.artStyle === 'voxel' ? 64 : Math.min(256, params.resolution);
-  const key = JSON.stringify({ ...params, variant });
+  const key = JSON.stringify({ ...params, variant, mode: 'hybrid-1bit-v2' });
   const texture = getOrCreateTexture(`hair-card:${key}`, size, params.filter, true, (ctx, s) => {
     const profile = getHairTextureProfile(params.texture, { waveAmount: 0, curlAmount: 0 });
     const rng = new SeededRandom(hashSeed(`hair-card|${params.texture}|${variant}`));
@@ -100,142 +122,123 @@ export function createHairCardTexture(params: {
     drawPointedMask(ctx, s, variant);
     ctx.clip();
 
-    // Base root→tip gradient (kept subtle so strand layers supply the detail).
+    // Rich root-to-tip stylized painted base matching 3D sculpted hero lock luminance
     const base = ctx.createLinearGradient(0, 0, 0, s);
-    base.addColorStop(0, '#6e655d');
-    base.addColorStop(0.2, '#b3aaa0');
-    base.addColorStop(0.42, '#e6e0d8');
-    base.addColorStop(0.7, '#cbc3b9');
-    base.addColorStop(1, '#e9e4dd');
+    base.addColorStop(0, '#968e86');
+    base.addColorStop(0.22, '#ddd7d0');
+    base.addColorStop(0.5, '#f6f2ec');
+    base.addColorStop(0.8, '#e8e2da');
+    base.addColorStop(1, '#f4efe8');
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, s, s);
 
-    // A1 — volumetric mass: broad blurred clumps give the card soft body.
-    ctx.save();
-    ctx.filter = `blur(${Math.max(1, s * 0.01)}px)`;
+    // Broad sculpted clump shadow valleys so cards read with stylized volume
     ctx.lineCap = 'round';
     for (let c = 0; c < profile.clumpCount; c++) {
-      const cx = s * (0.5 + ((c + 0.5) / profile.clumpCount - 0.5) * 0.8);
+      const cx = s * (0.18 + ((c + 0.5) / profile.clumpCount) * 0.64);
       ctx.beginPath();
-      ctx.moveTo(cx + rng.range(-s * 0.04, s * 0.04), -s * 0.02);
-      ctx.quadraticCurveTo(cx + rng.range(-s * 0.06, s * 0.06), s * 0.5, cx + rng.range(-s * 0.05, s * 0.05), s * 0.9);
-      ctx.strokeStyle = 'rgba(120,108,98,0.22)';
-      ctx.lineWidth = s * 0.09;
+      ctx.moveTo(cx + rng.range(-s * 0.025, s * 0.025), 0);
+      ctx.quadraticCurveTo(
+        cx + rng.range(-s * 0.04, s * 0.04),
+        s * 0.48,
+        cx + rng.range(-s * 0.03, s * 0.03),
+        s * 0.94
+      );
+      ctx.strokeStyle = 'rgba(84,74,66,0.18)';
+      ctx.lineWidth = s * 0.048;
       ctx.stroke();
     }
-    ctx.restore();
 
-    // Curved anisotropic sheen band (stronger for sleek textures).
-    const sheen = ctx.createRadialGradient(s * 0.5, s * 0.36, s * 0.04, s * 0.5, s * 0.38, s * 0.42);
-    sheen.addColorStop(0, `rgba(255,255,255,${0.16 + profile.sheen * 0.3})`);
-    sheen.addColorStop(0.55, 'rgba(255,255,255,0.08)');
+    // Subtle painted sheen lift (dynamic shader handles the primary angel-ring highlight)
+    const sheen = ctx.createLinearGradient(0, s * 0.18, 0, s * 0.48);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.45, `rgba(255,255,255,${0.09 + profile.sheen * 0.12})`);
     sheen.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, s, s);
 
-    // A3 — density accumulation canvas (blurred later, used as an alpha mask).
-    const densityCanvas = document.createElement('canvas');
-    densityCanvas.width = s;
-    densityCanvas.height = s;
-    const dctx = densityCanvas.getContext('2d')!;
-
-    const waveFreq = params.texture === 'coily' ? 5.0 : params.texture === 'curly' ? 3.8 : params.texture === 'wavy' ? 2.4 : 1.0;
-    const waveAmp = params.texture === 'coily' ? 0.02 : params.texture === 'curly' ? 0.026 : params.texture === 'wavy' ? 0.016 : 0.004;
+    // Painted strand detail layers (kept crisp for 1-bit alphaTest & retro filtering)
+    const waveFreq = params.texture === 'coily' ? 4.6 : params.texture === 'curly' ? 3.4 : params.texture === 'wavy' ? 2.2 : 1.0;
+    const waveAmp = params.texture === 'coily' ? 0.018 : params.texture === 'curly' ? 0.022 : params.texture === 'wavy' ? 0.014 : 0.003;
 
     const layers: StrandLayerSpec[] = [
-      { count: 30, opacity: profile.primaryOpacity, widthMul: 1.0, triangular: true, ampMul: 1.0, highlights: true },
-      { count: 24, opacity: profile.secondaryOpacity, widthMul: 0.6, triangular: false, ampMul: 1.05, highlights: false },
-      { count: 16, opacity: profile.flyawayOpacity, widthMul: 0.42, triangular: false, ampMul: 1.5, highlights: false },
+      { count: 26, opacity: profile.primaryOpacity, widthMul: 1.15, triangular: true, ampMul: 1.0, highlights: true },
+      { count: 18, opacity: profile.secondaryOpacity, widthMul: 0.68, triangular: false, ampMul: 1.08, highlights: false },
     ];
 
-    const SEG = 12;
+    const SEG = 10;
     for (const layer of layers) {
       for (let i = 0; i < layer.count; i++) {
         const u = layer.triangular ? (rng.next() + rng.next()) * 0.5 : rng.next();
-        const rootX = s * (0.5 + (u - 0.5) * 0.92);
+        const rootX = s * (0.5 + (u - 0.5) * 0.86);
         const clumpIdx = Math.min(profile.clumpCount - 1, Math.floor(u * profile.clumpCount));
-        const clumpX = s * (0.5 + ((clumpIdx + 0.5) / profile.clumpCount - 0.5) * 0.8);
+        const clumpX = s * (0.5 + ((clumpIdx + 0.5) / profile.clumpCount - 0.5) * 0.76);
         const phase = rng.range(0, Math.PI * 2);
         const offset = rng.next();
-        const amp = s * waveAmp * layer.ampMul * rng.range(0.78, 1.24);
+        const amp = s * waveAmp * layer.ampMul * rng.range(0.8, 1.2);
         const tipDir = rng.range(-1, 1);
-        const lenFrac = 1 - rng.next() * profile.lengthVariation;
+        const lenFrac = 1 - rng.next() * profile.lengthVariation * 0.85;
         const widthVar = 1 + rng.range(-profile.widthVariation, profile.widthVariation);
-        const baseW = s * 0.011 * layer.widthMul * widthVar;
+        const baseW = s * 0.013 * layer.widthMul * widthVar;
         const colorShift = rng.range(-profile.colorVariation, profile.colorVariation);
-        const isHighlight = layer.highlights && rng.next() < profile.highlightProbability;
+        const isHighlight = layer.highlights && rng.next() < Math.max(0.22, profile.highlightProbability);
 
-        // Centerline + half-width samples (A5).
         const cx: number[] = [];
         const hw: number[] = [];
-        const alpha: number[] = [];
         for (let j = 0; j <= SEG; j++) {
           const t = j / SEG;
-          const clumpPull = (clumpX - rootX) * profile.clump * smoothstep(0, 0.5, t) * 0.5;
+          const clumpPull = (clumpX - rootX) * profile.clump * smoothstep(0, 0.5, t) * 0.45;
           const wave = Math.sin(t * Math.PI * waveFreq + phase) * amp * Math.sin(t * Math.PI);
-          const wave2 = Math.sin(t * Math.PI * waveFreq * 1.71 + phase * 1.71) * amp * 0.3;
-          const frizz = frizzNoise(t, phase, offset) * s * profile.frizz * 0.02;
-          const spread = tipDir * s * profile.tipSpread * 0.1 * smoothstep(0.62, 1, t);
-          cx.push(rootX + clumpPull + wave + wave2 + frizz + spread);
-          const rootProfile = 1 - 0.18 * smoothstep(0, 0.2, t);
-          const tipProfile = 1 - 0.93 * smoothstep(0.58, 1, t);
-          hw.push(Math.max(0.4, baseW * hermiteWidth(t, profile.rootWidthPct, profile.middleWidthPct, profile.tipWidthPct) * rootProfile * tipProfile));
-          alpha.push((layer.opacity / 255) * (1 - 0.52 * smoothstep(0.76, 1, t)));
+          const frizz = frizzNoise(t, phase, offset) * s * profile.frizz * 0.015;
+          const spread = tipDir * s * profile.tipSpread * 0.08 * smoothstep(0.65, 1, t);
+          cx.push(rootX + clumpPull + wave + frizz + spread);
+          const tipProfile = 1 - 0.92 * smoothstep(0.54, 1, t);
+          hw.push(
+            Math.max(
+              0.5,
+              baseW * hermiteWidth(t, profile.rootWidthPct, profile.middleWidthPct, profile.tipWidthPct) * tipProfile
+            )
+          );
         }
 
-        // Color ramp root→mid→tip with per-strand shift / probabilistic highlight.
         const grad = ctx.createLinearGradient(0, 0, 0, s * lenFrac);
-        const shift = Math.round(colorShift * 60);
-        const rootC = isHighlight ? 235 : 96 + shift;
-        const midC = isHighlight ? 250 : 150 + shift;
-        const tipC = isHighlight ? 255 : 196 + shift;
-        grad.addColorStop(0, `rgb(${rootC},${rootC - 8},${rootC - 16})`);
-        grad.addColorStop(0.45, `rgb(${midC},${midC - 6},${midC - 12})`);
-        grad.addColorStop(1, `rgb(${tipC},${tipC - 4},${tipC - 10})`);
+        const shift = Math.round(colorShift * 55);
+        const rootC = isHighlight ? 236 : 92 + shift;
+        const midC = isHighlight ? 252 : 162 + shift;
+        const tipC = isHighlight ? 255 : 210 + shift;
+        grad.addColorStop(0, `rgb(${rootC},${rootC - 6},${rootC - 12})`);
+        grad.addColorStop(0.45, `rgb(${midC},${midC - 4},${midC - 8})`);
+        grad.addColorStop(1, `rgb(${tipC},${tipC - 3},${tipC - 6})`);
 
-        // Filled tapered ribbon (variable width) on the main canvas.
         ctx.beginPath();
-        for (let j = 0; j <= SEG; j++) ctx.lineTo(cx[j] - hw[j], j === 0 ? 0 : (j / SEG) * s * lenFrac);
+        for (let j = 0; j <= SEG; j++) ctx.lineTo(cx[j] - hw[j], (j / SEG) * s * lenFrac);
         for (let j = SEG; j >= 0; j--) ctx.lineTo(cx[j] + hw[j], (j / SEG) * s * lenFrac);
         ctx.closePath();
-        ctx.globalAlpha = alpha[Math.round(SEG * 0.4)];
+        ctx.globalAlpha = Math.min(0.95, (layer.opacity / 255) * 0.72);
         ctx.fillStyle = grad;
         ctx.fill();
-
-        // Accumulate coverage into the density canvas.
-        dctx.beginPath();
-        for (let j = 0; j <= SEG; j++) dctx.lineTo(cx[j] - hw[j], (j / SEG) * s * lenFrac);
-        for (let j = SEG; j >= 0; j--) dctx.lineTo(cx[j] + hw[j], (j / SEG) * s * lenFrac);
-        dctx.closePath();
-        dctx.globalAlpha = (layer.opacity / 255) * 0.78;
-        dctx.fillStyle = '#ffffff';
-        dctx.fill();
       }
     }
     ctx.globalAlpha = 1;
 
-    // A3 — alpha_final ≈ min(strand, density): blur coverage and mask the card.
-    // Frizzier textures get a wider blur so alpha edges soften (no confetti shards).
-    ctx.save();
-    ctx.filter = `blur(${Math.max(0.5, s * (0.002 + profile.frizz * 0.01))}px)`;
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.drawImage(densityCanvas, 0, 0);
-    ctx.restore();
-    ctx.globalCompositeOperation = 'source-over';
-
-    // Tip-only separation slits between the bottom prongs.
+    // Crisp 1-bit tip separation slits between prongs (no mushy blurred confetti!)
     ctx.globalCompositeOperation = 'destination-out';
-    for (const gxFrac of [0.3, 0.54, 0.74]) {
-      const gx = s * gxFrac;
+    for (const slit of [
+      { x: 0.25, y: 0.58, w: 0.022 },
+      { x: 0.45, y: 0.56, w: 0.024 },
+      { x: 0.65, y: 0.57, w: 0.024 },
+      { x: 0.82, y: 0.6, w: 0.02 },
+    ]) {
+      const gx = s * slit.x;
       ctx.beginPath();
-      ctx.moveTo(gx, s * 0.74);
-      ctx.lineTo(gx - s * 0.018, s * 1.02);
-      ctx.lineTo(gx + s * 0.018, s * 1.02);
+      ctx.moveTo(gx, s * slit.y);
+      ctx.lineTo(gx - s * slit.w, s * 1.02);
+      ctx.lineTo(gx + s * slit.w, s * 1.02);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(0,0,0,0.82)';
+      ctx.fillStyle = 'rgba(0,0,0,1)';
       ctx.fill();
     }
-
+    ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
   });
 

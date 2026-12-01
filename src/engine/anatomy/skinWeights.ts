@@ -197,10 +197,12 @@ export function createContinuousArmGeometry(params: {
     ? shoulderY - upperArmLen * clampedUpperFrac
     : elbowY - forearmLen * forearmFraction;
 
-  const deltoidR = armRadius * (1.08 + definedMusc * 0.22) + pad + fatSoft;
-  const deltGrooveR = armRadius * (isSleeve ? 1.01 : 0.93 + definedMusc * 0.10) + pad + fatSoft * 0.92;
-  const bicepR = armRadius * (0.99 + definedMusc * 0.19) + pad + fatSoft;
-  const elbowR = armRadius * (isSleeve ? 0.90 : 0.81) + pad * 0.92 + fatSoft * 0.65;
+  const deltoidR = isSleeve
+    ? armRadius * (1.05 + definedMusc * 0.16) + pad * 0.84 + fatSoft * 0.85
+    : armRadius * (1.08 + definedMusc * 0.22) + fatSoft;
+  const deltGrooveR = armRadius * (isSleeve ? 1.00 : 0.93 + definedMusc * 0.10) + pad * 0.88 + fatSoft * 0.88;
+  const bicepR = armRadius * (0.98 + definedMusc * 0.17) + pad * 0.92 + fatSoft * 0.94;
+  const elbowR = armRadius * (isSleeve ? 0.90 : 0.81) + pad * 0.90 + fatSoft * 0.65;
   const foreTopR = armRadius * (isSleeve ? 0.87 : 0.85 + definedMusc * 0.08) + pad * 0.86 + fatSoft * 0.65;
   const foreMidR = armRadius * (isSleeve ? 0.82 : 0.74) + pad * 0.78 + fatSoft * 0.50;
   const wristR = armRadius * (isSleeve ? 0.74 : 0.60) + pad * 0.64 + fatSoft * 0.25;

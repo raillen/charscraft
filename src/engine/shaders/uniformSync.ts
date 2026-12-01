@@ -35,12 +35,27 @@ export function updateShaderUniformsOnTree(
         if (u.uOutlineColor) {
           (u.uOutlineColor.value as THREE.Color).set(shader.outlineColor);
         }
+        mat.toneMapped = !isRetroPs1;
         if (lightState) {
           (u.uLightDir.value as THREE.Vector3).copy(lightState.keyDir);
           (u.uKeyColor.value as THREE.Color).copy(lightState.keyColor);
           (u.uFillSkyColor.value as THREE.Color).copy(lightState.fillSkyColor);
           (u.uFillGroundColor.value as THREE.Color).copy(lightState.fillGroundColor);
           (u.uRimColor.value as THREE.Color).copy(lightState.rimColor);
+          if (u.uFogColor) (u.uFogColor.value as THREE.Color).copy(lightState.fogColor);
+          if (u.uFogNear) u.uFogNear.value = lightState.fogNear;
+          if (u.uFogFar) u.uFogFar.value = lightState.fogFar;
+        }
+      } else if (mat.userData.pbrHairUniforms) {
+        const hu = mat.userData.pbrHairUniforms as {
+          uHairLightDir: { value: THREE.Vector3 };
+          uHairKeyColor: { value: THREE.Color };
+          uHairSpecGain: { value: number };
+        };
+        hu.uHairSpecGain.value = shader.specularStrength;
+        if (lightState) {
+          hu.uHairLightDir.value.copy(lightState.keyDir);
+          hu.uHairKeyColor.value.copy(lightState.keyColor);
         }
       }
     }

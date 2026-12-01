@@ -8,7 +8,11 @@ export const CUSTOM_VERTEX_SHADER = /* glsl */ `
   uniform vec3 uKeyColor;
   uniform vec3 uFillSkyColor;
   uniform vec3 uFillGroundColor;
+  uniform vec3 uRimColor;
   uniform float uLightIntensity;
+  uniform float uRoughness;
+  uniform float uMetalness;
+  uniform float uIsHair;
 
   varying vec3 vNormalView;
   varying vec3 vNormalWorld;
@@ -18,6 +22,9 @@ export const CUSTOM_VERTEX_SHADER = /* glsl */ `
   varying float vClipW;
   varying vec3 vWorldPos;
   varying vec3 vVertexLight;
+  varying vec3 vGouraudLight;
+  varying vec3 vGouraudSpec;
+  varying float vFogDepth;
   varying vec3 vVertColor;
 
   void main() {
@@ -37,34 +44,66 @@ export const CUSTOM_VERTEX_SHADER = /* glsl */ `
     vWorldPos = worldPos.xyz;
     vec4 mvPos = viewMatrix * worldPos;
     vViewPos = -mvPos.xyz;
+    vFogDepth = -mvPos.z;
     vNormalView = normalize(normalMatrix * objectNormal);
     vNormalWorld = normalize(mat3(modelMatrix) * objectNormal);
 
-    // Authentic per-vertex Gouraud illumination (Retro PS1 & Retro N64)
+    // Per-vertex Gouraud illumination (exact PropCraft PS1 Half-Lambert + hemisphere + rim + specular)
     vec3 L = normalize(uLightDir);
-    float ndl = max(dot(vNormalWorld, L), 0.0);
-    float hemi = vNormalWorld.y * 0.5 + 0.5;
-    vec3 amb = mix(uFillGroundColor, uFillSkyColor, hemi) * 0.52;
-    vVertexLight = (uKeyColor * (ndl * 0.96 + 0.14) + amb) * uLightIntensity;
+    vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
+    vec3 rimDir = normalize(vec3(-3.2, 2.6, -3.4));
+    float keyDot = max(dot(vNormalWorld, L), 0.0);
+    float keyWrap = 0.24 + 0.76 * keyDot;
+    float rimDot = max(dot(vNormalWorld, rimDir), 0.0);
+    float hemi = clamp(vNormalWorld.y * 0.5 + 0.5, 0.0, 1.0);
+    vec3 hemiColor = mix(uFillGroundColor, uFillSkyColor, hemi);
+
+    vec3 keyContrib = uKeyColor * keyWrap * uLightIntensity * 0.72;
+    vec3 rimContrib = uRimColor * rimDot * 0.38;
+    float diffuseScale = mix(1.0, 0.74, uMetalness);
+    vGouraudLight = (hemiColor * 0.54 + keyContrib + rimContrib) * diffuseScale;
+
+    vec3 halfVec = normalize(L + viewDir);
+    float shininess = mix(6.0, 26.0, clamp(1.0 - uRoughness, 0.0, 1.0));
+    float specPow = pow(max(dot(vNormalWorld, halfVec), 0.0), shininess);
+    float specWeight = mix(0.08, 0.72, uMetalness) * mix(0.25, 1.0, clamp(1.0 - uRoughness, 0.0, 1.0));
+    // Stylized PS1/Vagrant-Story crown hair sheen powered by smooth transferred normals
+    float hairBand = 0.0;
+    if (uIsHair > 0.5) {
+      vec3 upFlow = abs(vNormalWorld.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+      vec3 sideFlow = normalize(cross(upFlow, vNormalWorld));
+      vec3 T = normalize(cross(vNormalWorld, sideFlow));
+      float tDotH = dot(normalize(T + vNormalWorld * 0.12), halfVec);
+      float sinTH = sqrt(max(0.0, 1.0 - tDotH * tDotH));
+      float hairGloss = clamp(1.0 - uRoughness, 0.0, 1.0);
+      hairBand = pow(sinTH, mix(24.0, 54.0, hairGloss))
+        * smoothstep(0.08, 0.55, keyDot) * mix(0.04, 0.11, hairGloss);
+    }
+    vGouraudSpec = vec3(1.0, 0.97, 0.92) * (specPow * specWeight + hairBand) * uLightIntensity;
+
+    // Smooth vertex light for N64 mode
+    vec3 amb = hemiColor * 0.52;
+    vVertexLight = (uKeyColor * (keyDot * 0.96 + 0.14) + amb) * uLightIntensity;
 
     vec4 clipPos = projectionMatrix * mvPos;
 
-    // Authentic Retro PS1 clip-space vertex snapping + subtle integer jitter
-    if (uVertexSnap > 0.001) {
-      float grid = mix(116.0, 34.0, clamp(uVertexSnap, 0.0, 1.0));
-      vec2 ndc = clipPos.xy / max(0.0001, clipPos.w);
-      vec2 snapped = floor(ndc * grid + 0.5) / grid;
+    // Sony PS1 GTE fixed-point screen-space vertex snapping (~320x240 half-NDC ~170x128 at default)
+    if (uVertexSnap > 0.001 && abs(clipPos.w) > 0.0001) {
+      vec2 snapRes = mix(vec2(300.0, 225.0), vec2(96.0, 72.0), clamp(uVertexSnap, 0.0, 1.0));
+      vec2 ndc = clipPos.xy / clipPos.w;
+      ndc = floor(ndc * snapRes + 0.5) / snapRes;
       if (uJitter > 0.001) {
-        float j = sin(uTime * 16.0 + worldPos.x * 31.0 + worldPos.y * 23.0) * (uJitter * 0.0075);
-        snapped += vec2(j, -j * 0.72);
+        float j = sin(uTime * 16.0 + worldPos.x * 31.0 + worldPos.y * 23.0) * (uJitter * 0.006);
+        ndc += vec2(j, -j * 0.72);
       }
-      clipPos.xy = snapped * clipPos.w;
+      clipPos.xy = ndc * clipPos.w;
     }
 
+    // True affine UV pre-multiplication (cancels WebGL perspective-correct interpolation)
+    float safeW = max(clipPos.w, 0.08);
     vUv = uv;
-    vClipW = max(0.001, clipPos.w);
-    // Perspective-uncorrected UV warping for PS1 affine texturing
-    vAffineUv = uv * mix(1.0, vClipW, clamp(uAffineWarp, 0.0, 1.0));
+    vClipW = safeW;
+    vAffineUv = uv * safeW;
 
     gl_Position = clipPos;
   }
@@ -115,6 +154,9 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   uniform float uAffineWarp;
   uniform float uOpacity;
   uniform float uAlphaTest;
+  uniform vec3 uFogColor;
+  uniform float uFogNear;
+  uniform float uFogFar;
 
   varying vec3 vNormalView;
   varying vec3 vNormalWorld;
@@ -124,7 +166,33 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   varying float vClipW;
   varying vec3 vWorldPos;
   varying vec3 vVertexLight;
+  varying vec3 vGouraudLight;
+  varying vec3 vGouraudSpec;
+  varying float vFogDepth;
   varying vec3 vVertColor;
+
+  // Exact Sony PS1 GPU 4x4 ordered dithering matrix (nocash PSX-SPX spec: values in [-4, +3])
+  float getPs1DitherOffset(vec2 fragCoord) {
+    int x = int(mod(floor(fragCoord.x), 4.0));
+    int y = int(mod(floor(fragCoord.y), 4.0));
+    int idx = y * 4 + x;
+    if (idx == 0) return -4.0;
+    if (idx == 1) return 0.0;
+    if (idx == 2) return -3.0;
+    if (idx == 3) return 1.0;
+    if (idx == 4) return 2.0;
+    if (idx == 5) return -2.0;
+    if (idx == 6) return 3.0;
+    if (idx == 7) return -1.0;
+    if (idx == 8) return -3.0;
+    if (idx == 9) return 1.0;
+    if (idx == 10) return -4.0;
+    if (idx == 11) return 0.0;
+    if (idx == 12) return 3.0;
+    if (idx == 13) return -1.0;
+    if (idx == 14) return 2.0;
+    return -2.0;
+  }
 
   float bayer4(vec2 pos) {
     vec2 p = mod(floor(pos), 4.0);
@@ -220,7 +288,7 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     return clamp(col, 0.0, 1.0);
   }
 
-  // Stylized Kajiya-Kay / Angel-Ring anisotropic hair sheen
+  // Stylized Dual-Lobe Kajiya-Kay / Scheuermann Angel-Ring anisotropic hair sheen
   vec3 computeHairSheen(
     vec3 N,
     vec3 H,
@@ -235,27 +303,35 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     vec3 upFlow = abs(N.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec3 sideFlow = normalize(cross(upFlow, N));
     vec3 T = normalize(cross(N, sideFlow));
-    float shift = (valueNoise2D(vec2(uv.x * 16.0, uv.y * 5.0)) - 0.5) * 0.22;
-    vec3 Ts = normalize(T + N * shift);
-    float tDotH = dot(Ts, H);
-    float sinTH = sqrt(max(0.0, 1.0 - tDotH * tDotH));
-    float glossy = clamp(1.0 - roughness * 0.85, 0.12, 1.0);
+    float strandShift = (valueNoise2D(vec2(uv.x * 18.0, uv.y * 5.0)) - 0.5) * 0.24;
+
+    // Dual-lobe shifted tangents: primary warm lobe + sharper crown angel-ring
+    vec3 T1 = normalize(T + N * (-0.08 + strandShift * 0.85));
+    vec3 T2 = normalize(T + N * (0.14 + strandShift * 1.15));
+    float sinTH1 = sqrt(max(0.0, 1.0 - dot(T1, H) * dot(T1, H)));
+    float sinTH2 = sqrt(max(0.0, 1.0 - dot(T2, H) * dot(T2, H)));
+
+    float glossy = clamp(1.0 - roughness * 0.82, 0.14, 1.0);
     float lightGate = smoothstep(-0.08, 0.42, ndlRaw);
-    vec3 warmTint = mix(keyColor, albedo * 1.4 + vec3(0.22), 0.48);
+    float vertAoGate = smoothstep(0.08, 0.55, dot(vVertColor, vec3(0.3, 0.59, 0.11)));
+    vec3 primaryTint = mix(keyColor, albedo * 1.45 + vec3(0.18), 0.52);
+    vec3 ringTint = mix(keyColor, vec3(1.0, 0.98, 0.94), 0.42);
 
     if (hardCel) {
-      float edge = max(0.008, fwidth(sinTH) * 1.4);
-      float band = smoothstep(0.925 - glossy * 0.05 - edge, 0.925 - glossy * 0.05 + edge, sinTH);
-      float energy = specParam * glossy * lightGate;
-      return mix(warmTint, vec3(1.0), 0.35) * band * 0.55 * energy;
+      float edge = max(0.008, fwidth(sinTH2) * 1.45);
+      float thresh = 0.922 - glossy * 0.048;
+      float band = smoothstep(thresh - edge, thresh + edge, sinTH2);
+      float subBand = smoothstep(0.84 - edge, 0.84 + edge, sinTH1) * 0.22;
+      float energy = specParam * glossy * lightGate * mix(0.45, 1.0, vertAoGate);
+      return (ringTint * band * 0.58 + primaryTint * subBand) * energy;
     }
 
-    float expPrimary = mix(14.0, 34.0, glossy);
-    float expSecondary = mix(34.0, 92.0, glossy);
-    float primaryBand = pow(sinTH, expPrimary);
-    float secondaryBand = pow(sinTH, expSecondary);
-    float energy = specParam * glossy * lightGate;
-    return (warmTint * primaryBand * 0.28 + keyColor * secondaryBand * 0.38) * energy;
+    float expPrimary = mix(12.0, 30.0, glossy);
+    float expSecondary = mix(36.0, 96.0, glossy);
+    float primaryBand = pow(sinTH1, expPrimary);
+    float secondaryBand = pow(sinTH2, expSecondary);
+    float energy = specParam * glossy * lightGate * mix(0.45, 1.0, vertAoGate);
+    return (primaryTint * primaryBand * 0.28 + ringTint * secondaryBand * 0.44) * energy;
   }
 
   void main() {
@@ -267,7 +343,8 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     vec2 pixelCenterOffset = (pixelBlock + 0.5) * pxSize - gl_FragCoord.xy;
 
     if (uMode == 5 && uAffineWarp > 0.001) {
-      sampleUv = mix(vUv, vAffineUv / vClipW, clamp(uAffineWarp, 0.0, 1.0));
+      vec2 affineUv = vAffineUv / max(vClipW, 0.001);
+      sampleUv = mix(vUv, affineUv, clamp(uAffineWarp, 0.0, 1.0));
     } else if (uMode == 4) {
       vec2 snappedUv = vUv + dFdx(vUv) * pixelCenterOffset.x + dFdy(vUv) * pixelCenterOffset.y;
       float vr = max(32.0, uVirtualRes * 0.65);
@@ -287,6 +364,31 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     if (uAlphaTest > 0.001 && tex.a * hairEdgeFade < uAlphaTest) discard;
 
     vec3 albedo = mix(uColor, uColor * tex.rgb, uHasMap) * vVertColor;
+
+    // =========================================================================
+    // MODE 5: RETRO PS1 (Exact PropCraft pipeline: Gouraud + affine UVs +
+    // depth-cueing fog + nocash PSX-SPX 4x4 dither matrix + 5-bit RGB555)
+    // =========================================================================
+    if (uMode == 5) {
+      vec3 ps1Spec = uIsHair > 0.5
+        ? vGouraudSpec * (albedo * 2.1 + vec3(0.14))
+        : vGouraudSpec;
+      vec3 litLinear = albedo * vGouraudLight + ps1Spec;
+      float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
+      vec3 foggedLinear = mix(litLinear, uFogColor, fogFactor);
+      vec3 srgb = pow(clamp(foggedLinear, 0.0, 1.0), vec3(1.0 / 2.2));
+      srgb = adjustSrgbColor(srgb);
+      float ditherScale = clamp(uDithering / 0.85, 0.0, 1.5);
+      float dither = getPs1DitherOffset(gl_FragCoord.xy) * ditherScale;
+      vec3 dithered8 = clamp(srgb * 255.0 + vec3(dither), 0.0, 255.0);
+      vec3 rgb555 = floor(dithered8 / 8.0) / 31.0;
+      if (uGrain > 0.005) {
+        float g = (hash12(gl_FragCoord.xy) - 0.5) * uGrain * 0.09;
+        rgb555 = clamp(rgb555 + g, 0.0, 1.0);
+      }
+      gl_FragColor = vec4(rgb555, uOpacity * tex.a * hairEdgeFade);
+      return;
+    }
 
     float faceSign = gl_FrontFacing ? 1.0 : -1.0;
     vec3 N = normalize(vNormalWorld) * faceSign;
@@ -423,15 +525,6 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       float pxRim = step(0.62, pow(1.0 - max(dot(snapNv, V), 0.0), 2.8)) * step(0.05, snapNdl) * 0.28;
 
       linearCol = pxBase * mix(1.0, ao, 0.5) + uKeyColor * pxSpec + uRimColor * pxRim;
-    } else if (uMode == 5) {
-      // =========================================================================
-      // MODE 5: RETRO PS1 (Harsh Gouraud/faceted hardware + 4x4 Bayer + 5-bit RGB)
-      // =========================================================================
-      vec3 faceN = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
-      float faceNdl = max(dot(faceN, L), 0.0);
-      vec3 facetLight = (uKeyColor * (faceNdl * 1.02 + 0.12) + hemiEnv * 0.30) * uLightIntensity;
-      vec3 ps1Light = mix(vVertexLight, facetLight, 0.62);
-      linearCol = albedo * ps1Light * mix(1.0, ao, 0.55);
     } else if (uMode == 6) {
       // =========================================================================
       // MODE 6: RETRO N64 (Smooth Gouraud vertex lighting + soft VI blur warmth)
@@ -567,14 +660,8 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       : linearToSrgb(acesToneMap(linearCol));
     srgbCol = adjustSrgbColor(srgbCol);
 
-    // Authentic Bayer dithering & palette quantization (PS1 / Pixel Art / N64 / custom)
-    if (uMode == 5) {
-      // Authentic PS1 4x4 Bayer ordered dithering + 5-bit RGB quantization
-      float ditherAmt = max(0.55, uDithering);
-      float d = (bayer4(gl_FragCoord.xy * 0.5) - 0.5) * (0.18 * ditherAmt);
-      float levels = uPosterize > 1.0 ? clamp(uPosterize, 4.0, 16.0) : 9.0;
-      srgbCol = floor(clamp(srgbCol + d, 0.0, 1.0) * levels + 0.5) / levels;
-    } else if (uMode == 4) {
+    // Authentic Bayer dithering & palette quantization (Pixel Art / N64 / custom)
+    if (uMode == 4) {
       // Pixel Art crisp palette posterization aligned to pixel blocks
       float levels = uPosterize >= 2.0 ? clamp(uPosterize, 3.0, 16.0) : 10.0;
       srgbCol = floor(clamp(srgbCol, 0.0, 1.0) * levels + 0.5) / levels;

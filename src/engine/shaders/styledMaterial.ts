@@ -22,8 +22,8 @@ export function createStyledMaterial(
   const active = shader.activeShader;
 
   // Optical glass / sunglasses visor handling:
-  // Clay, MatCap, and Wireframe override glass into solid clay/wireframe core so sculpture & topology read cleanly.
-  if (spec.isGlass && active !== 'clay' && active !== 'matcap' && active !== 'wireframe') {
+  // Clay, MatCap, Wireframe, and Retro PS1 override glass into their active style pipeline so sculpture, topology, and PS1 RGB555 rasterization stay uniform.
+  if (spec.isGlass && active !== 'clay' && active !== 'matcap' && active !== 'wireframe' && active !== 'retro_ps1') {
     const glassMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.color),
       roughness: 0.12,
@@ -56,6 +56,55 @@ export function createStyledMaterial(
       polygonOffsetFactor: wireframeGlobal ? 2 : 0,
       polygonOffsetUnits: wireframeGlobal ? 2 : 0,
     });
+    if (spec.isHair) {
+      const hairUniforms = {
+        uHairLightDir: { value: lightState.keyDir.clone() },
+        uHairKeyColor: { value: lightState.keyColor.clone() },
+        uHairSpecGain: { value: shader.specularStrength },
+      };
+      mat.userData.pbrHairUniforms = hairUniforms;
+      mat.customProgramCacheKey = () => 'pbr-hair-angel-ring-v2';
+      mat.onBeforeCompile = (compiled) => {
+        compiled.uniforms.uHairLightDir = hairUniforms.uHairLightDir;
+        compiled.uniforms.uHairKeyColor = hairUniforms.uHairKeyColor;
+        compiled.uniforms.uHairSpecGain = hairUniforms.uHairSpecGain;
+        compiled.fragmentShader = compiled.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform vec3 uHairLightDir;
+            uniform vec3 uHairKeyColor;
+            uniform float uHairSpecGain;`
+          )
+          .replace(
+            '#include <opaque_fragment>',
+            `{
+              vec3 hN = normalize(normal);
+              vec3 hV = normalize(vViewPosition);
+              vec3 hL = normalize((viewMatrix * vec4(uHairLightDir, 0.0)).xyz);
+              vec3 hH = normalize(hL + hV);
+              vec3 hWorldUpView = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+              vec3 hUp = abs(dot(hN, hWorldUpView)) < 0.92 ? hWorldUpView : vec3(0.0, 0.0, 1.0);
+              vec3 hSide = normalize(cross(hUp, hN));
+              vec3 hT = normalize(cross(hN, hSide));
+              vec3 hT1 = normalize(hT - hN * 0.06);
+              vec3 hT2 = normalize(hT + hN * 0.14);
+              float hSin1 = sqrt(max(0.0, 1.0 - dot(hT1, hH) * dot(hT1, hH)));
+              float hSin2 = sqrt(max(0.0, 1.0 - dot(hT2, hH) * dot(hT2, hH)));
+              float hGloss = clamp(1.0 - roughnessFactor * 0.85, 0.12, 1.0);
+              float hGate = smoothstep(0.02, 0.52, dot(hN, hL));
+              float hPrimary = pow(hSin1, mix(18.0, 40.0, hGloss));
+              float hRing = pow(hSin2, mix(48.0, 118.0, hGloss));
+              vec3 hBaseTint = diffuseColor.rgb * 1.9 + vec3(0.05);
+              vec3 hSheen = (mix(uHairKeyColor, hBaseTint, 0.62) * hPrimary * 0.12
+                + mix(uHairKeyColor * hBaseTint, uHairKeyColor, 0.45) * hRing * 0.24)
+                * hGloss * hGate * uHairSpecGain;
+              outgoingLight += hSheen;
+            }
+            #include <opaque_fragment>`
+          );
+      };
+    }
     mat.userData.spec = spec;
     return mat;
   }
@@ -100,6 +149,9 @@ export function createStyledMaterial(
     uTime: { value: 0 },
     uOpacity: { value: spec.opacity ?? 1.0 },
     uAlphaTest: { value: spec.alphaTest ?? 0 },
+    uFogColor: { value: lightState.fogColor.clone() },
+    uFogNear: { value: lightState.fogNear },
+    uFogFar: { value: lightState.fogFar },
   };
 
   const needsWireOffset = active === 'wireframe' || wireframeGlobal;
@@ -107,12 +159,14 @@ export function createStyledMaterial(
     uniforms,
     vertexShader: CUSTOM_VERTEX_SHADER,
     fragmentShader: CUSTOM_FRAGMENT_SHADER,
-    transparent: Boolean(spec.transparent),
+    transparent: Boolean(spec.transparent || (spec.isGlass && isRetroPs1)),
     side: spec.side ?? THREE.FrontSide,
     vertexColors: Boolean(spec.vertexColors),
     polygonOffset: needsWireOffset,
     polygonOffsetFactor: needsWireOffset ? 2 : 0,
     polygonOffsetUnits: needsWireOffset ? 2 : 0,
+    // PropCraft PS1 outputs final RGB555 sRGB directly without Three.js ACES tone mapping
+    toneMapped: !isRetroPs1,
     // Wireframe mode uses opaque matte core + separate wireframe overlay for crisp hidden-line readability
     wireframe: false,
   });

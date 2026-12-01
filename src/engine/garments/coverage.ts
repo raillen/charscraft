@@ -125,6 +125,9 @@ export function areHandsCoveredByGloves(config: CharacterConfig): boolean {
  */
 export function isLegsCoveredByBottom(config: CharacterConfig): boolean {
   if (config.top.style === 'dress' || config.top.style === 'dress_long') return false;
+  if (config.top.style === 'overall_top') {
+    return config.bottom.length >= MIN_FULL_LENGTH && ENCLOSED_FOOTWEAR.has(config.footwear.style);
+  }
   const bottom = config.bottom;
   if (!FULL_LENGTH_BOTTOMS.includes(bottom.style)) return false;
   if (bottom.length < MIN_FULL_LENGTH) return false;

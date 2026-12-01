@@ -97,14 +97,30 @@ test('openFrontTorso removes the front-center shell of a jacket', () => {
     const closedIndex = closed.index;
     assert.ok(opened.index, 'opened shell must keep an index');
     assert.ok(closedIndex, 'closed shell must have an index');
-    assert.ok(
-      opened.index.count < closedIndex.count,
-      'front opening must remove triangles'
-    );
     assert.equal(opened.index.count % 3, 0);
-    for (let i = 0; i < opened.index.count; i++) {
-      assert.ok(opened.index.getX(i) < opened.attributes.position.count);
+
+    const pos = opened.attributes.position;
+    const hemY = 0.02;
+    const neckY = METRICS.torsoHeight * 0.90;
+    let frontSlitTriangles = 0;
+    for (let i = 0; i < opened.index.count; i += 3) {
+      const a = opened.index.getX(i);
+      const b = opened.index.getX(i + 1);
+      const c = opened.index.getX(i + 2);
+      assert.ok(a < pos.count && b < pos.count && c < pos.count);
+      const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+      const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+      const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+      const minHalf = METRICS.chestW * 0.14 * 0.72;
+      if (cz > 0.01 && cy > hemY && cy < neckY && Math.abs(cx) < minHalf) {
+        frontSlitTriangles++;
+      }
     }
+    assert.equal(
+      frontSlitTriangles,
+      0,
+      'front opening must leave zero triangles inside the open jacket slit'
+    );
   } finally {
     closed.dispose();
     if (opened !== closed) opened.dispose();

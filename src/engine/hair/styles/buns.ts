@@ -130,6 +130,7 @@ export function addBuns(ctx: HairStyleContext): void {
       bun.position.copy(bunCenter);
       bun.castShadow = true;
       bun.userData.noOutline = true;
+      bun.userData.normalTransferCenter = bunCenter.clone();
       hairGroup.add(bun);
 
       // Coiled sculpted locks wrapped smoothly around each bun
@@ -225,6 +226,7 @@ export function addBuns(ctx: HairStyleContext): void {
     band.position.copy(a.pos).add(new THREE.Vector3(0, r * 0.02, 0));
     band.rotation.x = Math.PI / 2;
     band.rotation.y = a.rotY;
+    band.userData.skipNormalTransfer = true;
     hairGroup.add(band);
   }
 

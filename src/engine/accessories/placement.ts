@@ -127,9 +127,9 @@ export function resolveMaskTopY(
     : Math.min(noseTipY + radius * 0.085, noseBridgeY + radius * 0.02);
 }
 
-/** Helmets cover the ears, so dangling earrings are hidden by the helmet mesh. */
+/** Helmets and over-ear headphones cover the ears, so earrings are hidden to avoid earcup clipping. */
 export function areEarringsVisible(headwear: HeadwearId): boolean {
-  return headwear !== 'helmet';
+  return headwear !== 'helmet' && headwear !== 'headphones';
 }
 
 /**

@@ -210,7 +210,7 @@ export class ModularCharacterAssembly {
     const topKey = `${bodyKey}|${JSON.stringify(config.top)}|${config.bottom.style}`;
     const bottomKey = `${bodyKey}|${JSON.stringify(config.bottom)}|${config.top.style}|${config.top.fit}`;
     const footKey = `${bodyKey}|${JSON.stringify(config.footwear)}`;
-    const accKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.accessories)}|${config.eyes.eyeSpacing}|${config.eyes.eyeHeight}|${config.eyes.eyeScale}|${config.hair.style}|${config.hair.volume}|${config.hair.length}|${config.top.fit}|${config.top.style}`;
+    const accKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.accessories)}|${config.eyes.eyeSpacing}|${config.eyes.eyeHeight}|${config.eyes.eyeScale}|${config.hair.style}|${config.hair.volume}|${config.hair.length}|${config.top.fit}|${config.top.style}|${config.top.sleeveLength}|${config.top.accentColor}`;
 
     const globalChanged = this.lastSignature.style !== styleKey || this.lastWireframe !== wireframe;
     const bodyChanged = globalChanged || this.lastSignature.body !== bodyKey;

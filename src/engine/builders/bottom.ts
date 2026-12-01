@@ -14,8 +14,10 @@ import { attachClothLegCollision, createClothCollisionState } from '../garments/
 import { resolveSkirtLength } from '../garments/fitting';
 import { applyBodyFit, createTorsoRadialProfile, sampleTorsoSurfaceZ } from '../garments/bodyFit';
 import {
-  isOnePieceDress,
+  GARMENT_LAYER_OFFSETS,
+  isOnePieceOutfit,
   resolveBottomLayerOffset,
+  resolveTopLayerOffset,
   resolveWaistbandLimit,
 } from '../garments/layers';
 
@@ -37,9 +39,9 @@ export function buildBottom(ctx: ModuleBuildContext): void {
   const { config, wireframe } = ctx;
   ctx.clear('bottom');
 
-  // When a unified one-piece dress is active, top.ts builds the entire seamless
-  // bodice-to-hem dress mesh so there is ZERO waist seam split or colliding bottom!
-  if (isOnePieceDress(config)) return;
+  // When a unified one-piece outfit (dress or overalls) is active, top.ts builds
+  // the complete seamless upper+lower mesh so there is ZERO waist seam split or colliding bottom!
+  if (isOnePieceOutfit(config)) return;
 
   const m = ctx.metrics;
   const style = config.artStyle;
@@ -96,7 +98,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         { y: m.torsoHeight * 0.22, rx: THREE.MathUtils.lerp(m.hipW, m.waistW, 0.48) + pad * 0.86, rz: m.torsoDepth * 0.9 + pad * 0.82, zOffset: -0.002, squareness: 0.16 },
       ]
     : [
-        { y: -0.072, rx: m.hipW * 0.92 + pad * 0.72, rz: m.torsoDepth * 0.74 + pad * 0.65, zOffset: -0.010, squareness: 0.22 },
+        { y: -0.068, rx: m.hipW * 0.90 + pad * 0.68, rz: m.torsoDepth * 0.64 + pad * 0.52, zOffset: -0.004, squareness: 0.20 },
         { y: -0.03, rx: m.hipW * 0.98 + pad * 0.82, rz: m.torsoDepth * 0.90 + pad * 0.74, zOffset: -0.005, squareness: 0.18 },
         { y: m.torsoHeight * 0.03, rx: m.hipW * 0.95 + sharedPad * 0.45, rz: m.torsoDepth * 0.88 + sharedPad * 0.40, zOffset: -0.003, squareness: 0.16 },
         { y: m.torsoHeight * 0.14, rx: Math.min(m.hipW, m.waistW) * 0.94 + bottomLayerOffset * 0.5, rz: m.torsoDepth * 0.84 + bottomLayerOffset * 0.5, zOffset: -0.003, squareness: 0.14 },
@@ -173,40 +175,41 @@ export function buildBottom(ctx: ModuleBuildContext): void {
     const segs = style === 'voxel' ? 4 : Math.max(24, getRadialSegments(style, poly, 24));
     const pleatCount = style === 'voxel' ? 0 : bot.style === 'skirt_short' ? 12 : 14;
 
+    const skirtTopY = config.top.tucked ? m.torsoHeight * 0.22 : m.torsoHeight * 0.10;
     const skirtRings: LoftRing[] = [
       {
         y: -skirtLen,
         rx: (m.hipW + pad) * flare,
         rz: (m.torsoDepth + pad) * flare * 1.04,
         pleats: pleatCount,
-        pleatAmp: 0.072,
+        pleatAmp: 0.068,
         squareness: 0.06,
       },
       {
         y: -skirtLen * 0.56,
-        rx: (m.hipW + pad) * THREE.MathUtils.lerp(1.06, flare, 0.6),
-        rz: (m.torsoDepth + pad) * THREE.MathUtils.lerp(1.06, flare, 0.62),
+        rx: (m.hipW + pad) * THREE.MathUtils.lerp(1.06, flare, 0.58),
+        rz: (m.torsoDepth + pad) * THREE.MathUtils.lerp(1.06, flare, 0.60),
         pleats: pleatCount,
-        pleatAmp: 0.048,
+        pleatAmp: 0.044,
         squareness: 0.08,
       },
       {
         y: -skirtLen * 0.16,
-        rx: (m.hipW + pad) * 1.07,
-        rz: (m.torsoDepth + pad) * 1.05,
+        rx: (m.hipW + pad) * (config.top.tucked ? 1.07 : 1.02),
+        rz: (m.torsoDepth + pad) * (config.top.tucked ? 1.05 : 1.01),
         pleats: pleatCount,
-        pleatAmp: 0.022,
+        pleatAmp: config.top.tucked ? 0.022 : 0.012,
         squareness: 0.12,
       },
       {
-        y: m.torsoHeight * 0.22,
-        rx: THREE.MathUtils.lerp(m.hipW, m.waistW, 0.48) + pad,
-        rz: m.torsoDepth * 0.94 + pad,
+        y: skirtTopY,
+        rx: THREE.MathUtils.lerp(m.hipW, m.waistW, config.top.tucked ? 0.48 : 0.24) + pad * 0.85,
+        rz: m.torsoDepth * 0.94 + pad * 0.85,
         squareness: 0.14,
       },
     ];
     if (!config.top.tucked) {
-      const skipLimitY = m.torsoHeight * 0.14;
+      const skipLimitY = m.torsoHeight * 0.04;
       for (const ring of skirtRings) {
         if (ring.y < skipLimitY) continue;
         const ringLimit = resolveWaistbandLimit(config, m, m.hipY + ring.y);
@@ -232,7 +235,7 @@ export function buildBottom(ctx: ModuleBuildContext): void {
     skirtGeo.translate(0, m.hipY, 0);
     applySkinWeights(skirtGeo, (point) => {
       const y = point.y - m.hipY;
-      const topY = m.torsoHeight * 0.22;
+      const topY = skirtTopY;
       const t = THREE.MathUtils.clamp((topY - y) / Math.max(0.01, topY + skirtLen), 0, 1);
       const side = point.x < 0 ? -1 : 1;
       const angle = Math.atan2(point.x, point.z);
@@ -255,33 +258,41 @@ export function buildBottom(ctx: ModuleBuildContext): void {
     pelvisGrp.add(skirt);
 
     if (style !== 'voxel') {
+      const trimRxBot = (m.hipW + pad) * flare * 1.012;
+      const trimRzBot = (m.torsoDepth + pad) * flare * 1.052;
+      const trimRxTop = (m.hipW + pad) * THREE.MathUtils.lerp(flare, THREE.MathUtils.lerp(1.06, flare, 0.58), 0.12) * 1.012;
+      const trimRzTop = (m.torsoDepth + pad) * THREE.MathUtils.lerp(flare * 1.04, THREE.MathUtils.lerp(1.06, flare, 0.60), 0.12) * 1.012;
       const trimGeo = createLoftGeometry(
         [
           {
-            y: -skirtLen + 0.01,
-            rx: (m.hipW + pad) * flare * 1.008,
-            rz: (m.torsoDepth + pad) * flare * 1.048,
+            y: -skirtLen + 0.004,
+            rx: trimRxBot,
+            rz: trimRzBot,
             pleats: pleatCount,
-            pleatAmp: 0.072,
+            pleatAmp: 0.068,
+            squareness: 0.06,
           },
           {
-            y: -skirtLen + 0.038,
-            rx: (m.hipW + pad) * flare * 0.992,
-            rz: (m.torsoDepth + pad) * flare * 1.032,
+            y: -skirtLen + 0.036,
+            rx: trimRxTop,
+            rz: trimRzTop,
             pleats: pleatCount,
-            pleatAmp: 0.048,
+            pleatAmp: 0.064,
+            squareness: 0.06,
           },
         ],
         segs,
         false,
-        false
+        false,
+        { axialSubdivisions: 1, smoothProfile: true }
       );
       trimGeo.translate(0, m.hipY, 0);
       const trimMat = secMat.clone();
+      trimMat.side = THREE.DoubleSide;
       attachClothLegCollision(trimMat, skirtCollision, m.hipY);
       applySkinWeights(trimGeo, (point) => {
         const y = point.y - m.hipY;
-        const topY = m.torsoHeight * 0.22;
+        const topY = skirtTopY;
         const t = THREE.MathUtils.clamp((topY - y) / Math.max(0.01, topY + skirtLen), 0, 1);
         const side = point.x < 0 ? -1 : 1;
         const angle = Math.atan2(point.x, point.z);
@@ -294,6 +305,8 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         };
       });
       const trim = new THREE.SkinnedMesh(trimGeo, trimMat);
+      trim.name = 'Skirt_Trim';
+      trim.userData.noOutline = true;
       trim.frustumCulled = false;
       trim.bind(ctx.rig.skeleton, new THREE.Matrix4());
       pelvisGrp.add(trim);
@@ -318,6 +331,8 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       }
     }
     if (style !== 'voxel') {
+      const torsoProfile = createTorsoRadialProfile(config, m);
+      const maxInnerClearance = Math.max(0.008, Math.min(resolveTopLayerOffset(config) - 0.011, GARMENT_LAYER_OFFSETS.bottom - 0.003));
       for (const child of pelvisSkin.children) {
         const isSkirtPart = child.name === 'Skirt_Skinned' || !(child.name === 'Bottom_Waistband' || child.name === 'Bottom_Pelvis');
         applyBodyFit(child, m, {
@@ -325,23 +340,36 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           torso: true,
           legs: isSkirtPart,
           margin: child.name === 'Bottom_Waistband' && !config.top.tucked
-            ? Math.min(bottomLayerOffset, 0.012)
+            ? Math.min(bottomLayerOffset, 0.010)
             : bottomLayerOffset,
         });
-        if (child.name === 'Bottom_Waistband' && !config.top.tucked && child instanceof THREE.Mesh) {
-          const limit = resolveWaistbandLimit(config, m, m.hipY + waistY);
-          if (Number.isFinite(limit)) {
-            const pos = child.geometry.attributes.position;
-            for (let i = 0; i < pos.count; i++) {
-              const x = pos.getX(i);
-              const z = pos.getZ(i);
-              const r = Math.hypot(x, z);
-              if (r > limit && r > 1e-5) {
-                const s = limit / r;
-                pos.setX(i, x * s);
-                pos.setZ(i, z * s);
-              }
+        if (!config.top.tucked && child instanceof THREE.Mesh && (child.name === 'Bottom_Waistband' || child.name === 'Bottom_Pelvis' || child.name === 'Skirt_Skinned')) {
+          const pos = child.geometry.attributes.position;
+          let modified = false;
+          for (let i = 0; i < pos.count; i++) {
+            const y = pos.getY(i);
+            const clampStartY = child.name === 'Skirt_Skinned' ? m.hipY - 0.068 : m.hipY - 0.025;
+            if (y < clampStartY) continue;
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            const r = Math.hypot(x, z);
+            if (r <= 1e-5) continue;
+            const theta = Math.atan2(x, z);
+            const clampedY = THREE.MathUtils.clamp(y, torsoProfile.yMin, torsoProfile.yMax);
+            const perAngleLimit = torsoProfile.radiusAt(clampedY, theta) + maxInnerClearance;
+            if (r > perAngleLimit) {
+              const blend =
+                child.name === 'Skirt_Skinned'
+                  ? THREE.MathUtils.smoothstep(y, m.hipY - 0.068, m.hipY - 0.018)
+                  : THREE.MathUtils.smoothstep(y, m.hipY - 0.030, m.hipY - 0.004);
+              const targetR = THREE.MathUtils.lerp(r, perAngleLimit, blend);
+              const s = targetR / r;
+              pos.setX(i, x * s);
+              pos.setZ(i, z * s);
+              modified = true;
             }
+          }
+          if (modified) {
             pos.needsUpdate = true;
             child.geometry.computeVertexNormals();
           }
@@ -372,29 +400,40 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       skinned.castShadow = child.castShadow;
       pelvisSkin.add(skinned);
     }
+    const torsoProfile = createTorsoRadialProfile(config, m);
+    const maxInnerClearance = Math.max(0.008, Math.min(resolveTopLayerOffset(config) - 0.011, GARMENT_LAYER_OFFSETS.bottom - 0.003));
     for (const child of pelvisSkin.children) {
       applyBodyFit(child, m, {
         config,
         torso: true,
         legs: false,
-        margin: child.name === 'Bottom_Waistband' && !config.top.tucked
-          ? Math.min(bottomLayerOffset, 0.012)
+        margin: !config.top.tucked
+          ? Math.min(bottomLayerOffset, 0.011)
           : bottomLayerOffset,
       });
-      if (child.name === 'Bottom_Waistband' && !config.top.tucked && child instanceof THREE.Mesh) {
-        const limit = resolveWaistbandLimit(config, m, m.hipY + waistY);
-        if (Number.isFinite(limit)) {
-          const pos = child.geometry.attributes.position;
-          for (let i = 0; i < pos.count; i++) {
-            const x = pos.getX(i);
-            const z = pos.getZ(i);
-            const r = Math.hypot(x, z);
-            if (r > limit && r > 1e-5) {
-              const s = limit / r;
-              pos.setX(i, x * s);
-              pos.setZ(i, z * s);
-            }
+      if (!config.top.tucked && child instanceof THREE.Mesh && (child.name === 'Bottom_Waistband' || child.name === 'Bottom_Pelvis')) {
+        const pos = child.geometry.attributes.position;
+        let modified = false;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          if (y < m.hipY - 0.030) continue;
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const r = Math.hypot(x, z);
+          if (r <= 1e-5) continue;
+          const theta = Math.atan2(x, z);
+          const clampedY = THREE.MathUtils.clamp(y, torsoProfile.yMin, torsoProfile.yMax);
+          const perAngleLimit = torsoProfile.radiusAt(clampedY, theta) + maxInnerClearance;
+          if (r > perAngleLimit) {
+            const blend = THREE.MathUtils.smoothstep(y, m.hipY - 0.030, m.hipY - 0.004);
+            const targetR = THREE.MathUtils.lerp(r, perAngleLimit, blend);
+            const s = targetR / r;
+            pos.setX(i, x * s);
+            pos.setZ(i, z * s);
+            modified = true;
           }
+        }
+        if (modified) {
           pos.needsUpdate = true;
           child.geometry.computeVertexNormals();
         }
@@ -451,11 +490,25 @@ export function buildBottom(ctx: ModuleBuildContext): void {
 
       if (bot.style === 'cargo_pants') {
         const cGrp = new THREE.Group();
+        const cargoW = 0.026 * m.widthScale;
         const cargo = new THREE.Mesh(
-          createBeveledBox(0.028 * m.widthScale, 0.105 * m.heightScale, 0.084 * m.widthScale, 0.008, style),
+          createBeveledBox(cargoW, 0.105 * m.heightScale, 0.082 * m.widthScale, 0.007, style),
           secMat
         );
-        cargo.position.set(side * (m.legRadius * 1.12 + legPad + 0.01), -m.thighLen * 0.5, 0.008);
+        // Measure the EXACT outer thigh wall X from the fitted trouser geometry around mid-thigh
+        // so cargo pockets NEVER float AND NEVER sink across any bodyFat/volume!
+        const tPos = trouserGeo.attributes.position;
+        const midYMin = m.hipY - m.thighLen * 0.56;
+        const midYMax = m.hipY - m.thighLen * 0.40;
+        let maxOuterX = m.hipOffsetX + m.legRadius * 1.04 + legPad * 0.85;
+        for (let vi = 0; vi < tPos.count; vi++) {
+          const vy = tPos.getY(vi);
+          if (vy < midYMin || vy > midYMax) continue;
+          const sx = tPos.getX(vi) * side;
+          if (sx > maxOuterX) maxOuterX = sx;
+        }
+        const localOuterWallX = Math.max(m.legRadius * 0.85, maxOuterX - m.hipOffsetX);
+        cargo.position.set(side * (localOuterWallX + cargoW * 0.26), -m.thighLen * 0.48, 0.004);
         cargo.castShadow = true;
         cGrp.add(cargo);
         ctx.addOutline(cGrp, config);
@@ -493,10 +546,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
 
       if (bot.style === 'cargo_pants') {
         const cargo = new THREE.Mesh(
-          createBeveledBox(0.028 * m.widthScale, 0.105 * m.heightScale, 0.084 * m.widthScale, style === 'voxel' ? 0 : 0.008, style),
+          createBeveledBox(0.026 * m.widthScale, 0.105 * m.heightScale, 0.082 * m.widthScale, style === 'voxel' ? 0 : 0.008, style),
           secMat
         );
-        cargo.position.set(side * (m.legRadius * 1.12 + legPad + 0.01), -m.thighLen * 0.5, 0.008);
+        const thighWallX = m.legRadius * (0.98 + (config.body.bodyFat ?? 0.25) * 0.10) + legPad * 0.72;
+        cargo.position.set(side * thighWallX, -m.thighLen * 0.48, 0.004);
         cargo.castShadow = true;
         tGrp.add(cargo);
       }

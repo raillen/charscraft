@@ -94,6 +94,8 @@ test('mask surface stays in front of the sculpted nose and lips', () => {
   for (const [facewear, eyewear, landmark] of [
     ['bandana_mask', 'none', 'noseTip'],
     ['mask_surgical', 'round_glasses', 'mouthCenter'],
+    ['gas_mask', 'none', 'noseTip'],
+    ['oni_mask', 'aviators', 'mouthCenter'],
   ] as const) {
     const config: CharacterConfig = structuredClone(DEFAULT_CHARACTER_CONFIG);
     config.accessories.facewear = facewear;
@@ -146,5 +148,27 @@ test('a helmet suppresses eyewear and earrings', () => {
 
   assert.equal(parts.has('headwear'), true);
   assert.equal(parts.has('eyewear'), false);
+  assert.equal(parts.has('earrings'), false);
+});
+
+test('headphones suppress earrings while keeping eyewear visible', () => {
+  const config: CharacterConfig = structuredClone(DEFAULT_CHARACTER_CONFIG);
+  config.accessories.headwear = 'headphones';
+  config.accessories.eyewear = 'aviators';
+  config.accessories.earrings = 'ear_cuff';
+
+  const assembly = new ModularCharacterAssembly(config, false);
+  const parts = new Set<string>();
+  try {
+    assembly.rig.root.traverse((object) => {
+      const part = object.userData.accessoryPart;
+      if (typeof part === 'string') parts.add(part);
+    });
+  } finally {
+    assembly.dispose();
+  }
+
+  assert.equal(parts.has('headwear'), true);
+  assert.equal(parts.has('eyewear'), true);
   assert.equal(parts.has('earrings'), false);
 });

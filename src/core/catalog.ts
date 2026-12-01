@@ -337,13 +337,13 @@ export const GENDER_ITEM_POOLS = {
     top: ['dress', 'dress_long', 'tunic', 'sweater', 'jacket', 'tshirt', 'shirt', 'hoodie', 'coat', 'tank', 'vest', 'overall_top'] as const,
     bottom: ['skirt_short', 'skirt_long', 'jeans', 'pants', 'shorts', 'joggers'] as const,
     footwear: ['boots', 'loafers', 'sneakers', 'sandals', 'high_tops'] as const,
-    headwear: ['none', 'none', 'beret', 'headband', 'crown', 'beanie', 'wizard_hat', 'fedora'] as const,
-    eyewear: ['none', 'round_glasses', 'sunglasses', 'square_glasses'] as const,
-    neckwear: ['none', 'necklace', 'choker', 'scarf', 'bandana'] as const,
-    back: ['none', 'satchel', 'backpack', 'cape', 'wings_mini'] as const,
-    hands: ['none', 'bracelets', 'gloves', 'watch'] as const,
-    earrings: ['studs', 'hoops', 'drops', 'none'] as const,
-    belt: ['sash', 'classic', 'none'] as const,
+    headwear: ['none', 'none', 'beret', 'headband', 'crown', 'beanie', 'bucket_hat', 'headphones', 'wizard_hat', 'fedora', 'cowboy_hat'] as const,
+    eyewear: ['none', 'round_glasses', 'sunglasses', 'aviators', 'square_glasses'] as const,
+    neckwear: ['none', 'necklace', 'choker', 'scarf', 'bandana', 'bowtie', 'chain_gold', 'collar_spikes'] as const,
+    back: ['none', 'satchel', 'backpack', 'cape', 'wings_mini', 'demon_wings', 'katana'] as const,
+    hands: ['none', 'bracelets', 'gloves', 'watch', 'bracers'] as const,
+    earrings: ['studs', 'hoops', 'drops', 'ear_cuff', 'feather_earrings', 'none'] as const,
+    belt: ['sash', 'classic', 'chain_belt', 'none'] as const,
     makeup: ['blush', 'eyeliner', 'lipstick', 'glitter', 'star_eye', 'none'] as const,
     facialHair: ['none'] as const,
   },
@@ -353,13 +353,13 @@ export const GENDER_ITEM_POOLS = {
     top: ['jacket', 'hoodie', 'tshirt', 'shirt', 'coat', 'vest', 'sweater', 'sport_jersey', 'tunic', 'armor_chest', 'overall_top', 'tank'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
     footwear: ['sneakers', 'boots', 'high_tops', 'combat_boots', 'loafers'] as const,
-    headwear: ['none', 'none', 'cap', 'beanie', 'fedora', 'helmet', 'headband'] as const,
-    eyewear: ['none', 'square_glasses', 'sunglasses', 'goggles', 'visor', 'monocle'] as const,
-    neckwear: ['none', 'scarf', 'tie', 'bandana'] as const,
-    back: ['none', 'backpack', 'cape', 'quiver', 'jetpack', 'satchel'] as const,
-    hands: ['none', 'watch', 'gloves', 'fingerless'] as const,
-    earrings: ['none', 'none', 'none', 'studs'] as const,
-    belt: ['classic', 'utility', 'none'] as const,
+    headwear: ['none', 'none', 'cap', 'beanie', 'bucket_hat', 'fedora', 'cowboy_hat', 'helmet', 'headphones', 'headband'] as const,
+    eyewear: ['none', 'square_glasses', 'sunglasses', 'aviators', 'goggles', 'visor', 'monocle', 'eyepatch'] as const,
+    neckwear: ['none', 'scarf', 'tie', 'bowtie', 'bandana', 'chain_gold', 'collar_spikes'] as const,
+    back: ['none', 'backpack', 'cape', 'quiver', 'katana', 'jetpack', 'satchel', 'demon_wings'] as const,
+    hands: ['none', 'watch', 'gloves', 'fingerless', 'bracers'] as const,
+    earrings: ['none', 'none', 'none', 'studs', 'ear_cuff'] as const,
+    belt: ['classic', 'utility', 'holster_belt', 'chain_belt', 'none'] as const,
     makeup: ['none', 'none', 'warrior_paint', 'half_mask'] as const,
     facialHair: ['none', 'none', 'stubble', 'mustache', 'goatee', 'full_beard', 'handlebar', 'soul_patch', 'chinstrap', 'van_dyke', 'sideburns'] as const,
   },
@@ -369,13 +369,13 @@ export const GENDER_ITEM_POOLS = {
     top: ['tshirt', 'hoodie', 'jacket', 'sweater', 'shirt', 'tunic', 'coat', 'vest', 'sport_jersey', 'overall_top'] as const,
     bottom: ['pants', 'jeans', 'cargo_pants', 'joggers', 'shorts', 'overalls'] as const,
     footwear: ['sneakers', 'boots', 'high_tops', 'loafers', 'combat_boots'] as const,
-    headwear: ['none', 'none', 'cap', 'beanie', 'beret', 'fedora', 'headband'] as const,
-    eyewear: ['none', 'round_glasses', 'square_glasses', 'sunglasses', 'goggles'] as const,
-    neckwear: ['none', 'scarf', 'bandana', 'necklace'] as const,
-    back: ['none', 'backpack', 'satchel', 'cape'] as const,
-    hands: ['none', 'watch', 'bracelets', 'fingerless', 'gloves'] as const,
-    earrings: ['none', 'none', 'studs', 'hoops'] as const,
-    belt: ['classic', 'utility', 'sash', 'none'] as const,
+    headwear: ['none', 'none', 'cap', 'beanie', 'bucket_hat', 'beret', 'fedora', 'cowboy_hat', 'headphones', 'headband'] as const,
+    eyewear: ['none', 'round_glasses', 'square_glasses', 'sunglasses', 'aviators', 'goggles', 'eyepatch'] as const,
+    neckwear: ['none', 'scarf', 'bandana', 'necklace', 'bowtie', 'chain_gold', 'collar_spikes'] as const,
+    back: ['none', 'backpack', 'satchel', 'cape', 'katana', 'wings_mini', 'demon_wings'] as const,
+    hands: ['none', 'watch', 'bracelets', 'fingerless', 'gloves', 'bracers'] as const,
+    earrings: ['none', 'none', 'studs', 'hoops', 'ear_cuff', 'feather_earrings'] as const,
+    belt: ['classic', 'utility', 'sash', 'chain_belt', 'holster_belt', 'none'] as const,
     makeup: ['none', 'blush', 'none'] as const,
     facialHair: ['none'] as const,
   },
@@ -668,31 +668,39 @@ export const HEADWEAR_OPTIONS: CatalogOption<HeadwearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'cap', label: 'Boné' },
   { id: 'beanie', label: 'Gorro' },
-  { id: 'fedora', label: 'Chapéu' },
+  { id: 'fedora', label: 'Fedora' },
+  { id: 'cowboy_hat', label: 'Cowboy' },
+  { id: 'bucket_hat', label: 'Bucket' },
   { id: 'beret', label: 'Boina' },
   { id: 'helmet', label: 'Capacete' },
   { id: 'wizard_hat', label: 'Chapéu Mago' },
   { id: 'crown', label: 'Coroa' },
   { id: 'headband', label: 'Faixa' },
+  { id: 'headphones', label: 'Headset' },
 ];
 
 export const EYEWEAR_OPTIONS: CatalogOption<EyewearId>[] = [
   { id: 'none', label: 'Nenhum' },
-  { id: 'round_glasses', label: 'Óculos Redondo' },
-  { id: 'square_glasses', label: 'Óculos Quadrado' },
-  { id: 'sunglasses', label: 'Óculos de Sol' },
-  { id: 'goggles', label: 'Óculos Aviador' },
+  { id: 'round_glasses', label: 'Redondo' },
+  { id: 'square_glasses', label: 'Quadrado' },
+  { id: 'sunglasses', label: 'Sol' },
+  { id: 'aviators', label: 'Aviador' },
+  { id: 'goggles', label: 'Óculos Goggle' },
   { id: 'visor', label: 'Visor Sci-Fi' },
   { id: 'monocle', label: 'Monóculo' },
+  { id: 'eyepatch', label: 'Tapa-olho' },
 ];
 
 export const NECKWEAR_OPTIONS: CatalogOption<NeckwearId>[] = [
   { id: 'none', label: 'Nenhum' },
   { id: 'scarf', label: 'Cachecol' },
   { id: 'necklace', label: 'Colar' },
+  { id: 'chain_gold', label: 'Corrente' },
   { id: 'tie', label: 'Gravata' },
+  { id: 'bowtie', label: 'Borboleta' },
   { id: 'bandana', label: 'Lenço' },
   { id: 'choker', label: 'Gargantilha' },
+  { id: 'collar_spikes', label: 'Coleira Punk' },
 ];
 
 export const BACK_ACCESSORY_OPTIONS: CatalogOption<BackAccessoryId>[] = [
@@ -701,8 +709,10 @@ export const BACK_ACCESSORY_OPTIONS: CatalogOption<BackAccessoryId>[] = [
   { id: 'cape', label: 'Capa' },
   { id: 'satchel', label: 'Bolsa Lateral' },
   { id: 'quiver', label: 'Aljava' },
+  { id: 'katana', label: 'Espada' },
   { id: 'jetpack', label: 'Jetpack' },
-  { id: 'wings_mini', label: 'Asas Estilizadas' },
+  { id: 'wings_mini', label: 'Asas Anjo' },
+  { id: 'demon_wings', label: 'Asas Morcego' },
 ];
 
 export const HAND_ACCESSORY_OPTIONS: CatalogOption<HandAccessoryId>[] = [
@@ -711,6 +721,7 @@ export const HAND_ACCESSORY_OPTIONS: CatalogOption<HandAccessoryId>[] = [
   { id: 'fingerless', label: 'Luvas Curtas' },
   { id: 'watch', label: 'Relógio' },
   { id: 'bracelets', label: 'Pulseiras' },
+  { id: 'bracers', label: 'Braçadeiras' },
 ];
 
 export const FACEWEAR_OPTIONS: CatalogOption<FacewearId>[] = [
@@ -718,6 +729,8 @@ export const FACEWEAR_OPTIONS: CatalogOption<FacewearId>[] = [
   { id: 'mask_surgical', label: 'Máscara Urbana' },
   { id: 'bandana_mask', label: 'Bandana Facial' },
   { id: 'cyber_mask', label: 'Máscara Tech' },
+  { id: 'gas_mask', label: 'Máscara Gás' },
+  { id: 'oni_mask', label: 'Máscara Oni' },
 ];
 
 export const EARRING_OPTIONS: CatalogOption<EarringId>[] = [
@@ -725,13 +738,17 @@ export const EARRING_OPTIONS: CatalogOption<EarringId>[] = [
   { id: 'studs', label: 'Pontos' },
   { id: 'hoops', label: 'Argolas' },
   { id: 'drops', label: 'Pendentes' },
+  { id: 'ear_cuff', label: 'Ear Cuff' },
+  { id: 'feather_earrings', label: 'Penas' },
 ];
 
 export const BELT_OPTIONS: CatalogOption<BeltStyleId>[] = [
   { id: 'none', label: 'Nenhum' },
-  { id: 'classic', label: 'Cinto Clássico' },
-  { id: 'utility', label: 'Cinto Utilitário' },
-  { id: 'sash', label: 'Faixa de Tecido' },
+  { id: 'classic', label: 'Clássico' },
+  { id: 'utility', label: 'Utilitário' },
+  { id: 'sash', label: 'Faixa Tecido' },
+  { id: 'chain_belt', label: 'Com Corrente' },
+  { id: 'holster_belt', label: 'Tático' },
 ];
 
 export const DEFAULT_CUSTOM_JOINTS: CustomJointOverrides = {

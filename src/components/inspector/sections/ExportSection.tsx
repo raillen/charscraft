@@ -23,7 +23,7 @@ export const ExportSection: React.FC<ExportSectionProps> = ({
           key={format}
           type="button"
           onClick={() => onQuickExportFormat(format)}
-          className="px-2.5 py-1.5 text-[11.5px] font-medium rounded border border-[#E2E5EA] dark:border-[#2C323F] hover:border-[#2563EB] text-[#181A1F] dark:text-[#F1F3F5] transition-colors"
+          className="px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg border border-[#E2E5EA] dark:border-[#2C323F] hover:border-[#0F766E] dark:hover:border-[#14B8A6] text-[#181A1F] dark:text-[#F1F3F5] transition-colors"
         >
           {label}
         </button>
@@ -32,7 +32,7 @@ export const ExportSection: React.FC<ExportSectionProps> = ({
     <button
       type="button"
       onClick={onOpenExportModal}
-      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors"
+      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold rounded-lg bg-[#0F766E] hover:bg-[#0D665F] text-white transition-colors"
     >
       <DownloadSimple size={15} weight="bold" />
       <span>Configurar exportação avançada</span>

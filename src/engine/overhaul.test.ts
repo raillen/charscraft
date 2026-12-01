@@ -155,6 +155,24 @@ test('garment layer stack is strictly monotonic and one-piece dresses unify top 
     }
   }
 
+  // Unified one-piece overalls (overall_top) must build seamless bib + straps + trousers with zero separate bottom
+  {
+    const overallCfg = makeConfig((c) => {
+      c.top.style = 'overall_top';
+      c.bottom.style = 'shorts';
+    });
+    const assembly = new ModularCharacterAssembly(overallCfg, false);
+    try {
+      const bottomSkinned = assembly.rig.root.getObjectByName('Bottom_Skinned');
+      assert.equal(bottomSkinned, undefined, 'overall_top must not build a separate colliding Bottom_Skinned mesh');
+      const overallLeg = assembly.rig.root.getObjectByName('Overall_Leg_L_Skinned');
+      assert.ok(overallLeg instanceof THREE.SkinnedMesh, 'overall_top must build unified skinned trouser legs');
+      assertFiniteGeometry(assembly.rig.root, 'overall-unified');
+    } finally {
+      assembly.dispose();
+    }
+  }
+
   // Torso surface sampling returns positive front Z and negative back Z across fat extremes
   const fatCfg = makeConfig((c) => {
     c.body.bodyFat = 0.95;

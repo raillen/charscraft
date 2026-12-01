@@ -125,9 +125,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => updateOptions({ format: f.id })}
-                    className={`p-2 rounded border text-left transition-colors ${
+                    className={`p-2 rounded-lg border text-left transition-colors ${
                       active
-                        ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
+                        ? 'border-[#0F766E] dark:border-[#14B8A6] bg-[#F0FDFA] dark:bg-[#0F766E]/20 text-[#0F766E] dark:text-[#5EEAD4]'
                         : 'border-[#E2E5EA] dark:border-[#2A303C] text-[#181A1F] dark:text-[#F1F3F5] hover:border-[#B6C0CE]'
                     }`}
                   >
@@ -156,9 +156,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       onClick={() =>
                         updateOptions({ targetEngine: eng.id, scale: eng.scale })
                       }
-                      className={`px-2.5 py-1 text-[11px] font-medium rounded border transition-colors ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors ${
                         options.targetEngine === eng.id
-                          ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
+                          ? 'border-[#0F766E] dark:border-[#14B8A6] bg-[#F0FDFA] dark:bg-[#0F766E]/20 text-[#0F766E] dark:text-[#5EEAD4]'
                           : 'border-[#E2E5EA] dark:border-[#2A303C] text-[#475569] dark:text-[#CBD5E1]'
                       }`}
                     >
@@ -262,9 +262,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       key={res}
                       type="button"
                       onClick={() => updateOptions({ pngResolution: res })}
-                      className={`px-2.5 py-1 text-[11px] font-mono-num rounded border ${
+                      className={`px-2.5 py-1 text-[11px] font-mono-num rounded-lg border ${
                         options.pngResolution === res
-                          ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 text-[#1D4ED8] dark:text-[#93C5FD]'
+                          ? 'border-[#0F766E] dark:border-[#14B8A6] bg-[#F0FDFA] dark:bg-[#0F766E]/20 text-[#0F766E] dark:text-[#5EEAD4]'
                           : 'border-[#E2E5EA] dark:border-[#2A303C] text-[#475569] dark:text-[#CBD5E1]'
                       }`}
                     >
@@ -278,8 +278,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Transparent Shader Conversion Notice */}
           {showShaderWarning && (
-            <div className="flex items-start gap-2 p-2.5 rounded border border-[#E2E5EA] dark:border-[#2C323F] bg-[#F8FAFC] dark:bg-[#1E222B] text-[11px] text-[#475569] dark:text-[#CBD5E1]">
-              <Info size={16} className="text-[#2563EB] shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 p-2.5 rounded-lg border border-[#E2E5EA] dark:border-[#2C323F] bg-[#F8FAFC] dark:bg-[#1E222B] text-[11px] text-[#475569] dark:text-[#CBD5E1]">
+              <Info size={16} className="text-[#0F766E] dark:text-[#5EEAD4] shrink-0 mt-0.5" />
               <div>
                 O shader <strong>{shaderMeta.label}</strong> utiliza GLSL customizado em tempo real. Na exportação{' '}
                 {options.format.toUpperCase()}, os materiais serão convertidos automaticamente para{' '}
@@ -308,7 +308,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px] font-semibold rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 text-[12px] font-semibold rounded-lg bg-[#0F766E] hover:bg-[#0D665F] text-white disabled:opacity-50 transition-colors"
             >
               <DownloadSimple size={14} weight="bold" />
               <span>{busy ? 'Exportando...' : `Baixar ${options.format.toUpperCase()}`}</span>

@@ -8,6 +8,7 @@ import { ModularCharacterAssembly } from './characterBuilder';
 import { BONE_INDEX, validateSkinAttributes } from './anatomy/skinWeights';
 import { resolveBottomLegCutoff } from './garments/fitting';
 import { isLegsCoveredByBottom } from './garments/coverage';
+import { isOnePieceOverall } from './garments/layers';
 
 const BOTTOMS: CharacterConfig['bottom']['style'][] = [
   'skirt_short',
@@ -56,7 +57,16 @@ test('randomized character batch keeps torso, skirts and accessories coherent', 
         );
       }
 
-      if (['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style) || config.top.style === 'dress' || config.top.style === 'dress_long') {
+      if (isOnePieceOverall(config)) {
+        if (config.artStyle !== 'voxel') {
+          const leg = assembly.rig.root.getObjectByName('Overall_Leg_L_Skinned');
+          assert.ok(leg instanceof THREE.SkinnedMesh, `${seed}: missing skinned one-piece overall leg`);
+        }
+      } else if (
+        ['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style) ||
+        config.top.style === 'dress' ||
+        config.top.style === 'dress_long'
+      ) {
         const isUnified = config.bottom.style === 'dress_skirt' || config.top.style === 'dress' || config.top.style === 'dress_long';
         const skirt = assembly.rig.root.getObjectByName(isUnified ? 'Dress_Unified_Skinned' : 'Skirt_Skinned');
         assert.ok(skirt instanceof THREE.SkinnedMesh, `${seed}: missing skinned skirt/dress`);

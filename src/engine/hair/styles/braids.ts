@@ -70,6 +70,7 @@ export function addBraids(ctx: HairStyleContext): void {
     const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.095, r * 0.032, 6, 12), tieMat);
     tie.position.set(startPos.x + side * r * 0.09, startPos.y - dropLen * 0.94, startPos.z + r * 0.36);
     tie.rotation.x = Math.PI / 2;
+    tie.userData.skipNormalTransfer = true;
     hairGroup.add(tie);
   }
 }

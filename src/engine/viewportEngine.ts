@@ -79,9 +79,13 @@ export class StudioViewportEngine {
     fillSkyColor: DEFAULT_SCENE_LIGHT_STATE.fillSkyColor.clone(),
     fillGroundColor: DEFAULT_SCENE_LIGHT_STATE.fillGroundColor.clone(),
     rimColor: DEFAULT_SCENE_LIGHT_STATE.rimColor.clone(),
+    fogColor: DEFAULT_SCENE_LIGHT_STATE.fogColor.clone(),
+    fogNear: DEFAULT_SCENE_LIGHT_STATE.fogNear,
+    fogFar: DEFAULT_SCENE_LIGHT_STATE.fogFar,
     keyIntensity: DEFAULT_SCENE_LIGHT_STATE.keyIntensity,
     ambientIntensity: DEFAULT_SCENE_LIGHT_STATE.ambientIntensity,
   };
+  private isPs1RenderMode = false;
 
   // Smooth camera transition state (reusable pre-allocated vectors)
   private camTransitionActive = false;
@@ -241,6 +245,7 @@ export class StudioViewportEngine {
     this.scene.add(this.character.rig.root);
 
     this.applyViewportSettings(initialViewport);
+    this.syncPs1RenderMode();
     this.evaluatePoseNow();
     this.frameCharacter(false);
     this.emitStats();
@@ -266,17 +271,69 @@ export class StudioViewportEngine {
 
   public updateCharacter(config: CharacterConfig): void {
     this.currentConfig = config;
+    const modeChanged = this.syncPs1RenderMode();
     this.character.syncConfig(config, this.currentViewport.wireframe, this.animTime);
     this.evaluatePoseNow();
     this.emitStats();
     this.updateLoopState();
-    if (!this.continuousRunning) {
+    if (!this.continuousRunning || modeChanged) {
       this.controls.update();
       this.renderer.render(this.scene, this.activeCamera);
       this.renderDirty = false;
     } else {
       this.requestRender();
     }
+  }
+
+  /**
+   * Matches PropCraft's authentic PlayStation 1 ~240p/256p internal raster buffer
+   * with crisp nearest-neighbor CSS upscaling (`image-rendering: pixelated`) and
+   * classic PS1 depth-cueing fog synced to the active studio backdrop.
+   */
+  private applyRenderResolution(width: number, height: number): void {
+    const w = Math.max(1, width);
+    const h = Math.max(1, height);
+    if (this.isPs1RenderMode) {
+      const ps1Ratio = Math.min(0.42, Math.max(0.24, 256 / Math.max(256, h)));
+      this.renderer.setPixelRatio(ps1Ratio);
+      this.renderer.domElement.style.imageRendering = 'pixelated';
+    } else {
+      this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.domElement.style.imageRendering = '';
+    }
+    this.renderer.setSize(w, h, false);
+  }
+
+  private syncPs1RenderMode(): boolean {
+    const wantPs1 = this.currentConfig.shader.activeShader === 'retro_ps1';
+    const bgHex = this.currentViewport.backgroundColor || '#eef1f5';
+    const fogColor = new THREE.Color(bgHex);
+    const fogNear = wantPs1 ? 4.4 : 12.0;
+    const fogFar = wantPs1 ? 12.5 : 28.0;
+
+    this.lightState.fogColor.copy(fogColor);
+    this.lightState.fogNear = fogNear;
+    this.lightState.fogFar = fogFar;
+
+    if (wantPs1) {
+      this.scene.fog = new THREE.Fog(fogColor, fogNear, fogFar);
+    } else {
+      this.scene.fog = null;
+    }
+
+    const modeChanged = wantPs1 !== this.isPs1RenderMode;
+    this.isPs1RenderMode = wantPs1;
+    if (modeChanged) {
+      this.applyRenderResolution(
+        this.lastW || this.container.clientWidth,
+        this.lastH || this.container.clientHeight
+      );
+    }
+
+    if (this.character) {
+      this.character.setLightState(this.lightState, this.currentConfig, this.animTime);
+    }
+    return modeChanged;
   }
 
   public getCurrentConfig(): CharacterConfig {
@@ -288,6 +345,7 @@ export class StudioViewportEngine {
    * an asynchronously decoded asset (a decal image) becomes available.
    */
   public refreshCharacter(): void {
+    this.syncPs1RenderMode();
     this.character.rebuildAll(this.currentConfig, this.currentViewport.wireframe);
     this.evaluatePoseNow();
     this.emitStats();
@@ -452,6 +510,7 @@ export class StudioViewportEngine {
     stats: ModelStats;
   } {
     this.currentConfig = config;
+    this.syncPs1RenderMode();
     this.motionState = createMotionState();
     const t0 = performance.now();
     this.character.rebuildAll(config, this.currentViewport.wireframe);
@@ -516,6 +575,7 @@ export class StudioViewportEngine {
     this.controls.autoRotateSpeed = 2.0;
 
     this.applyLightingPreset(vp.lightingPreset, vp.keyLightIntensity, vp.ambientIntensity, vp.environmentIntensity);
+    this.syncPs1RenderMode();
 
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && vp.shadowsEnabled;
     this.keyLight.castShadow = !this.isSoftwareGl && vp.shadowsEnabled;
@@ -831,7 +891,7 @@ export class StudioViewportEngine {
     this.orthoCamera.bottom = -frustum / 2;
     this.orthoCamera.updateProjectionMatrix();
 
-    this.renderer.setSize(w, h);
+    this.applyRenderResolution(w, h);
     // Immediately repopulate the drawing buffer so resizes never leave a blank canvas!
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
@@ -878,7 +938,7 @@ export class StudioViewportEngine {
     this.gridHelper.visible = prevGrid;
     this.axesHelper.visible = prevAxes;
     this.renderer.setPixelRatio(prevPr);
-    this.renderer.setSize(prevW, prevH, false);
+    this.applyRenderResolution(prevW, prevH);
     this.requestRender();
     return blob;
   }

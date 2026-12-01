@@ -1,6 +1,5 @@
 import React from 'react';
 import { PATTERN_OPTIONS, TOP_OPTIONS } from '../../../core/catalog';
-import { isOnePieceTop } from '../../../engine/garments/layers';
 import { TopClothingParams } from '../../../types/character';
 import { ColorField, SliderField, SwitchField, ThumbnailGridField } from '../../InspectorControls';
 import { LockProps, SliceSectionProps } from '../types';
@@ -9,12 +8,14 @@ import { FabricDecalEditor } from './FabricDecalEditor';
 interface TopSectionProps extends SliceSectionProps<TopClothingParams>, LockProps {}
 
 export const TopSection: React.FC<TopSectionProps> = ({ value, onPatch, locks, onToggleLock }) => {
-  const isDress = isOnePieceTop(value.style);
+  const isDress = value.style === 'dress' || value.style === 'dress_long';
+  const isOverall = value.style === 'overall_top';
+  const isOnePiece = isDress || isOverall;
 
   return (
     <>
       <ThumbnailGridField
-        label="Peça superior / Vestidos"
+        label="Peça superior / Peça única"
         kind="top"
         columns={3}
         accent={value.primaryColor}
@@ -22,9 +23,11 @@ export const TopSection: React.FC<TopSectionProps> = ({ value, onPatch, locks, o
         options={TOP_OPTIONS}
         onChange={(style) => onPatch({ style })}
       />
-      {isDress && (
+      {isOnePiece && (
         <div className="rounded-lg border border-[#0F766E]/25 bg-[#F0FDFA] dark:bg-[#0F766E]/15 px-2.5 py-2 text-[11px] text-[#0F766E] dark:text-[#5EEAD4]">
-          Vestido contínuo de peça única ativo (corpete + saia unificados sem emendas).
+          {isOverall
+            ? 'Macacão contínuo de peça única ativo (peitoral, alças, cintura e calça unificados sem emendas).'
+            : 'Vestido contínuo de peça única ativo (corpete + saia unificados sem emendas).'}
         </div>
       )}
       <ThumbnailGridField
@@ -43,8 +46,8 @@ export const TopSection: React.FC<TopSectionProps> = ({ value, onPatch, locks, o
         onToggleLock={() => onToggleLock('top.primaryColor')}
         onChange={(primaryColor) => onPatch({ primaryColor })}
       />
-      <ColorField label="Cor secundária" value={value.secondaryColor} onChange={(secondaryColor) => onPatch({ secondaryColor })} />
-      <ColorField label="Cor de detalhe / faixa" value={value.accentColor} onChange={(accentColor) => onPatch({ accentColor })} />
+      <ColorField label={isOverall ? 'Cor da camiseta interna' : 'Cor secundária'} value={value.secondaryColor} onChange={(secondaryColor) => onPatch({ secondaryColor })} />
+      <ColorField label={isOverall ? 'Cor das fivelas / botões' : 'Cor de detalhe / faixa'} value={value.accentColor} onChange={(accentColor) => onPatch({ accentColor })} />
       <SliderField
         label="Escala da estampa"
         value={value.patternScale}
@@ -63,12 +66,14 @@ export const TopSection: React.FC<TopSectionProps> = ({ value, onPatch, locks, o
       {!isDress && (
         <>
           <SwitchField label="Bolso frontal" checked={value.pocketDetail} onChange={(pocketDetail) => onPatch({ pocketDetail })} />
-          <SwitchField
-            label="Por dentro da calça"
-            description="A peça de baixo sobrepõe a barra na cintura."
-            checked={value.tucked}
-            onChange={(tucked) => onPatch({ tucked })}
-          />
+          {!isOverall && (
+            <SwitchField
+              label="Por dentro da calça"
+              description="A peça de baixo sobrepõe a barra na cintura."
+              checked={value.tucked}
+              onChange={(tucked) => onPatch({ tucked })}
+            />
+          )}
         </>
       )}
     </>

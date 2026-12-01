@@ -45,7 +45,7 @@ export function applyHairClearance(hairGroup: THREE.Group, params: HairClearance
 
   // Accessory/cloth colliders: hair must drape over these, never penetrate them.
   const colliders: SphereCollider[] = [];
-  if (back === 'backpack' || back === 'satchel' || back === 'quiver' || back === 'jetpack') {
+  if (back === 'backpack' || back === 'satchel' || back === 'quiver' || back === 'jetpack' || back === 'katana') {
     colliders.push({
       center: new THREE.Vector3(0, shoulderY - metrics.headRadius * 0.4, -(metrics.torsoDepth + 0.1)),
       radius: metrics.chestW * 0.95 + 0.04,

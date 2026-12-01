@@ -345,12 +345,14 @@ export function createParallelTransportHairLockGeometry(
       positions.push(vertex.x, vertex.y, vertex.z);
       uvs.push(j / sectionCount, t);
       if (useColors) {
-        // Sculpted beveled-ridge shading: luminous central ridge, grounded dark underside
-        const ridgeLift = y > 0.75 ? 1.06 : y > 0.15 ? 0.99 : y >= -0.05 ? 0.9 : 0.78;
+        // Sculpted stylized vertex AO: grounded darker root & underside, luminous central ridge
+        const rootAo = THREE.MathUtils.lerp(0.84, 1.0, THREE.MathUtils.smoothstep(t, 0, 0.22));
+        const ridgeLift = y > 0.75 ? 1.07 : y > 0.15 ? 0.99 : y >= -0.05 ? 0.9 : 0.74;
+        const shade = rootAo * ridgeLift;
         colors.push(
-          Math.min(1, color.r * ridgeLift),
-          Math.min(1, color.g * ridgeLift),
-          Math.min(1, color.b * ridgeLift)
+          Math.min(1, color.r * shade),
+          Math.min(1, color.g * shade),
+          Math.min(1, color.b * shade)
         );
       }
     }

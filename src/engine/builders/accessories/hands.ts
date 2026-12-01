@@ -1,8 +1,62 @@
 import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
-import { createLoftGeometry, createHandGroup } from '../../geometryHelpers';
+import { createLoftGeometry, createHandGroup, createBeveledBox } from '../../geometryHelpers';
 import { createArticulatedGlove } from '../../geometry/articulatedHand';
+import { isOnePieceOverall, isOuterwearTop, resolveTopLayerOffset } from '../../garments/layers';
 import { shiftHex } from '../../colorUtils';
+import { CharacterConfig } from '../../../types/character';
+import { BodyMetrics } from '../../anatomy/bodyMetrics';
+
+interface ForearmSleeveEnvelope {
+  hasForearmSleeve: boolean;
+  /** Lowest forearm-local Y reached by the sleeve cuff (negative). */
+  cuffBottomY: number;
+  /** Outer radius of the sleeve cuff on the forearm. */
+  cuffOuterR: number;
+  /** Outer radius of the mid-forearm sleeve. */
+  midSleeveR: number;
+}
+
+/**
+ * Mirrors top.ts sleeve math so wrist/forearm accessories (watch, bracelets,
+ * bracers) never get buried inside long sleeves or jacket cuffs.
+ */
+function resolveForearmSleeveEnvelope(config: CharacterConfig, m: BodyMetrics): ForearmSleeveEnvelope {
+  const top = config.top;
+  const sleeveless = config.rig.showBaseMesh || top.style === 'tank' || top.style === 'vest';
+  const sleeveFactor = sleeveless ? 0 : top.sleeveLength;
+
+  if (sleeveFactor <= 0.52) {
+    return {
+      hasForearmSleeve: false,
+      cuffBottomY: 0,
+      cuffOuterR: m.armRadius * 0.66,
+      midSleeveR: m.armRadius * 0.8,
+    };
+  }
+
+  const isOuterwear = isOuterwearTop(top.style);
+  const onePieceOverall = isOnePieceOverall(config);
+  const topLayerOffset = resolveTopLayerOffset(config);
+  const fatTighten = 1 - THREE.MathUtils.clamp(config.body.bodyFat ?? 0.25, 0, 1) * 0.28;
+  const baseSleevePad = isOuterwear
+    ? 0.015 * fatTighten
+    : onePieceOverall
+      ? 0.012 * fatTighten
+      : Math.min(0.016, Math.max(0.012, topLayerOffset * 0.5)) * fatTighten;
+  const sPad = baseSleevePad + top.fit * (isOuterwear ? 0.007 : 0.01);
+  const forearmFrac = Math.min(0.95, (sleeveFactor - 0.5) * 1.98);
+  const fLen = m.forearmLen * forearmFrac;
+  const cuffOuterR = m.armRadius * 0.82 + sPad * 0.76 + 0.007;
+  const midSleeveR = m.armRadius * 0.88 + sPad * 0.85 + 0.007;
+
+  return {
+    hasForearmSleeve: true,
+    cuffBottomY: -fLen - 0.005,
+    cuffOuterR,
+    midSleeveR,
+  };
+}
 
 export function buildHands(ctx: AccessoryBuildContext): void {
   const { config, wireframe } = ctx;
@@ -15,19 +69,26 @@ export function buildHands(ctx: AccessoryBuildContext): void {
 
   const wristR = m.armRadius * 0.66;
   const wScale = m.widthScale;
+  const hScale = m.heightScale;
   const isMetallic = acc.hands === 'bracelets';
+  const isBracers = acc.hands === 'bracers';
+  const sleeveEnv = resolveForearmSleeveEnvelope(config, m);
 
   const handMat = ctx.makeMat(
     {
       color: acc.handsColor,
-      roughness: isMetallic ? 0.24 : 0.6,
-      metalness: isMetallic ? 0.82 : 0.08,
+      roughness: isMetallic ? 0.24 : isBracers ? 0.44 : 0.6,
+      metalness: isMetallic ? 0.82 : isBracers ? 0.38 : 0.08,
     },
     config,
     wireframe
   );
   const handTrim = ctx.makeMat(
-    { color: shiftHex(acc.handsColor, -0.18), roughness: 0.56, metalness: 0.12 },
+    {
+      color: shiftHex(acc.handsColor, -0.18),
+      roughness: isBracers ? 0.34 : 0.56,
+      metalness: isBracers ? 0.62 : 0.12,
+    },
     config,
     wireframe
   );
@@ -80,14 +141,18 @@ export function buildHands(ctx: AccessoryBuildContext): void {
       ctx.addOutline(gloveGrp, config, 0.65);
       ctx.register(ctx.rig.root, gloveGrp);
 
-      // Tailored sculpted wrist cuff + strap clasp + subtle dorsal knuckle trim
+      // Tailored sculpted wrist cuff + strap clasp
       const cuffGrp = new THREE.Group();
       const cuffH = (isFingerless ? 0.032 : 0.044) * wScale;
+      const cuffTopExpand =
+        sleeveEnv.hasForearmSleeve && sleeveEnv.cuffBottomY <= -m.forearmLen * 0.85
+          ? Math.max(wristR * 1.18, sleeveEnv.cuffOuterR + 0.003)
+          : wristR * (isFingerless ? 1.12 : 1.19);
       const cuffGeo = createLoftGeometry(
         [
           { y: -0.004, rx: wristR * 1.09, rz: wristR * 1.02 },
-          { y: cuffH * 0.55, rx: wristR * 1.15, rz: wristR * 1.08 },
-          { y: cuffH, rx: wristR * (isFingerless ? 1.12 : 1.19), rz: wristR * (isFingerless ? 1.05 : 1.12) },
+          { y: cuffH * 0.55, rx: Math.max(wristR * 1.15, cuffTopExpand * 0.98), rz: Math.max(wristR * 1.08, cuffTopExpand * 0.94) },
+          { y: cuffH, rx: cuffTopExpand, rz: cuffTopExpand * 0.96 },
         ],
         14,
         true,
@@ -97,10 +162,9 @@ export function buildHands(ctx: AccessoryBuildContext): void {
       cuff.position.set(0, 0.008 * wScale, 0);
       cuffGrp.add(cuff);
 
-      // Metallic wrist snap stud on outer dorsal wrist
       const snap = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * wScale, 0.008 * wScale, 0.008 * wScale, 8), goldMetalMat);
       snap.rotation.z = Math.PI / 2;
-      snap.position.set(side * wristR * 1.16, cuffH * 0.58, 0);
+      snap.position.set(side * Math.max(wristR * 1.16, cuffTopExpand * 0.99), cuffH * 0.58, 0);
       snap.userData.noOutline = true;
       cuffGrp.add(snap);
 
@@ -110,15 +174,20 @@ export function buildHands(ctx: AccessoryBuildContext): void {
   } else if (acc.hands === 'watch') {
     const wGrp = new THREE.Group();
     wGrp.name = 'WristWatch';
-    const watchY = -m.forearmLen + 0.044 * m.heightScale;
+    // Sit neatly on wrist; if a long sleeve covers the wrist, fit outside cuff radius so watch is never buried
+    const defaultWatchY = -m.forearmLen + 0.04 * hScale;
+    const sleeveCoversWatch = sleeveEnv.hasForearmSleeve && sleeveEnv.cuffBottomY <= defaultWatchY + 0.012 * hScale;
+    const watchY = sleeveCoversWatch ? -m.forearmLen + 0.032 * hScale : defaultWatchY;
+    const effWristR = sleeveCoversWatch
+      ? Math.max(wristR, sleeveEnv.cuffOuterR + 0.003)
+      : wristR;
 
-    // Contoured leather/metal watch band hugging forearm wrist cleanly
     const strap = new THREE.Mesh(
       createLoftGeometry(
         [
-          { y: -0.013 * wScale, rx: wristR * 1.07, rz: wristR * 1.02 },
-          { y: 0, rx: wristR * 1.1, rz: wristR * 1.05 },
-          { y: 0.013 * wScale, rx: wristR * 1.07, rz: wristR * 1.02 },
+          { y: -0.013 * wScale, rx: effWristR * 1.06, rz: effWristR * 1.02 },
+          { y: 0, rx: effWristR * 1.09, rz: effWristR * 1.05 },
+          { y: 0.013 * wScale, rx: effWristR * 1.06, rz: effWristR * 1.02 },
         ],
         16,
         true,
@@ -131,19 +200,17 @@ export function buildHands(ctx: AccessoryBuildContext): void {
 
     // Sculpted watch case housing on outer dorsal wrist (+X on left arm in anatomical neutral)
     const caseGrp = new THREE.Group();
-    caseGrp.position.set(wristR * 1.1, watchY, 0);
+    caseGrp.position.set(effWristR * 1.09, watchY, 0);
     caseGrp.rotation.y = Math.PI / 2;
 
     const caseBody = new THREE.Mesh(new THREE.CylinderGeometry(0.024 * wScale, 0.023 * wScale, 0.013 * wScale, 16), goldMetalMat);
     caseBody.rotation.x = Math.PI / 2;
     caseGrp.add(caseBody);
 
-    // Raised metallic bezel ring
     const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.022 * wScale, 0.0038 * wScale, 6, 16), handTrim);
     bezel.position.set(0, 0, 0.006 * wScale);
     caseGrp.add(bezel);
 
-    // Crisp dial face + minute/hour hands + side winding crown
     const dial = new THREE.Mesh(
       new THREE.CircleGeometry(0.019 * wScale, 16),
       ctx.makeMat({ color: '#F8FAFC', roughness: 0.2 }, config, wireframe)
@@ -175,15 +242,20 @@ export function buildHands(ctx: AccessoryBuildContext): void {
     ctx.addOutline(wGrp, config, 0.7);
     ctx.register(ctx.rig.forearmL, wGrp);
   } else if (acc.hands === 'bracelets') {
+    const baseY = -m.forearmLen + 0.032 * hScale;
+    const sleeveCoversWrist = sleeveEnv.hasForearmSleeve && sleeveEnv.cuffBottomY <= baseY + 0.038 * hScale;
+    const effWristR = sleeveCoversWrist
+      ? Math.max(wristR, sleeveEnv.cuffOuterR + 0.004)
+      : wristR;
+
     for (const side of [-1, 1] as const) {
       const foreBone = side > 0 ? ctx.rig.forearmL : ctx.rig.forearmR;
       const bGrp = new THREE.Group();
       bGrp.name = `Bracelets_${side > 0 ? 'L' : 'R'}`;
-      const baseY = -m.forearmLen + 0.036 * m.heightScale;
 
       // 1. Wide sculpted metallic cuff bangle
       const cuff = new THREE.Mesh(
-        new THREE.TorusGeometry(wristR * 1.14, 0.0085 * wScale, 8, 18),
+        new THREE.TorusGeometry(effWristR * 1.1, 0.0085 * wScale, 8, 18),
         handMat
       );
       cuff.rotation.x = Math.PI / 2 + 0.08;
@@ -192,16 +264,16 @@ export function buildHands(ctx: AccessoryBuildContext): void {
 
       // 2. Slim gold accent ring tilted slightly
       const goldRing = new THREE.Mesh(
-        new THREE.TorusGeometry(wristR * 1.17, 0.0055 * wScale, 8, 18),
+        new THREE.TorusGeometry(effWristR * 1.13, 0.0055 * wScale, 8, 18),
         goldMetalMat
       );
       goldRing.rotation.x = Math.PI / 2 - 0.1;
-      goldRing.position.set(0, baseY + 0.02 * m.heightScale, 0);
+      goldRing.position.set(0, baseY + 0.019 * hScale, 0);
       bGrp.add(goldRing);
 
       // 3. Beaded accent bracelet (10 crisp beads encircling wrist)
       const beadCount = 10;
-      const beadOrbit = wristR * 1.15;
+      const beadOrbit = effWristR * 1.12;
       for (let b = 0; b < beadCount; b++) {
         const a = (b / beadCount) * Math.PI * 2;
         const bead = new THREE.Mesh(
@@ -210,7 +282,7 @@ export function buildHands(ctx: AccessoryBuildContext): void {
         );
         bead.position.set(
           Math.cos(a) * beadOrbit,
-          baseY + 0.036 * m.heightScale,
+          baseY + 0.034 * hScale,
           Math.sin(a) * beadOrbit
         );
         bead.userData.noOutline = true;
@@ -219,6 +291,93 @@ export function buildHands(ctx: AccessoryBuildContext): void {
 
       ctx.addOutline(bGrp, config, 0.68);
       ctx.register(foreBone, bGrp);
+    }
+  } else if (acc.hands === 'bracers') {
+    // Sculpted armored leather/metal forearm bracers wrapping cleanly over skin OR long sleeves
+    const botY = -m.forearmLen * 0.88;
+    const midY = -m.forearmLen * 0.56;
+    const topY = -m.forearmLen * 0.24;
+
+    const botR = sleeveEnv.hasForearmSleeve
+      ? Math.max(wristR * 1.14, sleeveEnv.cuffOuterR + 0.005)
+      : wristR * 1.12;
+    const midR = sleeveEnv.hasForearmSleeve
+      ? Math.max(m.armRadius * 0.86, sleeveEnv.midSleeveR + 0.005)
+      : m.armRadius * 0.84;
+    const topR = sleeveEnv.hasForearmSleeve
+      ? Math.max(m.armRadius * 0.96, sleeveEnv.midSleeveR + 0.008)
+      : m.armRadius * 0.94;
+
+    for (const side of [-1, 1] as const) {
+      const foreBone = side > 0 ? ctx.rig.forearmL : ctx.rig.forearmR;
+      const brGrp = new THREE.Group();
+      brGrp.name = `Bracers_${side > 0 ? 'L' : 'R'}`;
+
+      // Main tapered sculpted forearm gauntlet shell
+      const shell = new THREE.Mesh(
+        createLoftGeometry(
+          [
+            { y: botY, rx: botR, rz: botR * 0.96, squareness: 0.14 },
+            { y: midY, rx: midR, rz: midR * 0.96, squareness: 0.18 },
+            { y: topY, rx: topR, rz: topR * 0.96, squareness: 0.16 },
+          ],
+          16,
+          true,
+          true,
+          { axialSubdivisions: 1, smoothProfile: true }
+        ),
+        handMat
+      );
+      shell.castShadow = true;
+      brGrp.add(shell);
+
+      // Upper and lower metallic trim collars
+      for (const [ry, rr] of [
+        [botY + 0.008 * hScale, botR * 1.02],
+        [topY - 0.008 * hScale, topR * 1.01],
+      ] as const) {
+        const trimRing = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.0065 * wScale, 6, 16), goldMetalMat);
+        trimRing.rotation.x = Math.PI / 2;
+        trimRing.scale.set(1, 0.96, 1);
+        trimRing.position.set(0, ry, 0);
+        brGrp.add(trimRing);
+      }
+
+      // Outer dorsal armored guard plate + twin buckled leather straps
+      const guardH = (topY - botY) * 0.78;
+      const guard = new THREE.Mesh(
+        createBeveledBox(0.018 * wScale, guardH, botR * 1.15, 0.005 * wScale, style),
+        handTrim
+      );
+      guard.position.set(side * midR * 0.96, midY, 0);
+      guard.rotation.z = side * -0.08;
+      guard.castShadow = true;
+      brGrp.add(guard);
+
+      for (const frac of [0.34, 0.68]) {
+        const sy = THREE.MathUtils.lerp(botY, topY, frac);
+        const sr = THREE.MathUtils.lerp(botR, topR, frac) * 1.03;
+        const strapBand = new THREE.Mesh(
+          new THREE.TorusGeometry(sr, 0.006 * wScale, 6, 16),
+          handTrim
+        );
+        strapBand.rotation.x = Math.PI / 2;
+        strapBand.scale.set(1, 0.96, 1);
+        strapBand.position.set(0, sy, 0);
+        brGrp.add(strapBand);
+
+        // Brass buckle on outer edge
+        const buckle = new THREE.Mesh(
+          createBeveledBox(0.012 * wScale, 0.018 * hScale, 0.022 * wScale, 0.003, style),
+          goldMetalMat
+        );
+        buckle.position.set(side * (sr + 0.005 * wScale), sy, 0);
+        buckle.userData.noOutline = true;
+        brGrp.add(buckle);
+      }
+
+      ctx.addOutline(brGrp, config, 0.7);
+      ctx.register(foreBone, brGrp);
     }
   }
 }

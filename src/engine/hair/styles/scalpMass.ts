@@ -97,8 +97,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
       count: Math.round(14 * density),
       startEl: 1.24,
       pad: underHat ? 0.048 : 0.056,
-      width: 0.44,
-      tipW: 0.09,
+      width: 0.48,
+      tipW: 0.08,
       shade: 0.85,
       densityMul: 0.65,
       isInner: true,
@@ -109,8 +109,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
           count: Math.round(10 * density),
           startEl: 1.08,
           pad: 0.056,
-          width: 0.4,
-          tipW: 0.1,
+          width: 0.42,
+          tipW: 0.085,
           shade: 0.96,
           densityMul: 0.8,
           isInner: false,
@@ -120,8 +120,8 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
           count: Math.round(15 * density),
           startEl: 1.44,
           pad: 0.082,
-          width: 0.38,
-          tipW: 0.07,
+          width: 0.42,
+          tipW: 0.055,
           shade: 1.0,
           densityMul: 0.92,
           isInner: false,
@@ -422,7 +422,7 @@ export function addScalpMass(ctx: HairStyleContext): void {
     return;
   }
 
-  addRecessedRootShadow(ctx, 0.11, 0.62);
+  addRecessedRootShadow(ctx, 0.11, 0.78);
 
   if (hs === 'space_buns' || hs === 'twin_buns') return;
 

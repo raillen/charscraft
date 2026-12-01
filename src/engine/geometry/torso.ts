@@ -100,8 +100,9 @@ export function createTorsoGeometry(params: {
   const waistTaper = isFem ? THREE.MathUtils.lerp(1.0, 0.94, dimorphism) : isMasc ? 1.0 : 0.97;
 
   // Soft lower-belly adipose contour (plus-size) + slight elder midsection softness
-  const elderBelly = isElder ? depth * 0.08 : 0;
-  const bellyBulge = (isClothing ? fat * depth * 0.34 : fat * depth * 0.42) + elderBelly;
+  // Aligned closely between bare body and clothing so belts & waist layers conform uniformly.
+  const elderBelly = isElder ? depth * 0.06 : 0;
+  const bellyBulge = fat * depth * 0.28 + elderBelly;
   const abWall = isClothing ? 0 : definedMusc * depth * 0.10;
   const latSpread = 1 + definedMusc * 0.07;
 
@@ -187,60 +188,60 @@ export function createTorsoGeometry(params: {
     },
     {
       y: height * 0.3,
-      rx: THREE.MathUtils.lerp(baseHipRx, waistW, 0.5) * (1 + fat * 0.12),
-      rz: depth * (0.87 + fat * 0.24),
-      zOffset: 0.003 + bellyBulge * 0.32,
+      rx: THREE.MathUtils.lerp(baseHipRx, waistW, 0.48) * (1 + fat * 0.04),
+      rz: depth * (0.91 + fat * 0.08),
+      zOffset: bellyBulge * 0.15,
       squareness: sq * 0.6,
-      frontBulge: bellyBulge,
+      frontBulge: bellyBulge * 0.92,
       backIndent: isClothing ? 0.002 : 0.006 * (1 - fat * 0.6),
     },
     {
       y: height * 0.4,
       rx: waistW * shapeMul.waist * waistTaper,
-      rz: depth * (isFem ? 0.83 : 0.87) * (1 + fat * 0.16),
-      zOffset: 0.002 + bellyBulge * 0.22,
+      rz: depth * (isFem ? 0.85 : 0.87) * (1 + fat * 0.08),
+      zOffset: bellyBulge * 0.12,
       squareness: sq * 0.65,
-      frontBulge: bellyBulge * 0.45 + abWall,
+      frontBulge: bellyBulge * 0.66 + abWall,
       backIndent: isClothing ? 0.003 : 0.009 * (1 - fat * 0.7),
     },
     {
       y: height * 0.57,
       rx: THREE.MathUtils.lerp(waistW * waistTaper, chestW, 0.64) * shapeMul.chest * latSpread,
       rz: depth * 0.95 + pecBump * 0.3,
-      zOffset: 0.006,
+      zOffset: 0.005,
       squareness: sq * 0.78,
-      frontBulge: bustAmt * 0.3 + abWall * 0.6,
+      frontBulge: bellyBulge * 0.22 + bustAmt * 0.28 + abWall * 0.6,
       backIndent: isClothing ? 0.002 : 0.007,
     },
     {
       y: height * bustApexT,
-      rx: chestW * 1.01 * shapeMul.chest,
-      rz: depth * (isFem ? 0.98 : 1.02) + pecBump,
-      zOffset: 0.010 + pecBump * 0.28,
+      rx: chestW * (isClothing && sleeveless ? 0.89 : 1.01) * shapeMul.chest,
+      rz: depth * (isFem ? 0.98 : 1.01) + pecBump,
+      zOffset: depth * 0.025 + pecBump * 0.25,
       squareness: sq + (isMasc ? 0.05 : 0.01),
-      frontBulge: isFem ? bustAmt * 0.5 : pecBump * 0.45,
-      bustSplit: isFem ? bustAmt * 0.56 : 0,
+      frontBulge: isFem ? bustAmt * 0.56 : pecBump * 0.42,
+      bustSplit: isFem ? bustAmt * 0.52 : 0,
       backIndent: isClothing ? 0.002 : 0.005,
     },
     {
       y: height * 0.85,
-      rx: chestW * (isMasc ? 0.93 : 0.89) * shapeMul.chest,
-      rz: depth * (isClothing && sleeveless ? 0.82 : 0.84),
-      zOffset: 0.004,
+      rx: chestW * (isClothing && sleeveless ? 0.74 : isMasc ? 0.93 : 0.89) * shapeMul.chest,
+      rz: depth * (isClothing && sleeveless ? 0.81 : 0.84),
+      zOffset: -depth * 0.012,
       squareness: sq * 0.42,
     },
     {
       y: height * 0.93,
-      rx: THREE.MathUtils.lerp(chestW * 0.72, neckCollarRx, 0.38),
+      rx: THREE.MathUtils.lerp(chestW * (isClothing && sleeveless ? 0.58 : 0.72), neckCollarRx, 0.38),
       rz: THREE.MathUtils.lerp(depth * 0.68, neckCollarRz, 0.38),
-      zOffset: 0.001,
+      zOffset: -depth * 0.032,
       squareness: 0.12,
     },
     {
       y: height * (isClothing ? 1.005 : 1.045),
       rx: neckCollarRx,
       rz: neckCollarRz,
-      zOffset: -0.002,
+      zOffset: -neckRadius * 0.10,
       squareness: 0.05,
     }
   );

@@ -440,6 +440,19 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <path d="M10 17L12 8L16 10L20 8L22 17Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.2" />
           </>
         )}
+        {id === 'cowboy_hat' && (
+          <>
+            <path d="M4 14C6 18 11 18.5 16 18.5C21 18.5 26 18 28 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <path d="M10 17L12 7L16 9.5L20 7L22 17Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+            <circle cx="16" cy="14.5" r="1.4" fill="currentColor" />
+          </>
+        )}
+        {id === 'bucket_hat' && (
+          <>
+            <path d="M10 7H22L23.5 14H8.5L10 7Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+            <path d="M8.5 14L5 19H27L23.5 14" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.14" strokeLinejoin="round" />
+          </>
+        )}
         {id === 'beret' && (
           <>
             <path d="M7 15C7 9 25 8 25 14C25 17 20 18 14 18C9 18 7 17 7 15Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.2" />
@@ -464,6 +477,13 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
         {id === 'headband' && (
           <path d="M8 17C8 9 24 9 24 17" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
         )}
+        {id === 'headphones' && (
+          <>
+            <path d="M8 14V12C8 7.5 11.5 5 16 5C20.5 5 24 7.5 24 12V14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            <rect x="6" y="12.5" width="4" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.4" fill={accent} fillOpacity="0.28" />
+            <rect x="22" y="12.5" width="4" height="7" rx="1.8" stroke="currentColor" strokeWidth="1.4" fill={accent} fillOpacity="0.28" />
+          </>
+        )}
         {id === 'round_glasses' && (
           <>
             <circle cx="11" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.6" fill={accent} fillOpacity="0.14" />
@@ -476,6 +496,14 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <rect x="6" y="8" width="8.5" height="7" rx="1.4" stroke="currentColor" strokeWidth="1.6" fill={id === 'sunglasses' ? 'currentColor' : accent} fillOpacity={id === 'sunglasses' ? '0.65' : '0.14'} />
             <rect x="17.5" y="8" width="8.5" height="7" rx="1.4" stroke="currentColor" strokeWidth="1.6" fill={id === 'sunglasses' ? 'currentColor' : accent} fillOpacity={id === 'sunglasses' ? '0.65' : '0.14'} />
             <line x1="14.5" y1="11" x2="17.5" y2="11" stroke="currentColor" strokeWidth="1.6" />
+          </>
+        )}
+        {id === 'aviators' && (
+          <>
+            <path d="M6 9H14.5L13.5 15.5C12.5 17 8 17 7 15L6 9Z" stroke="currentColor" strokeWidth="1.5" fill="currentColor" fillOpacity="0.45" />
+            <path d="M17.5 9H26L25 15C24 17 19.5 17 18.5 15.5L17.5 9Z" stroke="currentColor" strokeWidth="1.5" fill="currentColor" fillOpacity="0.45" />
+            <line x1="13" y1="8.2" x2="19" y2="8.2" stroke="currentColor" strokeWidth="1.4" />
+            <line x1="14.5" y1="10.6" x2="17.5" y2="10.6" stroke="currentColor" strokeWidth="1.3" />
           </>
         )}
         {id === 'goggles' && (
@@ -495,6 +523,12 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <path d="M20.5 12C22 15 21 18 19 20" stroke="currentColor" strokeWidth="1.3" strokeDasharray="2 1.5" />
           </>
         )}
+        {id === 'eyepatch' && (
+          <>
+            <line x1="5" y1="6" x2="27" y2="15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <path d="M10 9.5C10 8 18 8 18 10.5C18 14.5 16 17 14 17C11.5 17 10 14 10 9.5Z" fill={accent} fillOpacity="0.55" stroke="currentColor" strokeWidth="1.5" />
+          </>
+        )}
         {id === 'scarf' && (
           <>
             <rect x="8" y="6" width="16" height="5" rx="2.5" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
@@ -507,8 +541,27 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <polygon points="16,13 18.5,16.5 16,20 13.5,16.5" fill={accent} stroke="currentColor" strokeWidth="1.2" />
           </>
         )}
+        {id === 'chain_gold' && (
+          <>
+            <path d="M7 7C9.5 16.5 22.5 16.5 25 7" stroke="currentColor" strokeWidth="3" strokeDasharray="3 1.4" strokeLinecap="round" />
+            <rect x="14" y="14.5" width="4" height="5" rx="1" fill={accent} stroke="currentColor" strokeWidth="1.2" />
+          </>
+        )}
+        {id === 'collar_spikes' && (
+          <>
+            <rect x="7" y="9.5" width="18" height="5" rx="2" fill={accent} fillOpacity="0.25" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10 9.5L11 6.5L12 9.5M15 9.5L16 6.5L17 9.5M20 9.5L21 6.5L22 9.5" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          </>
+        )}
         {id === 'tie' && (
           <path d="M14 5H18L17 9L19 18L16 21L13 18L15 9L14 5Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
+        )}
+        {id === 'bowtie' && (
+          <>
+            <path d="M7 7L15 12L7 17V7Z" fill={accent} fillOpacity="0.26" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            <path d="M25 7L17 12L25 17V7Z" fill={accent} fillOpacity="0.26" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+            <rect x="14.2" y="10" width="3.6" height="4" rx="1" fill="currentColor" />
+          </>
         )}
         {id === 'bandana' && (
           <path d="M7 8H25L16 19L7 8Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
@@ -535,6 +588,13 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <path d="M19 6L22 3M21 7L24 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </>
         )}
+        {id === 'katana' && (
+          <>
+            <line x1="8" y1="20" x2="22" y2="6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="18.5" y1="5.5" x2="22.5" y2="9.5" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+            <line x1="21.5" y1="6.5" x2="25" y2="3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </>
+        )}
         {id === 'jetpack' && (
           <>
             <rect x="9" y="6" width="5" height="11" rx="2.2" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
@@ -547,6 +607,12 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
           <>
             <path d="M15 13C11 6 5 6 5 11C5 15 10 18 15 16" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
             <path d="M17 13C21 6 27 6 27 11C27 15 22 18 17 16" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+          </>
+        )}
+        {id === 'demon_wings' && (
+          <>
+            <path d="M15 14L8 5L4 12C7 12.5 8.5 14 9 16.5C11.5 15 13 15.5 15 16.5" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.28" strokeLinejoin="round" />
+            <path d="M17 14L24 5L28 12C25 12.5 23.5 14 23 16.5C20.5 15 19 15.5 17 16.5" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.28" strokeLinejoin="round" />
           </>
         )}
         {(id === 'gloves' || id === 'fingerless') && (
@@ -565,24 +631,107 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <ellipse cx="16" cy="15" rx="7" ry="3.2" stroke="currentColor" strokeWidth="1.6" fill={accent} fillOpacity="0.2" />
           </>
         )}
-        {(id === 'mask_surgical' || id === 'bandana_mask' || id === 'cyber_mask') && (
+        {id === 'bracers' && (
+          <>
+            <path d="M10 5H22L20 19H12L10 5Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
+            <line x1="11" y1="9.5" x2="21" y2="9.5" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="11.5" y1="14.5" x2="20.5" y2="14.5" stroke="currentColor" strokeWidth="1.5" />
+          </>
+        )}
+        {id === 'mask_surgical' && (
           <>
             <path d="M8 9H24L22 18H10L8 9Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
             <line x1="11" y1="12.5" x2="21" y2="12.5" stroke="currentColor" strokeWidth="1.2" />
             <line x1="11.5" y1="15.5" x2="20.5" y2="15.5" stroke="currentColor" strokeWidth="1.2" />
           </>
         )}
-        {(id === 'studs' || id === 'hoops' || id === 'drops') && (
+        {id === 'bandana_mask' && (
+          <path d="M6 8H26L16 20L6 8Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.28" strokeLinejoin="round" />
+        )}
+        {id === 'cyber_mask' && (
           <>
-            {id === 'studs' && <><circle cx="11" cy="12" r="2.8" fill={accent} stroke="currentColor" strokeWidth="1.4" /><circle cx="21" cy="12" r="2.8" fill={accent} stroke="currentColor" strokeWidth="1.4" /></>}
-            {id === 'hoops' && <><circle cx="11" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.7" /><circle cx="21" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.7" /></>}
-            {id === 'drops' && <><polygon points="11,8 14,14 11,19 8,14" fill={accent} fillOpacity="0.3" stroke="currentColor" strokeWidth="1.4" /><polygon points="21,8 24,14 21,19 18,14" fill={accent} fillOpacity="0.3" stroke="currentColor" strokeWidth="1.4" /></>}
+            <path d="M7 9L16 7L25 9L22 18L16 20L10 18L7 9Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
+            <circle cx="10.5" cy="14" r="2" stroke="currentColor" strokeWidth="1.3" />
+            <circle cx="21.5" cy="14" r="2" stroke="currentColor" strokeWidth="1.3" />
           </>
         )}
-        {(id === 'classic' || id === 'utility' || id === 'sash') && (
+        {id === 'gas_mask' && (
+          <>
+            <ellipse cx="16" cy="12" rx="6" ry="5.5" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+            <circle cx="9" cy="15.5" r="3" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="23" cy="15.5" r="3" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="16" cy="13.5" r="2.2" stroke="currentColor" strokeWidth="1.3" />
+          </>
+        )}
+        {id === 'oni_mask' && (
+          <>
+            <path d="M7 8L16 10L25 8L22 18L16 20L10 18L7 8Z" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.28" strokeLinejoin="round" />
+            <path d="M11 16L12.5 12.5L14 16M18 16L19.5 12.5L21 16" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+          </>
+        )}
+        {id === 'studs' && (
+          <>
+            <circle cx="11" cy="12" r="2.8" fill={accent} stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="21" cy="12" r="2.8" fill={accent} stroke="currentColor" strokeWidth="1.4" />
+          </>
+        )}
+        {id === 'hoops' && (
+          <>
+            <circle cx="11" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.7" />
+            <circle cx="21" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.7" />
+          </>
+        )}
+        {id === 'drops' && (
+          <>
+            <polygon points="11,8 14,14 11,19 8,14" fill={accent} fillOpacity="0.3" stroke="currentColor" strokeWidth="1.4" />
+            <polygon points="21,8 24,14 21,19 18,14" fill={accent} fillOpacity="0.3" stroke="currentColor" strokeWidth="1.4" />
+          </>
+        )}
+        {id === 'ear_cuff' && (
+          <>
+            <path d="M13 6C9 6 8 9 8 12C8 15 9 18 13 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            <line x1="7" y1="9.5" x2="11" y2="9.5" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="7" y1="12.5" x2="11" y2="12.5" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
+            <circle cx="19" cy="12" r="2.2" fill={accent} stroke="currentColor" strokeWidth="1.3" />
+          </>
+        )}
+        {id === 'feather_earrings' && (
+          <>
+            <path d="M11 6C13.5 9.5 13.5 15.5 11 19.5C8.5 15.5 8.5 9.5 11 6Z" fill={accent} fillOpacity="0.32" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M21 6C23.5 9.5 23.5 15.5 21 19.5C18.5 15.5 18.5 9.5 21 6Z" fill={accent} fillOpacity="0.32" stroke="currentColor" strokeWidth="1.3" />
+          </>
+        )}
+        {id === 'classic' && (
           <>
             <rect x="5" y="9" width="22" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
             <rect x="13" y="8" width="6" height="8" rx="1" stroke="currentColor" strokeWidth="1.6" fill="#FFFFFF" fillOpacity="0.3" />
+          </>
+        )}
+        {id === 'utility' && (
+          <>
+            <rect x="5" y="9" width="22" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" fill={accent} fillOpacity="0.22" />
+            <rect x="7" y="10" width="5" height="7" rx="1" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.3" />
+            <rect x="20" y="10" width="5" height="7" rx="1" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.3" />
+            <rect x="14" y="8.5" width="4" height="6" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
+          </>
+        )}
+        {id === 'sash' && (
+          <>
+            <rect x="5" y="8.5" width="22" height="5.5" rx="2.2" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.24" />
+            <path d="M18 14L21 20M16 14L17 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </>
+        )}
+        {id === 'chain_belt' && (
+          <>
+            <rect x="5" y="8.5" width="22" height="5" rx="1.4" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+            <path d="M9 13.5C12 19 20 19 23 13.5" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2.2 1.4" />
+          </>
+        )}
+        {id === 'holster_belt' && (
+          <>
+            <rect x="5" y="8" width="22" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.5" fill={accent} fillOpacity="0.22" />
+            <path d="M7 13H12L11 20H8L7 13Z" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M20 13H25L24 20H21L20 13Z" fill={accent} fillOpacity="0.35" stroke="currentColor" strokeWidth="1.3" />
           </>
         )}
       </svg>

@@ -54,8 +54,8 @@ function limitHairShadowCasters(group: THREE.Group): void {
   group.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const name = object.name;
-    const occludedDetail = /(_Inner|_Mid)$/.test(name)
-      || /(Cheek|Fibers|Ringlets|Surface_Curls)/.test(name);
+    const occludedDetail = /(_Inner|_Mid|_Wisps)$/.test(name)
+      || /(Cheek|Fibers|Ringlets|Surface_Curls|Baby_Hairs)/.test(name);
     if (occludedDetail) object.castShadow = false;
   });
 }
@@ -158,7 +158,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
       isHair: true,
       vertexColors: true,
       side: THREE.DoubleSide,
-      alphaTest: 0.42 - profile.frizz * 0.15,
+      alphaTest: 0.48 - profile.frizz * 0.1,
     });
 
   const hairCardLockMat = makeCardMat('lock');
