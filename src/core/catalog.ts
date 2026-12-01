@@ -434,7 +434,25 @@ export const PATTERN_OPTIONS: CatalogOption<FabricPatternId>[] = [
   { id: 'camo', label: 'Camuflado' },
   { id: 'emblem', label: 'Estampa Central' },
   { id: 'handpainted', label: 'Pintado à Mão' },
+  { id: 'herringbone', label: 'Espinha de Peixe' },
+  { id: 'houndstooth', label: 'Pé de Galinha' },
+  { id: 'gingham', label: 'Vichy' },
+  { id: 'chevron', label: 'Zigue-zague' },
+  { id: 'argyle', label: 'Argyle' },
+  { id: 'floral', label: 'Floral' },
+  { id: 'stars', label: 'Estrelas' },
+  { id: 'marble', label: 'Mármore' },
+  { id: 'tie_dye', label: 'Tie-dye' },
+  { id: 'circuit', label: 'Circuito' },
+  { id: 'pinstripe', label: 'Risca de Giz' },
+  { id: 'terrazzo', label: 'Terrazzo' },
 ];
+
+/** Hard limits for user decals: enforced by the schema and by the inspector UI. */
+export const MAX_DECALS_PER_GARMENT = 4;
+export const MAX_DECAL_SOURCE_BYTES = 160_000;
+export const MAX_DECAL_EDGE_PX = 512;
+export const DECAL_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
 export const HEADWEAR_OPTIONS: CatalogOption<HeadwearId>[] = [
   { id: 'none', label: 'Nenhum' },
@@ -640,6 +658,9 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     secondaryColor: '#F2EFE4',
     accentColor: '#D96B4F',
     pattern: 'handpainted',
+    patternScale: 1,
+    decals: [],
+    tucked: false,
     sleeveLength: 0.95,
     fit: 0.42,
     collarDetail: true,
@@ -652,6 +673,8 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     primaryColor: '#373D52',
     secondaryColor: '#272C3D',
     pattern: 'denim',
+    patternScale: 1,
+    decals: [],
     length: 0.98,
     volume: 1.0,
     cuffDetail: true,

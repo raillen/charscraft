@@ -7,7 +7,8 @@ import { attachClothLegCollision, createClothCollisionState } from '../garments/
 import { captureSecondaryMotion } from '../secondaryMotion';
 import { resolveTopSilhouette, openFrontTorso } from '../garments/fitting';
 import { applyBodyFit } from '../garments/bodyFit';
-import { createFabricTexture, createClothBumpTexture } from '../textureGenerator';
+import { resolveTopLayerOffset, resolveTopWaistLimit } from '../garments/layers';
+import { createGarmentTexture, createClothBumpTexture } from '../textureGenerator';
 /** Shoulder yoke follows chest at its root and arm below the deltoid. */
 function applySleeveShoulderBlend(
   geometry: THREE.BufferGeometry,
@@ -28,6 +29,40 @@ function applySleeveShoulderBlend(
   });
 }
 
+/**
+ * Compresses the lower shell into the trousers for tucked shirts. Without it a
+ * tucked shirt still pokes through the waistband, because the base shell is
+ * built wider than the hips to hang over the trousers.
+ */
+function taperTorsoBelow(
+  geometry: THREE.BufferGeometry,
+  yMax: number,
+  maxRadius: number
+): void {
+  const position = geometry.attributes.position;
+  if (!position || yMax <= 0) return;
+  // Below the waistband top the shirt must sit strictly inside the trousers;
+  // above it the shell eases back to its own silhouette.
+  const hardBand = Math.min(yMax, 0.075);
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (y >= yMax) continue;
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    const radial = Math.hypot(x, z);
+    if (radial <= 1e-5) continue;
+    const t = y <= hardBand ? 0 : THREE.MathUtils.smoothstep(y, hardBand, yMax);
+    const target = THREE.MathUtils.lerp(maxRadius, radial, t);
+    if (target >= radial) continue;
+    const scale = target / radial;
+    position.setXYZ(i, x * scale, y, z * scale);
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
 export function buildTop(ctx: ModuleBuildContext): void {
   const { config, wireframe } = ctx;
     ctx.clear('top');
@@ -37,11 +72,8 @@ export function buildTop(ctx: ModuleBuildContext): void {
     const top = config.top;
     const neckR = m.neckRadius;
 
-    const clothTex = createFabricTexture({
-      pattern: top.pattern,
-      primaryColor: top.primaryColor,
-      secondaryColor: top.secondaryColor,
-      accentColor: top.accentColor,
+    const clothTex = createGarmentTexture({
+      garment: top,
       artStyle: style,
       resolution: config.materials.textureResolution,
       filter: config.materials.textureFilter,
@@ -50,7 +82,7 @@ export function buildTop(ctx: ModuleBuildContext): void {
     });
     const bumpTex =
       config.materials.clothDetailStrength > 0.1 && style !== 'voxel'
-        ? createClothBumpTexture(top.pattern)
+        ? createClothBumpTexture(top.pattern, top.patternScale)
         : null;
 
     const mainMat = ctx.makeMat(
@@ -127,6 +159,13 @@ export function buildTop(ctx: ModuleBuildContext): void {
     // Sleeveless shells get real armholes below the shoulder shelf so the
     // deltoid passes through an open edge instead of a ragged intersection.
     let outerMeshGeo = outerGeo;
+
+    if (top.tucked && style !== 'voxel') {
+      const waistLimit = resolveTopWaistLimit(config, m);
+      if (Number.isFinite(waistLimit)) {
+        taperTorsoBelow(outerGeo, m.torsoHeight * 0.18, waistLimit);
+      }
+    }
 
     // Open-front garments get a real cut through the shell instead of a closed
     // loft with a lapel overlay.
@@ -435,7 +474,12 @@ export function buildTop(ctx: ModuleBuildContext): void {
       }
       // Adapt the garment to the actual body (any shape): project cloth outside the
       // torso + deltoids so skin never bleeds through, independent of body type.
-      applyBodyFit(skinnedTorso, m, { torso: true, shoulders: true });
+      applyBodyFit(skinnedTorso, m, {
+        config,
+        torso: true,
+        shoulders: true,
+        margin: resolveTopLayerOffset(config),
+      });
       ctx.addOutline(skinnedTorso, config);
       captureSecondaryMotion(skinnedTorso);
       ctx.register('top', ctx.rig.root, skinnedTorso);

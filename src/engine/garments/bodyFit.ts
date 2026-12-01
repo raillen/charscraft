@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { BodyMetrics } from '../anatomy/bodyMetrics';
+import { CharacterConfig } from '../../types/character';
+import { createTorsoGeometry } from '../geometry/torso';
 
 export interface BodyFitOptions {
+  /** Config that produced the body; required for the sculpted torso profile. */
+  config?: CharacterConfig;
   /** Project against the torso profile from hips through the base of the neck. */
   torso?: boolean;
   /** Project against the shoulder/deltoid spheres (stops sleeveless bleed). */
@@ -18,6 +22,176 @@ export interface BodyFitOptions {
 
 interface Sphere { c: THREE.Vector3; r: number }
 interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
+
+/**
+ * Radial height field of the actual sculpted torso.
+ *
+ * The old fit used a single hip→waist→chest ellipse, which ignored the chest
+ * bust, the plus-size belly, the spine groove and the lat spread: cloth was
+ * pinned to an ellipse smaller than the body, so skin poked through on the
+ * chest and belly. Sampling the real torso loft (the same rings the body
+ * surface uses) keeps the SDF honest for every body shape.
+ */
+export interface TorsoRadialProfile {
+  yMin: number;
+  yMax: number;
+  rows: number;
+  cols: number;
+  radii: Float32Array;
+  radiusAt(y: number, theta: number): number;
+}
+
+const profileCache = new Map<string, TorsoRadialProfile>();
+const PROFILE_ROWS = 56;
+const PROFILE_COLS = 72;
+
+function profileKey(config: CharacterConfig, m: BodyMetrics): string {
+  return [
+    config.artStyle,
+    m.torsoHeight,
+    m.hipY,
+    m.hipW,
+    m.waistW,
+    m.chestW,
+    m.torsoDepth,
+    m.neckRadius,
+    config.body.musculature,
+    config.body.bodyFat,
+    config.body.torsoShape,
+    config.body.gender,
+    config.body.neckDefinition,
+  ].join('|');
+}
+
+/** Sampled mean triangle edge length, used to size the cloth margin. */
+function meanEdgeLength(geometry: THREE.BufferGeometry): number {
+  const index = geometry.index;
+  const position = geometry.attributes.position as THREE.BufferAttribute | undefined;
+  if (!index || !position) return 0.02;
+  const stride = Math.max(3, Math.floor(index.count / 600 / 3) * 3);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i + 2 < index.count; i += stride) {
+    a.fromBufferAttribute(position, index.getX(i));
+    for (let k = 1; k <= 2; k++) {
+      b.fromBufferAttribute(position, index.getX(i + k));
+      sum += a.distanceTo(b);
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : 0.02;
+}
+
+export function createTorsoRadialProfile(
+  config: CharacterConfig,
+  m: BodyMetrics
+): TorsoRadialProfile {
+  const key = profileKey(config, m);
+  const cached = profileCache.get(key);
+  if (cached) return cached;
+
+  const geometry = createTorsoGeometry({
+    style: config.artStyle,
+    polyDensity: config.materials.polyDensity,
+    height: m.torsoHeight,
+    chestW: m.chestW,
+    waistW: m.waistW,
+    hipW: m.hipW,
+    depth: m.torsoDepth,
+    neckRadius: m.neckRadius,
+    musculature: config.body.musculature,
+    bodyFat: config.body.bodyFat,
+    torsoShape: config.body.torsoShape,
+    gender: config.body.gender,
+    bodyNeckHeight: m.neckHeight,
+    bodyNeckDetail: config.body.neckDefinition,
+    radialSegments: PROFILE_COLS,
+  });
+  geometry.translate(0, m.hipY, 0);
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox ?? new THREE.Box3();
+  const yMin = box.min.y;
+  const yMax = box.max.y;
+  const radii = new Float32Array(PROFILE_ROWS * PROFILE_COLS);
+  const position = geometry.attributes.position;
+  const seen = new Uint8Array(PROFILE_ROWS * PROFILE_COLS);
+
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i);
+    const z = position.getZ(i);
+    const r = Math.hypot(x, z);
+    if (r < 1e-5) continue;
+    const row = Math.min(
+      PROFILE_ROWS - 1,
+      Math.max(0, Math.floor(((y - yMin) / Math.max(1e-5, yMax - yMin)) * PROFILE_ROWS))
+    );
+    const col = Math.min(
+      PROFILE_COLS - 1,
+      Math.max(0, Math.round(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * (PROFILE_COLS - 1)))
+    );
+    const index = row * PROFILE_COLS + col;
+    if (r > radii[index]) radii[index] = r;
+    seen[index] = 1;
+  }
+
+  // Fill empty bins so the interpolation never collapses a garment inward.
+  for (let row = 0; row < PROFILE_ROWS; row++) {
+    for (let col = 0; col < PROFILE_COLS; col++) {
+      const index = row * PROFILE_COLS + col;
+      if (seen[index]) continue;
+      let sum = 0;
+      let count = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const r = row + dr;
+          const c = (col + dc + PROFILE_COLS) % PROFILE_COLS;
+          if (r < 0 || r >= PROFILE_ROWS) continue;
+          const value = radii[r * PROFILE_COLS + c];
+          if (value > 1e-5) {
+            sum += value;
+            count++;
+          }
+        }
+      }
+      radii[index] = count > 0 ? sum / count : 0.14;
+    }
+  }
+
+  geometry.dispose();
+
+  const profile: TorsoRadialProfile = {
+    yMin,
+    yMax,
+    rows: PROFILE_ROWS,
+    cols: PROFILE_COLS,
+    radii,
+    radiusAt(y: number, theta: number): number {
+      const rowF = THREE.MathUtils.clamp(
+        ((y - yMin) / Math.max(1e-5, yMax - yMin)) * (PROFILE_ROWS - 1),
+        0,
+        PROFILE_ROWS - 1
+      );
+      const row0 = Math.floor(rowF);
+      const row1 = Math.min(PROFILE_ROWS - 1, row0 + 1);
+      const rowT = rowF - row0;
+      const colF = ((theta + Math.PI) / (Math.PI * 2)) * (PROFILE_COLS - 1);
+      const wrapped = ((colF % PROFILE_COLS) + PROFILE_COLS) % PROFILE_COLS;
+      const col0 = Math.floor(wrapped);
+      const col1 = (col0 + 1) % PROFILE_COLS;
+      const colT = wrapped - col0;
+      const a = radii[row0 * PROFILE_COLS + col0] * (1 - colT) + radii[row0 * PROFILE_COLS + col1] * colT;
+      const b = radii[row1 * PROFILE_COLS + col0] * (1 - colT) + radii[row1 * PROFILE_COLS + col1] * colT;
+      return a * (1 - rowT) + b * rowT;
+    },
+  };
+
+  if (profileCache.size > 8) profileCache.clear();
+  profileCache.set(key, profile);
+  return profile;
+}
 
 /**
  * Half-width / half-depth of the body's shoulder shelf / trapezius / neck collar
@@ -54,6 +228,8 @@ export function torsoRadiusProfile(m: BodyMetrics, t: number): [number, number] 
  */
 export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFitOptions = {}): void {
   const margin = opts.margin ?? 0.012;
+  const torsoProfile =
+    opts.torso && opts.config ? createTorsoRadialProfile(opts.config, m) : null;
   const spheres: Sphere[] = [];
   const capsules: Capsule[] = [];
 
@@ -85,6 +261,16 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
   }
 
   const torsoTop = m.hipY + m.torsoHeight;
+  /**
+   * Clearance blends back to a few millimetres at the neck opening. A garment
+   * offset of 2 cm applied to the collar ring would widen the neckline by the
+   * same amount and leave the collar floating inside the hole.
+   */
+  const marginAt = (y: number, base: number): number => {
+    if (!opts.torso) return base;
+    const k = THREE.MathUtils.smoothstep(y, torsoTop - 0.055, torsoTop + 0.02);
+    return THREE.MathUtils.lerp(base, 0.006, k);
+  };
   const baseRadiiAt = (y: number): [number, number] => {
     const t = THREE.MathUtils.clamp((y - m.hipY) / m.torsoHeight, 0, 1.045);
     if (t < 0.713) {
@@ -118,9 +304,17 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
   const distance = (p: THREE.Vector3): number => {
     let d = BIG;
     if (opts.torso && p.y > m.hipY - 0.03 && p.y < torsoTop + 0.03) {
-      const [rx, rz] = baseRadiiAt(p.y);
-      const n = Math.hypot(p.x / rx, p.z / rz);
-      d = (n - 1) * Math.min(rx, rz);
+      if (torsoProfile && p.y >= torsoProfile.yMin && p.y <= torsoProfile.yMax) {
+        // Radial distance to the sculpted torso height field. Using the real
+        // rings keeps the bust, belly, spine groove and lat spread outside the
+        // cloth instead of hiding them behind a plain ellipse.
+        const theta = Math.atan2(p.x, p.z);
+        d = Math.hypot(p.x, p.z) - torsoProfile.radiusAt(p.y, theta);
+      } else {
+        const [rx, rz] = baseRadiiAt(p.y);
+        const n = Math.hypot(p.x / rx, p.z / rz);
+        d = (n - 1) * Math.min(rx, rz);
+      }
     }
     for (const s of spheres) d = smin(d, p.distanceTo(s.c) - s.r);
     for (const c of capsules) d = smin(d, sdCapsule(p, c));
@@ -155,15 +349,21 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
     const toRoot = inv.clone().multiply(object.matrixWorld);
     const toLocal = toRoot.clone().invert();
 
+    // Coarse triangles bridge across the body curvature: their chord cuts
+    // inside the skin even when every vertex is on the offset surface. Grow the
+    // margin by the local edge length so the cloth stays proud everywhere.
+    const effectiveMargin = margin + Math.min(0.006, meanEdgeLength(object.geometry) * 0.3);
+
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(toRoot);
 
       // Project onto the smooth body SDF + margin (Newton along the gradient).
+      const vertexMargin = marginAt(v.y, effectiveMargin);
       for (let iter = 0; iter < 4; iter++) {
         const d = distance(v);
-        if (d >= margin - 1e-6) break;
+        if (d >= vertexMargin - 1e-6) break;
         gradient(v, g);
-        v.addScaledVector(g, margin - d);
+        v.addScaledVector(g, vertexMargin - d);
       }
 
       v.applyMatrix4(toLocal);
@@ -208,11 +408,12 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
           cur.fromBufferAttribute(position, i);
           cur.lerp(avg, factor);
           cur.applyMatrix4(toRoot);
+          const vertexMargin = marginAt(cur.y, effectiveMargin);
           for (let iter = 0; iter < 2; iter++) {
             const d = distance(cur);
-            if (d >= margin - 1e-6) break;
+            if (d >= vertexMargin - 1e-6) break;
             gradient(cur, g);
-            cur.addScaledVector(g, margin - d);
+            cur.addScaledVector(g, vertexMargin - d);
           }
           cur.applyMatrix4(toLocal);
           position.setXYZ(i, cur.x, cur.y, cur.z);

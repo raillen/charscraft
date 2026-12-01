@@ -157,3 +157,51 @@ test('long hair bends at the tips while the rooted crown stays fixed', () => {
     assembly.dispose();
   }
 });
+
+test('secondary motion reuses rest normals and stops uploading when settled', () => {
+  const config = structuredClone(DEFAULT_CHARACTER_CONFIG);
+  config.rig.animation = 'idle';
+  config.rig.isPlaying = true;
+
+  const geometry = new THREE.PlaneGeometry(1, 2, 8, 16);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const rest = new Float32Array(position.array);
+  const normalsBefore = new Float32Array(geometry.attributes.normal.array as Float32Array);
+  mesh.userData.secondaryFlex = 1;
+  mesh.userData.secondaryPivotY = 1;
+  mesh.userData.secondaryLength = 2;
+  mesh.userData.secondaryMinY = -1;
+  Object.defineProperty(mesh.userData, 'secondaryRest', {
+    value: new Float32Array(position.array),
+    enumerable: false,
+    configurable: true,
+  });
+
+  const root = new THREE.Group();
+  root.add(mesh);
+  const rig = { root } as unknown as Parameters<typeof applySecondaryMotion>[0];
+  const metrics = { headRadius: 0.5 } as Parameters<typeof applySecondaryMotion>[2];
+  const state = createMotionState();
+
+  for (let i = 0; i < 12; i++) {
+    applySecondaryMotion(rig, config, metrics, state, i / 60, 1 / 60);
+  }
+  assert.notDeepEqual(position.array, rest, 'motion must move vertices');
+  assert.deepEqual(
+    new Float32Array(geometry.attributes.normal.array as Float32Array),
+    normalsBefore,
+    'rest normals must not be recomputed per frame'
+  );
+
+  config.rig.isPlaying = false;
+  applySecondaryMotion(rig, config, metrics, state, 0.2, 1 / 60);
+  for (let i = 0; i < position.array.length; i++) {
+    // Tolerance instead of deep equality: restoring can turn a -0 into +0.
+    assert.ok(Math.abs(position.array[i] - rest[i]) < 1e-6, `pausing must restore vertex ${i}`);
+  }
+
+  const version = position.version;
+  applySecondaryMotion(rig, config, metrics, state, 0.3, 1 / 60);
+  assert.equal(position.version, version, 'settled frames must not re-upload the buffer');
+});

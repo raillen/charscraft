@@ -82,6 +82,13 @@ export function applySecondaryMotion(
   }
   const target = hairMotionTarget(config, time);
   stepHairMotion(state, target.x, target.z, dt);
+  // A settled, non-animated frame does not move any vertex: skip the whole tree
+  // after the single pass that restores the rest pose.
+  const settled = !isAnimated
+    && state.hairX === 0
+    && state.hairZ === 0
+    && state.hairVX === 0
+    && state.hairVZ === 0;
   rig.root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const flex = object.userData.secondaryFlex as number | undefined;
@@ -92,6 +99,7 @@ export function applySecondaryMotion(
     const position = object.geometry.attributes.position as THREE.BufferAttribute | undefined;
     if (!flex || !rest || pivotY === undefined || !length || minY === undefined || !position) return;
     if (rest.length !== position.array.length) return;
+    if (settled && object.userData.secondaryAtRest === true) return;
 
     const span = Math.max(metrics.headRadius * 0.2, pivotY - minY);
     const phase = (object.id % 7) * 0.9;
@@ -111,6 +119,9 @@ export function applySecondaryMotion(
       position.array[offset + 2] = rest[offset + 2] - state.hairX * length * bend + rippleZ;
     }
     position.needsUpdate = true;
-    object.geometry.computeVertexNormals();
+    // Normals stay from the rest pose. Secondary motion moves vertices by a few
+    // millimeters, and recomputing normals per frame costs ~0.9 µs per triangle
+    // (~20 ms/frame on 30k hair triangles) for a lighting change nobody sees.
+    object.userData.secondaryAtRest = settled;
   });
 }

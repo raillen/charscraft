@@ -51,6 +51,7 @@ function hairTriangleCount(cfg: CharacterConfig): number {
     if (!hair) return 0;
     let tris = 0;
     hair.traverse((o) => {
+      if (o.userData.isOutline) return;
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const g = mesh.geometry;
@@ -220,7 +221,7 @@ test('RC4: ponytail coily tail differs from curly (no front-view twins)', () => 
 // Budget guard: every style x texture stays under a controlled triangle ceiling so
 // refinement (more segments / locks) can never silently explode the mesh budget.
 test('hair triangle budget is controlled per style x texture', () => {
-  const BUDGET_CAP = 130000;
+  const BUDGET_CAP = 105000;
   const styles: HairStyleId[] = [
     'short_crop', 'spiky', 'side_part', 'undercut', 'bob', 'bob_curly', 'long_straight',
     'long_curly', 'lob', 'shag', 'wolf_cut', 'buzz_cut', 'quiff', 'fauxhawk', 'cornrows',

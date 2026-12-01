@@ -5,6 +5,7 @@ import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import {
   BangsStyle,
   HairStyleId,
+  HairTextureType,
   HeadShape,
   HeadwearId,
 } from '../../types/character';
@@ -471,5 +472,44 @@ test('headwear hides covered upper crown hair while keeping visible lower hair a
     }
   } finally {
     assembly.dispose();
+  }
+});
+
+test('hair shadow casters stay limited to outer layers', () => {
+  const cases: Array<[HairStyleId, HairTextureType]> = [
+    ['bob_curly', 'coily'],
+    ['long_straight', 'coily'],
+    ['curly_afro', 'coily'],
+    ['ponytail', 'curly'],
+    ['wolf_cut', 'curly'],
+    ['pixie', 'coily'],
+  ];
+  for (const [style, texture] of cases) {
+    const config = structuredClone(DEFAULT_CHARACTER_CONFIG);
+    config.hair.style = style;
+    config.hair.texture = texture;
+    config.hair.bangs = 'straight';
+    config.accessories.headwear = 'none';
+    config.seed = 'PF-HAIR-SHADOW';
+    const assembly = new ModularCharacterAssembly(config, false);
+    try {
+      assembly.syncConfig(config, false);
+      const hair = assembly.rig.root.getObjectByName('Hair');
+      assert.ok(hair, `missing hair group for ${style}/${texture}`);
+      let casters = 0;
+      hair.traverse((object) => {
+        if (!(object instanceof THREE.Mesh) || object.userData.isOutline) return;
+        if (!object.castShadow) return;
+        casters++;
+        assert.ok(
+          !/(_Inner|_Mid)$/.test(object.name),
+          `${style}/${texture}: inner layer ${object.name} must not cast a shadow`
+        );
+      });
+      assert.ok(casters >= 1, `${style}/${texture}: hair must still cast a silhouette shadow`);
+      assert.ok(casters <= 5, `${style}/${texture}: too many hair shadow casters (${casters})`);
+    } finally {
+      assembly.dispose();
+    }
   }
 });

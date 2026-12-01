@@ -1,0 +1,514 @@
+{
+  "schema": "polyforge-hair-cost/1",
+  "focus": "hair triangle budget, shadow casters and CPU cost of secondary motion",
+  "environment": {
+    "runtime": "node v22.23.2",
+    "note": "CPU timings are indicative; GPU frame time requires a real WebGL device."
+  },
+  "cases": [
+    {
+      "style": "long_straight",
+      "texture": "straight",
+      "hair": {
+        "triangles": 25294,
+        "vertices": 13075,
+        "meshes": 9,
+        "shadowCasters": 7
+      },
+      "character": {
+        "triangles": 68607,
+        "vertices": 58124,
+        "meshes": 90,
+        "shadowCasters": 32
+      },
+      "motion": {
+        "msPerFrame": 8.753,
+        "flexTriangles": 10848,
+        "flexVertices": 5664
+      }
+    },
+    {
+      "style": "long_straight",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 22606,
+        "vertices": 11731,
+        "meshes": 9,
+        "shadowCasters": 7
+      },
+      "character": {
+        "triangles": 65919,
+        "vertices": 56780,
+        "meshes": 90,
+        "shadowCasters": 32
+      },
+      "motion": {
+        "msPerFrame": 5.958,
+        "flexTriangles": 8160,
+        "flexVertices": 4320
+      }
+    },
+    {
+      "style": "long_straight",
+      "texture": "curly",
+      "hair": {
+        "triangles": 41310,
+        "vertices": 21427,
+        "meshes": 10,
+        "shadowCasters": 8
+      },
+      "character": {
+        "triangles": 84623,
+        "vertices": 66476,
+        "meshes": 91,
+        "shadowCasters": 33
+      },
+      "motion": {
+        "msPerFrame": 15.347,
+        "flexTriangles": 21072,
+        "flexVertices": 11060
+      }
+    },
+    {
+      "style": "long_straight",
+      "texture": "coily",
+      "hair": {
+        "triangles": 56942,
+        "vertices": 29175,
+        "meshes": 10,
+        "shadowCasters": 8
+      },
+      "character": {
+        "triangles": 100255,
+        "vertices": 74224,
+        "meshes": 91,
+        "shadowCasters": 33
+      },
+      "motion": {
+        "msPerFrame": 21.525,
+        "flexTriangles": 29664,
+        "flexVertices": 15308
+      }
+    },
+    {
+      "style": "bob_curly",
+      "texture": "straight",
+      "hair": {
+        "triangles": 42142,
+        "vertices": 21425,
+        "meshes": 8,
+        "shadowCasters": 6
+      },
+      "character": {
+        "triangles": 85455,
+        "vertices": 66474,
+        "meshes": 89,
+        "shadowCasters": 31
+      },
+      "motion": {
+        "msPerFrame": 0.813,
+        "flexTriangles": 480,
+        "flexVertices": 244
+      }
+    },
+    {
+      "style": "bob_curly",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 37918,
+        "vertices": 19313,
+        "meshes": 8,
+        "shadowCasters": 6
+      },
+      "character": {
+        "triangles": 81231,
+        "vertices": 64362,
+        "meshes": 89,
+        "shadowCasters": 31
+      },
+      "motion": {
+        "msPerFrame": 0.382,
+        "flexTriangles": 480,
+        "flexVertices": 244
+      }
+    },
+    {
+      "style": "bob_curly",
+      "texture": "curly",
+      "hair": {
+        "triangles": 60702,
+        "vertices": 30897,
+        "meshes": 8,
+        "shadowCasters": 6
+      },
+      "character": {
+        "triangles": 104015,
+        "vertices": 75946,
+        "meshes": 89,
+        "shadowCasters": 31
+      },
+      "motion": {
+        "msPerFrame": 0.375,
+        "flexTriangles": 480,
+        "flexVertices": 244
+      }
+    },
+    {
+      "style": "bob_curly",
+      "texture": "coily",
+      "hair": {
+        "triangles": 80366,
+        "vertices": 40655,
+        "meshes": 8,
+        "shadowCasters": 6
+      },
+      "character": {
+        "triangles": 123679,
+        "vertices": 85704,
+        "meshes": 89,
+        "shadowCasters": 31
+      },
+      "motion": {
+        "msPerFrame": 0.983,
+        "flexTriangles": 1248,
+        "flexVertices": 628
+      }
+    },
+    {
+      "style": "curly_afro",
+      "texture": "straight",
+      "hair": {
+        "triangles": 47014,
+        "vertices": 24239,
+        "meshes": 5,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 90327,
+        "vertices": 69288,
+        "meshes": 86,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.033,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "curly_afro",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 47014,
+        "vertices": 24239,
+        "meshes": 5,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 90327,
+        "vertices": 69288,
+        "meshes": 86,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.033,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "curly_afro",
+      "texture": "curly",
+      "hair": {
+        "triangles": 71726,
+        "vertices": 37339,
+        "meshes": 5,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 115039,
+        "vertices": 82388,
+        "meshes": 86,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.03,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "curly_afro",
+      "texture": "coily",
+      "hair": {
+        "triangles": 89382,
+        "vertices": 46057,
+        "meshes": 5,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 132695,
+        "vertices": 91106,
+        "meshes": 86,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.03,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "ponytail",
+      "texture": "straight",
+      "hair": {
+        "triangles": 28030,
+        "vertices": 14416,
+        "meshes": 7,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 71343,
+        "vertices": 59465,
+        "meshes": 88,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.897,
+        "flexTriangles": 1152,
+        "flexVertices": 715
+      }
+    },
+    {
+      "style": "ponytail",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 28030,
+        "vertices": 14416,
+        "meshes": 7,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 71343,
+        "vertices": 59465,
+        "meshes": 88,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.936,
+        "flexTriangles": 1152,
+        "flexVertices": 715
+      }
+    },
+    {
+      "style": "ponytail",
+      "texture": "curly",
+      "hair": {
+        "triangles": 39614,
+        "vertices": 20328,
+        "meshes": 7,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 82927,
+        "vertices": 65377,
+        "meshes": 88,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.963,
+        "flexTriangles": 1152,
+        "flexVertices": 715
+      }
+    },
+    {
+      "style": "ponytail",
+      "texture": "coily",
+      "hair": {
+        "triangles": 51998,
+        "vertices": 26474,
+        "meshes": 7,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 95311,
+        "vertices": 71523,
+        "meshes": 88,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 1.113,
+        "flexTriangles": 1392,
+        "flexVertices": 835
+      }
+    },
+    {
+      "style": "wolf_cut",
+      "texture": "straight",
+      "hair": {
+        "triangles": 28798,
+        "vertices": 15021,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 72111,
+        "vertices": 60070,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.874,
+        "flexTriangles": 1120,
+        "flexVertices": 770
+      }
+    },
+    {
+      "style": "wolf_cut",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 28798,
+        "vertices": 15021,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 72111,
+        "vertices": 60070,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.871,
+        "flexTriangles": 1120,
+        "flexVertices": 770
+      }
+    },
+    {
+      "style": "wolf_cut",
+      "texture": "curly",
+      "hair": {
+        "triangles": 45710,
+        "vertices": 23803,
+        "meshes": 7,
+        "shadowCasters": 5
+      },
+      "character": {
+        "triangles": 89023,
+        "vertices": 68852,
+        "meshes": 88,
+        "shadowCasters": 30
+      },
+      "motion": {
+        "msPerFrame": 1.583,
+        "flexTriangles": 2080,
+        "flexVertices": 1430
+      }
+    },
+    {
+      "style": "wolf_cut",
+      "texture": "coily",
+      "hair": {
+        "triangles": 60814,
+        "vertices": 31277,
+        "meshes": 7,
+        "shadowCasters": 5
+      },
+      "character": {
+        "triangles": 104127,
+        "vertices": 76326,
+        "meshes": 88,
+        "shadowCasters": 30
+      },
+      "motion": {
+        "msPerFrame": 0.04,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "pixie",
+      "texture": "straight",
+      "hair": {
+        "triangles": 17070,
+        "vertices": 9025,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 60383,
+        "vertices": 54074,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.084,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "pixie",
+      "texture": "wavy",
+      "hair": {
+        "triangles": 17070,
+        "vertices": 9025,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 60383,
+        "vertices": 54074,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.039,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    },
+    {
+      "style": "pixie",
+      "texture": "curly",
+      "hair": {
+        "triangles": 22590,
+        "vertices": 11871,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 65903,
+        "vertices": 56920,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.473,
+        "flexTriangles": 576,
+        "flexVertices": 400
+      }
+    },
+    {
+      "style": "pixie",
+      "texture": "coily",
+      "hair": {
+        "triangles": 40318,
+        "vertices": 20703,
+        "meshes": 6,
+        "shadowCasters": 4
+      },
+      "character": {
+        "triangles": 83631,
+        "vertices": 65752,
+        "meshes": 87,
+        "shadowCasters": 29
+      },
+      "motion": {
+        "msPerFrame": 0.04,
+        "flexTriangles": 0,
+        "flexVertices": 0
+      }
+    }
+  ]
+}

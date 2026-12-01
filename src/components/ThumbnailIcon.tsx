@@ -303,6 +303,106 @@ export const ThumbnailIcon: React.FC<ThumbnailIconProps> = ({ kind, id, accent =
             <ellipse cx="19" cy="18" rx="6" ry="4" fill="currentColor" fillOpacity="0.6" />
           </>
         )}
+        {id === 'knit' && (
+          <>
+            <path d="M5 8L8 13L11 8M11 8L14 13L17 8M17 8L20 13L23 8" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.7" />
+            <path d="M5 16L8 21L11 16M11 16L14 21L17 16M17 16L20 21L23 16" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.45" />
+          </>
+        )}
+        {id === 'leather' && (
+          <>
+            <ellipse cx="10" cy="11" rx="5" ry="3" fill="currentColor" fillOpacity="0.24" />
+            <ellipse cx="19" cy="18" rx="4" ry="2.4" fill="currentColor" fillOpacity="0.32" />
+            <path d="M4 22C9 17 18 16 24 20" stroke="currentColor" strokeWidth="1.2" strokeOpacity="0.4" />
+          </>
+        )}
+        {id === 'handpainted' && (
+          <>
+            <ellipse cx="9" cy="10" rx="4" ry="2.6" fill="currentColor" fillOpacity="0.22" />
+            <ellipse cx="18" cy="16" rx="4.6" ry="2.8" fill="currentColor" fillOpacity="0.26" />
+            <ellipse cx="12" cy="21" rx="3" ry="2" fill="currentColor" fillOpacity="0.18" />
+          </>
+        )}
+        {id === 'herringbone' && (
+          <path d="M4 22L10 8M10 8L14 18M14 18L18 8M18 8L24 22" stroke="currentColor" strokeWidth="2" strokeOpacity="0.6" strokeLinejoin="round" />
+        )}
+        {id === 'houndstooth' && (
+          <>
+            <path d="M5 5H13V11H9V15H5Z" fill="currentColor" fillOpacity="0.55" />
+            <path d="M15 15H23V21H19V25H15Z" fill="currentColor" fillOpacity="0.55" />
+            <path d="M15 5H19V9H23V13H15Z" fill="currentColor" fillOpacity="0.3" />
+          </>
+        )}
+        {id === 'gingham' && (
+          <>
+            <rect x="3" y="3" width="22" height="22" fill="none" />
+            <rect x="3" y="3" width="6" height="22" fill="currentColor" fillOpacity="0.22" />
+            <rect x="15" y="3" width="6" height="22" fill="currentColor" fillOpacity="0.22" />
+            <rect x="3" y="3" width="22" height="6" fill="currentColor" fillOpacity="0.22" />
+            <rect x="3" y="15" width="22" height="6" fill="currentColor" fillOpacity="0.22" />
+          </>
+        )}
+        {id === 'chevron' && (
+          <path d="M3 18L8 10L13 18L18 10L23 18M3 24L8 16L13 24L18 16L23 24" stroke="currentColor" strokeWidth="2" strokeOpacity="0.6" fill="none" />
+        )}
+        {id === 'argyle' && (
+          <>
+            <path d="M3 9L14 3L25 9L14 15ZM3 19L14 13L25 19L14 25Z" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.5" fill="currentColor" fillOpacity="0.12" />
+            <path d="M3 19L14 25L25 19" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.5" />
+          </>
+        )}
+        {id === 'floral' && (
+          <>
+            <circle cx="10" cy="11" r="2.2" fill="currentColor" fillOpacity="0.55" />
+            <circle cx="10" cy="6.5" r="1.8" fill="currentColor" fillOpacity="0.4" />
+            <circle cx="14.5" cy="11" r="1.8" fill="currentColor" fillOpacity="0.4" />
+            <circle cx="10" cy="15.5" r="1.8" fill="currentColor" fillOpacity="0.4" />
+            <circle cx="19" cy="20" r="2" fill="currentColor" fillOpacity="0.5" />
+          </>
+        )}
+        {id === 'stars' && (
+          <>
+            <path d="M9 4L10.6 8.2L15 8.4L11.6 11.2L12.6 15.5L9 13L5.4 15.5L6.4 11.2L3 8.4L7.4 8.2Z" fill="currentColor" fillOpacity="0.6" transform="translate(4 2) scale(0.82)" />
+            <path d="M9 4L10.6 8.2L15 8.4L11.6 11.2L12.6 15.5L9 13L5.4 15.5L6.4 11.2L3 8.4L7.4 8.2Z" fill="currentColor" fillOpacity="0.4" transform="translate(1 12) scale(0.6)" />
+          </>
+        )}
+        {id === 'marble' && (
+          <>
+            <path d="M3 8C8 6 10 12 14 10C18 8 20 14 25 12" stroke="currentColor" strokeWidth="1.8" strokeOpacity="0.55" fill="none" />
+            <path d="M3 18C7 15 10 21 15 18C19 15.5 21 21 25 19" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.35" fill="none" />
+            <path d="M3 23C8 21 12 24 17 22C20 21 22 23 25 22" stroke="currentColor" strokeWidth="1" strokeOpacity="0.25" fill="none" />
+          </>
+        )}
+        {id === 'tie_dye' && (
+          <>
+            <circle cx="14" cy="14" r="10" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2.4" fill="none" />
+            <circle cx="14" cy="14" r="6.4" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2.8" fill="none" />
+            <circle cx="14" cy="14" r="2.6" fill="currentColor" fillOpacity="0.6" />
+          </>
+        )}
+        {id === 'circuit' && (
+          <>
+            <path d="M4 8H12V16H20M20 16H24M8 22H16V16M12 8V4" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.6" fill="none" />
+            <circle cx="12" cy="8" r="1.8" fill="currentColor" fillOpacity="0.7" />
+            <circle cx="20" cy="16" r="1.8" fill="currentColor" fillOpacity="0.7" />
+            <circle cx="16" cy="22" r="1.8" fill="currentColor" fillOpacity="0.5" />
+          </>
+        )}
+        {id === 'pinstripe' && (
+          <>
+            <line x1="7" y1="2" x2="7" y2="26" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
+            <line x1="14" y1="2" x2="14" y2="26" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
+            <line x1="21" y1="2" x2="21" y2="26" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
+          </>
+        )}
+        {id === 'terrazzo' && (
+          <>
+            <path d="M6 8L10 6L12 10L8 12Z" fill="currentColor" fillOpacity="0.45" />
+            <path d="M17 7L21 9L19 13L15 11Z" fill="currentColor" fillOpacity="0.3" />
+            <path d="M7 18L12 17L13 21L9 23Z" fill="currentColor" fillOpacity="0.35" />
+            <path d="M17 18L21 17L23 21L18 23Z" fill="currentColor" fillOpacity="0.5" />
+          </>
+        )}
       </svg>
     );
   }

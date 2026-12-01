@@ -17,7 +17,7 @@ Esta seção registra o que já está no código e o que permanece no roadmap. A
 | 2 — Anatomia e skinning | Concluída | Lofts com `smoothProfile`/`hardRingIndices`; braços, pernas, torso, pélvis, mangas e saias compartilham o esqueleto; testes de flexão, espaço de repouso e exportação |
 | 3 — Rosto e landmarks | Concluída | `anatomy/faceSurface.ts` + `anatomy/landmarks.ts`; olhos, sobrancelhas, boca, óculos e máscaras ancorados na superfície |
 | 4 — Cabelo e acessórios | Concluída | `hair/scalp.ts`, `hair/styles/*`, `hair/hairCardGeometry.ts` e `textures/hairCards.ts`; cards alpha com camadas de profundidade, franjas e clumps curvos; chapéus ocultam só a região coberta |
-| 5 — Vestuário e cobertura | Concluída (v1) | `garments/coverage.ts` + `fitting.ts`: pernas/mãos/torso/mangas filtrados por cobertura, perfis de torso por peça, abertura frontal real em jaqueta/casaco/colete, calça com cós/carcela/passantes. A topologia ainda compartilha o loft base |
+| 5 — Vestuário e cobertura | Concluída (v2) | `garments/layers.ts` (pilha de camadas + tuck), `bodyFit` com SDF do torso esculpido e margem adaptativa, cós derivado da camada superior, pélvis sem aba, `textures/garmentTexture.ts` com padrão escalável + decals. Evidência: `docs/baseline/cloth-layers/after.json` e 152 testes |
 | 6 — Character DNA | Concluída (v1) | Streams independentes, arquétipos de silhueta, temas de cor, DNA visível na seed (`GENERATOR_VERSION = 4`); testes de lote, compatibilidade exaustiva de tops/bottoms e médias de silhueta |
 | 7 — Desempenho e exportação | Pendente | Exportação atual validada por testes; falta simplificação real de malha, LOD medido e round-trip GLB/glTF em ferramenta externa |
 
@@ -329,6 +329,7 @@ Usar CharacterConfig como fonte de verdade. Derivar um contexto de geração (m�
 - Ao migrar para SkinnedMesh, revisar clonagem (SkeletonUtils.clone quando apropriado), bind matrices, skinIndex/skinWeight, animações e tratamento de materiais. Não exportar uma malha deformável como estática por acidente.
 - Validar GLB/glTF reimportando com GLTFLoader e verificando também em uma ferramenta de destino, como Blender ou Godot. Isso não torna a geração dependente dessas ferramentas. Comparar escala, poses, materiais, geometria e animações.
 - Testar JSON export/import e OBJ estático; revisar exportação de atlas facial.
+- **Cabelo:** custo medido em `docs/baseline/phase15-cabelo-performance/`. Pendências de LOD, mechas externas e carga em lote no `docs/BACKLOG.md`; avaliar o cenário "tudo junto" (memória de textura, tempo de build, draw calls com N personagens) antes de otimizar.
 
 ### Metas iniciais (propostas, não garantidas)
 

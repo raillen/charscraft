@@ -478,7 +478,11 @@ export function randomizeCharacter(
     next.top.primaryColor = pickOrKeep(locks, 'top', 'primaryColor', current.top.primaryColor, palette.colors.topPrimary);
     next.top.secondaryColor = pickOrKeep(locks, 'top', 'secondaryColor', current.top.secondaryColor, palette.colors.topSecondary);
     next.top.accentColor = pickOrKeep(locks, 'top', 'accentColor', current.top.accentColor, palette.colors.topAccent);
-    next.top.pattern = pickOrKeep(locks, 'top', 'pattern', current.top.pattern, rng.pick<FabricPatternId>(['solid', 'stripes_h', 'plaid', 'denim', 'knit', 'emblem', 'handpainted']));
+    next.top.pattern = pickOrKeep(locks, 'top', 'pattern', current.top.pattern, rng.pick<FabricPatternId>([
+      'solid', 'stripes_h', 'stripes_v', 'plaid', 'gingham', 'knit', 'denim', 'emblem',
+      'handpainted', 'herringbone', 'houndstooth', 'chevron', 'argyle', 'floral', 'stars',
+      'marble', 'tie_dye', 'circuit', 'pinstripe', 'terrazzo', 'camo', 'dots', 'leather',
+    ]));
     next.top.sleeveLength = pickOrKeep(locks, 'top', 'sleeveLength', current.top.sleeveLength, round2(rng.range(0.3, 1.0)));
     next.top.fit = pickOrKeep(locks, 'top', 'fit', current.top.fit, round2(next.body.gender === 'feminine' ? rng.range(0.18, 0.5) : rng.range(0.28, 0.68)));
     next.top.collarDetail = pickOrKeep(locks, 'top', 'collarDetail', current.top.collarDetail, rng.chance(0.7));
@@ -497,7 +501,10 @@ export function randomizeCharacter(
     next.bottom.style = pickOrKeep(locks, 'bottom', 'style', current.bottom.style, rng.pick(bottomPool));
     next.bottom.primaryColor = pickOrKeep(locks, 'bottom', 'primaryColor', current.bottom.primaryColor, palette.colors.bottomPrimary);
     next.bottom.secondaryColor = pickOrKeep(locks, 'bottom', 'secondaryColor', current.bottom.secondaryColor, palette.colors.topAccent);
-    next.bottom.pattern = pickOrKeep(locks, 'bottom', 'pattern', current.bottom.pattern, rng.pick<FabricPatternId>(['solid', 'denim', 'plaid', 'stripes_v', 'handpainted']));
+    next.bottom.pattern = pickOrKeep(locks, 'bottom', 'pattern', current.bottom.pattern, rng.pick<FabricPatternId>([
+      'solid', 'denim', 'plaid', 'stripes_v', 'handpainted', 'herringbone', 'pinstripe',
+      'houndstooth', 'gingham', 'terrazzo', 'argyle', 'chevron', 'leather', 'camo',
+    ]));
     next.bottom.length = pickOrKeep(locks, 'bottom', 'length', current.bottom.length, round2(rng.range(0.8, 1.0)));
     next.bottom.volume = pickOrKeep(locks, 'bottom', 'volume', current.bottom.volume, round2(rng.range(0.95, 1.15)));
     next.bottom.cuffDetail = pickOrKeep(locks, 'bottom', 'cuffDetail', current.bottom.cuffDetail, rng.chance(0.6));

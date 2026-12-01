@@ -282,6 +282,23 @@ export class StudioViewportEngine {
     return this.currentConfig;
   }
 
+  /**
+   * Forces a full rebuild even when the config object did not change. Used when
+   * an asynchronously decoded asset (a decal image) becomes available.
+   */
+  public refreshCharacter(): void {
+    this.character.rebuildAll(this.currentConfig, this.currentViewport.wireframe);
+    this.evaluatePoseNow();
+    this.emitStats();
+    this.updateLoopState();
+    if (!this.continuousRunning && !this.renderBusy) {
+      this.controls.update();
+      this.renderer.render(this.scene, this.activeCamera);
+    } else {
+      this.requestRender();
+    }
+  }
+
   /** Read-only development inspection of mesh ownership and current world bounds. */
   public inspectRig(): Array<{
     name: string;

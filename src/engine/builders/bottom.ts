@@ -3,11 +3,15 @@ import { ModuleBuildContext } from './context';
 import { getRadialSegments, createBeveledBox, createLoftGeometry, createLimbSegmentGeometry } from '../geometryHelpers';
 import type { LoftRing } from '../geometryHelpers';
 import { BONE_INDEX, createContinuousLegGeometry } from '../anatomy/skinWeights';
-import { createFabricTexture } from '../textureGenerator';
+import { createGarmentTexture, createClothBumpTexture } from '../textureGenerator';
 import { applySkinWeights, createRigidSkinnedMesh } from '../riggedGeometry';
 import { attachClothLegCollision, createClothCollisionState } from '../garments/clothCollision';
 import { resolveSkirtLength } from '../garments/fitting';
 import { applyBodyFit } from '../garments/bodyFit';
+import {
+  resolveBottomLayerOffset,
+  resolveWaistbandLimit,
+} from '../garments/layers';
 /** Pelvis cloth follows the thigh at its side walls, avoiding a floating hip shelf. */
 function applyPelvisSkinning(geometry: THREE.BufferGeometry, hipY: number): void {
   applySkinWeights(geometry, (point) => {
@@ -30,11 +34,8 @@ export function buildBottom(ctx: ModuleBuildContext): void {
     const poly = config.materials.polyDensity;
     const bot = config.bottom;
 
-    const fabricTex = createFabricTexture({
-      pattern: bot.pattern,
-      primaryColor: bot.primaryColor,
-      secondaryColor: bot.secondaryColor,
-      accentColor: bot.primaryColor,
+    const fabricTex = createGarmentTexture({
+      garment: bot,
       artStyle: style,
       resolution: config.materials.textureResolution,
       filter: config.materials.textureFilter,
@@ -46,6 +47,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
       {
         color: bot.primaryColor,
         map: fabricTex,
+        bumpMap:
+          config.materials.clothDetailStrength > 0.1 && style !== 'voxel'
+            ? createClothBumpTexture(bot.pattern, bot.patternScale)
+            : null,
+        bumpScale: 0.01 * config.materials.clothDetailStrength,
         roughness: bot.materialRoughness,
         metalness: 0.03,
       },
@@ -79,8 +85,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           { y: m.torsoHeight * 0.22, rx: THREE.MathUtils.lerp(m.hipW, m.waistW, 0.48) + pad * 0.86, rz: m.torsoDepth * 0.9 + pad * 0.82, zOffset: -0.002, squareness: 0.16 },
         ]
       : [
-          { y: -0.095, rx: m.hipW * 0.78 + pad * 0.68, rz: m.torsoDepth * 0.82 + pad * 0.68, zOffset: -0.003, squareness: 0.14 },
-          { y: -0.038, rx: m.hipW * 0.95 + pad * 0.78, rz: m.torsoDepth * 0.9 + pad * 0.74, zOffset: -0.004, squareness: 0.18 },
+          // Seat volume: a narrow, shallow ring that reads as the trouser seat
+          // instead of the wide oval "diaper flap" that used to sit over the
+          // waistband when the shirt was untucked.
+          { y: -0.072, rx: m.hipW * 0.9 + pad * 0.68, rz: m.torsoDepth * 0.7 + pad * 0.6, zOffset: -0.012, squareness: 0.24 },
+          { y: -0.03, rx: m.hipW * 0.97 + pad * 0.78, rz: m.torsoDepth * 0.88 + pad * 0.7, zOffset: -0.006, squareness: 0.2 },
           { y: m.torsoHeight * 0.02, rx: m.hipW * 0.93 + sharedPad * 0.32, rz: m.torsoDepth * 0.84 + sharedPad * 0.28, zOffset: -0.004, squareness: 0.16 },
           { y: m.torsoHeight * 0.14, rx: Math.min(m.hipW, m.waistW) * 0.92, rz: m.torsoDepth * 0.78, zOffset: -0.004, squareness: 0.14 },
         ];
@@ -103,8 +112,15 @@ export function buildBottom(ctx: ModuleBuildContext): void {
     // of a generic loft cylinder ending at the hips.
     const waistSegs = getRadialSegments(style, poly, 16);
     const waistY = m.torsoHeight * 0.06;
-    const waistR = (m.hipW + pad * 0.55) * 1.005;
-    const waistD = (m.torsoDepth + pad * 0.5) * 1.005;
+    // The waistband must live on the correct side of the shirt: hidden under an
+    // untucked top, visible above a tucked one. The limit comes from the top's
+    // fitted layer, so this stays valid for every body shape.
+    const waistLimit = resolveWaistbandLimit(config, m, m.hipY + waistY);
+    const waistbaseR = (m.hipW + pad * 0.55) * 1.005;
+    const waistbaseD = (m.torsoDepth + pad * 0.5) * 1.005;
+    const waistScale = Math.min(1, waistLimit / Math.max(1e-5, waistbaseR));
+    const waistR = waistbaseR * waistScale;
+    const waistD = waistbaseD * waistScale;
     const waistband = new THREE.Mesh(
       createLoftGeometry(
         [
@@ -160,6 +176,18 @@ export function buildBottom(ctx: ModuleBuildContext): void {
           squareness: 0.14,
         },
       ];
+      // A long top (coat/tunic) hangs outside the skirt: pull the skirt's upper
+      // rings inside the top so the two never share a surface at the waist.
+      if (!config.top.tucked) {
+        const skipLimitY = m.torsoHeight * 0.16;
+        for (const ring of skirtRings) {
+          if (ring.y < skipLimitY) continue;
+          const ringLimit = resolveWaistbandLimit(config, m, m.hipY + ring.y);
+          const scale = Math.min(1, ringLimit / Math.max(1e-5, ring.rx));
+          ring.rx *= scale;
+          ring.rz *= scale;
+        }
+      }
       const skirtGeo = createLoftGeometry(skirtRings, segs, false, true, {
         axialSubdivisions: style === 'voxel' ? 0 : 2,
         smoothProfile: true,
@@ -287,7 +315,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         skinned.castShadow = child.castShadow;
         pelvisSkin.add(skinned);
       }
-      applyBodyFit(pelvisSkin, m, { torso: true, legs: true });
+      applyBodyFit(pelvisSkin, m, {
+        config,
+        torso: true,
+        margin: resolveBottomLayerOffset(config),
+      });
       ctx.addOutline(pelvisSkin, config);
       ctx.register('bottom', ctx.rig.root, pelvisSkin);
     }
@@ -356,7 +388,11 @@ export function buildBottom(ctx: ModuleBuildContext): void {
         trouserMesh.frustumCulled = false;
         trouserMesh.bind(ctx.rig.skeleton, new THREE.Matrix4());
         trouserGrp.add(trouserMesh);
-        applyBodyFit(trouserGrp, m, { legs: true });
+        applyBodyFit(trouserGrp, m, {
+          config,
+          legs: true,
+          margin: resolveBottomLayerOffset(config) - 0.002,
+        });
         ctx.addOutline(trouserGrp, config);
         ctx.register('bottom', ctx.rig.root, trouserGrp);
 

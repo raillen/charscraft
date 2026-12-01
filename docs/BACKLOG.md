@@ -36,6 +36,39 @@ Analisar, corrigir e implementar melhorias de qualidade/anatomia/acabamento em:
 - [x] **Franja do afro** — hairline frontal do afro elevado (`evaluateHairlineNy` frontNy 0.42→0.52) para assentar acima da sobrancelha; testes de cabelo verdes. Confirmação visual pendente (RAM).
 - [ ] Acabamento fino dos clumps (densidade na franja, menos "leque" nas pontas).
 
+## Pendente — Cabelo (desempenho)
+
+Rodada atual concluída; baseline em `docs/baseline/phase15-cabelo-performance/`.
+
+- [x] **Custo por frame** — normais não recalculadas no motion, pose parada sem reupload, sombra só nas camadas de silhueta e camadas internas com menos segmentos. Pior caso: 21,5 → 2,3 ms de CPU por frame; casters de sombra 8 → 2 por estilo; cabelo −9,5% de triângulos.
+- [ ] **LOD de cabelo** — 3 níveis por distância: perto = atual; médio = metade dos segmentos e sem detalhe fino; longe = shell ou atlas de cards. Critérios: silhueta, sombra e transição sem popping. Só entra com medição no viewport.
+- [ ] **Mechas externas mais baratas** — coroa e curtain externos são os maiores meshes (32–38k tris no bob/afro coily). Testar seção de 8 → 6 lados e/ou `polyDensity` 5–10% menor só na camada externa, com close antes/depois.
+- [ ] **Motion no vertex shader** — levar onda e gravidade para o material e parar de reenviar posições por frame. Hoje o CPU já caiu 89%; só retomar se voltar a pesar.
+- [ ] **Sombra de contato** — se o LOD remover casters, adicionar sombra fake/AO para o cabelo não perder aderência ao corpo.
+
+## Futuro — Carregamento em lote ("tudo junto")
+
+Cenário-alvo: todos os estilos × texturas (e, quando entrarem, os presets de roupa) carregados na mesma sessão/cena.
+
+- [ ] **Orçamento de texturas** — medir o cache atual (72 ativas + 48 aposentadas, cards até 256²) e trocar o limite por bytes, não por contagem.
+- [ ] **Atlas de cards** — avaliar atlas único de cabelo para reduzir binds e memória; validar mipmap, alphaTest e costura de UV.
+- [ ] **Tempo de build por estilo** — medir geometria + textura por estilo; pré-carregar em idle ou cachear por seed.
+- [ ] **Draw calls com N personagens** — medir com 4, 8 e 16 personagens; decidir merge por material e instancing de acessórios.
+- [ ] **Meta da cena cheia** — fixar teto de memória e de frame time antes de otimizar.
+
+## Concluído — Roupas (30/11/2026)
+
+- [x] **Sobreposição cós × camisa** — pilha de camadas em `garments/layers.ts` (fundo 10 mm, top por dentro 4 mm, top por fora 20 mm, saia 12 mm, casaco 26 mm) e regra de tuck (`top.tucked`). Relatório: cós 10–21 mm dentro da camisa por fora; 9 mm por fora da camisa por dentro.
+- [x] **Pele atravessando a roupa** — o SDF do fitting deixou de ser uma elipse e passou a amostrar os anéis reais do tronco (busto, barriga, costas, latíssimo) em `createTorsoRadialProfile`; margem cresce com a aresta do triângulo. `skinAhead = 0` em 7 combinações.
+- [x] **Pélvis com “aba”** — anel de assento mais estreito e recuado; cós não corta mais a virilha.
+- [x] **Textura chapada / resolução 512 ignorada** — `createFabricTexture` respeita 64–512, grão de fibra, mottle tonal, costura de barra e bump ladrilhado.
+- [x] **Escala de estampa** — `patternScale` 0,5–4 em top e bottom.
+- [x] **12 padrões novos** — espinha de peixe, pé de galinha, vichy, zigue-zague, argyle, floral, estrelas, mármore, tie-dye, circuito, risca de giz e terrazzo (23 no total), com miniatura e cobertura de teste.
+- [x] **Decals** — upload PNG/JPEG/WebP por peça (até 4), grade 1–8 × 1–8, modos normal/multiplicar/tela/sobrepor/luz suave/adicionar, opacidade, posição, tamanho, rotação, tingimento e espelho; imagem reduzida/recomprimida e sanitizada no schema.
+- [ ] **Gola loftada** — o torus atual segue o aro do decote, mas ainda não é uma banda com espessura variável.
+- [ ] **Confirmação visual em WebGL** — bump, legibilidade das estampas e decal em mangas/pernas.
+- [ ] **Custo de GPU** — medir mapas de 512 px + decals em cena cheia.
+
 ## Concluído (referência)
 
 - Cabelo por clumps sólidos esculpidos com degradê (match das referências), sem careca.

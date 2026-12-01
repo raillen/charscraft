@@ -18,6 +18,7 @@ import { HairStyleContext } from './styles/context';
 import { blendHex } from './palette';
 import { addScalpMass } from './styles/scalpMass';
 import { addCropSidePartUndercut } from './styles/cropsidepartundercut';
+
 import { addMohawk } from './styles/mohawk';
 import { addAfroVoxel } from './styles/afrovoxel';
 import { addSpiky } from './styles/spiky';
@@ -43,6 +44,21 @@ import {
   addSingleBraid,
   addTwists,
 } from './styles/strands';
+
+/**
+ * Hair shadow budget: only the silhouette layers cast. Inner/mid layers sit
+ * behind the outer one, and cheek/fiber/ringlet detail is too thin to read in
+ * the shadow map, so drawing them there is wasted work.
+ */
+function limitHairShadowCasters(group: THREE.Group): void {
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const name = object.name;
+    const occludedDetail = /(_Inner|_Mid)$/.test(name)
+      || /(Cheek|Fibers|Ringlets|Surface_Curls)/.test(name);
+    if (occludedDetail) object.castShadow = false;
+  });
+}
 
 
 export interface BuildHairContext {
@@ -298,5 +314,6 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     }
   }
 
+  limitHairShadowCasters(hairGroup);
   return hairGroup;
 }

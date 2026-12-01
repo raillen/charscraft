@@ -25,6 +25,10 @@ O projeto é mantido no repositório `charscraft`. A geração geométrica atual
 - Histórico de alterações com desfazer e refazer.
 - Viewport interativo com vistas frontal, lateral, traseira, superior, três quartos e close facial.
 - Materiais e texturas procedurais; shaders Standard, Hand Painted, Toon, Clay, MatCap e variantes retrô PS1/N64, entre outros.
+- **Tecido em camadas**: base tonal, padrão ladrilhável, grão de fibra, costura e estampa. A escala do padrão vai de 0,5× a 4× e a resolução agora respeita 512 px.
+- **23 estampas procedurais** (xadrez, vichy, espinha de peixe, pé de galinha, argyle, floral, estrelas, mármore, tie-dye, circuito, risca de giz, terrazzo, camuflado, jeans, tricô, couro, entre outras), todas determinísticas e sem assets externos.
+- **Decals personalizados**: envie PNG/JPEG/WebP por peça (até 4), com grade de repetição 1–8 × 1–8, modos de camada (normal, multiplicar, tela, sobrepor, luz suave, adicionar), opacidade, posição, tamanho, rotação, tingimento e espelhamento. As imagens são reduzidas e recomprimidas antes de entrar no personagem.
+- **Camadas de roupa com regra de caimento**: peça por dentro da calça ou por fora, cós sempre do lado correto e manga/casaco em offsets distintos para eliminar z-fighting e pele atravessando o pano.
 - Malha-base contínua no estilo High Quality Low Poly, com clavículas, trapézio, quadris, pés descalços e mãos articuladas. A palma, as articulações e as unhas se deformam na preensão. O rosto tem ponte nasal e maçãs esculpidas na própria superfície.
 - Esqueleto hierárquico com clavículas, 30 ossos para os dedos, poses e animações, incluindo idle, caminhada, corrida, aceno e salto. Novos personagens, seeds e randomizações começam com **idle reproduzindo**.
 - Exportação de modelos 3D, configurações JSON, capturas PNG e atlas facial.
@@ -65,11 +69,12 @@ O arquivo [`.env.example`](.env.example) documenta que a geração é totalmente
 | `bun run lint` | Verificação de tipos com TypeScript (`strict`) |
 | `bun run typecheck` | Alias explícito para `tsc --noEmit` |
 | `bun run test` | Testes unitários com o runner Node + tsx |
+| `bun run measure:cloth` | Relatório headless de camadas (pele × pano, cós × camisa, superfícies coincidentes) |
 | `bun run build` | Build de produção em dist/ |
 | `bun run preview` | Visualizar o build localmente |
 | `bun run clean` | Limpar artefatos de build (`dist/`) |
 
-Os testes cobrem determinismo do PRNG, locks, histórico, validação de schema, regras de configuração, geometria, skinning, shaders e cabelo:
+Os testes cobrem determinismo do PRNG, locks, histórico, validação de schema (incluindo decals), regras de configuração, geometria, camadas de roupa, texturas, skinning, shaders e cabelo:
 
 ```bash
 bun run test
@@ -79,7 +84,7 @@ bun run test
 
 1. Escolha o estilo geométrico no painel de propriedades.
 2. Aplique um preset, informe uma seed ou utilize Randomizar.
-3. Ajuste corpo, rosto, cabelo, vestuário e acessórios. Em **Cabeça**, compare os nove formatos e ajuste altura, testa, mandíbula, queixo e nariz separadamente. Em **Corpo**, ajuste a largura da palma e o comprimento e a espessura dos dedos.
+3. Ajuste corpo, rosto, cabelo, vestuário e acessórios. Em **Cabeça**, compare os nove formatos e ajuste altura, testa, mandíbula, queixo e nariz separadamente. Em **Corpo**, ajuste a largura da palma e o comprimento e a espessura dos dedos. Em **Roupas superiores/inferiores**, escolha o tecido, ajuste a escala da estampa, marque **Por dentro da calça** e adicione decals com o botão **Adicionar imagem**.
 4. Bloqueie os parâmetros que deseja preservar em novas randomizações.
 5. Inspecione o resultado em diferentes ângulos, materiais, iluminações e poses.
 6. Salve um preset ou exporte o personagem pelo menu Exportar.
@@ -126,6 +131,7 @@ src/
 │   ├── prng.ts                  # Seeds, streams por módulo e compatibilidade
 │   ├── archetypes.ts            # Arquétipos de silhueta e temas de figurino
 │   ├── schema.ts                # Validação de JSON/presets/estado persistido
+│   ├── decalValidation.ts       # Whitelist de data URL de decal (PNG/JPEG/WebP)
 │   ├── configUpdate.ts          # Patches imutáveis, paletas e regras de shader
 │   ├── faceExpression.ts        # Expressão → boca/sobrancelha
 │   ├── exportDefaults.ts        # Opções padrão de exportação
@@ -134,11 +140,11 @@ src/
 │   └── storage.ts               # Persistência local
 ├── engine/
 │   ├── builders/                # Montagem por slot (corpo, cabeça, roupas, acessórios)
-│   ├── garments/                # Cobertura corporal e fitting de vestuário
+│   ├── garments/                # Cobertura, fitting (SDF), pilha de camadas e tuck
 │   ├── geometry/                # Lofts, torso, membros, cabeça, olhos, mãos, sapatos
 │   ├── hair/                    # Casca craniana, mechas e estilos isolados
 │   ├── shaders/                 # GLSL, materiais, uniformes e contorno
-│   ├── textures/                # Face, tecido, bump e texturas de estúdio
+│   ├── textures/                # Face, tecido em camadas, decals, bump e estúdio
 │   ├── anatomy/                 # Métricas, landmarks, superfície e skinning
 │   ├── characterBuilder.ts      # Orquestrador da montagem modular
 │   ├── geometryHelpers.ts       # Barrel de compatibilidade

@@ -32,6 +32,7 @@ import { parseCharacterJson, parseCharacterPreset } from './core/schema';
 import { PersistedStudioState, SCHEMA_VERSION, loadPersistedState } from './core/storage';
 import { exportCharacterAsset } from './engine/exporters';
 import { StudioViewportEngine } from './engine/viewportEngine';
+import { preloadGarmentDecals } from './engine/textures/decalAssets';
 import {
   ArtStyleId,
   CameraPresetId,
@@ -123,6 +124,26 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
   useEffect(() => {
     engineRef.current?.updateCharacter(config);
   }, [config]);
+
+  // Decal images are decoded asynchronously. Rebuild once they are ready so a
+  // persisted print appears without asking the user to touch a control.
+  const garmentDecals = [...config.top.decals, ...config.bottom.decals];
+  const decalKey = garmentDecals
+    .filter((decal) => decal.enabled)
+    .map((decal) => decal.src)
+    .join('|');
+  useEffect(() => {
+    if (!decalKey) return undefined;
+    let cancelled = false;
+    void preloadGarmentDecals(garmentDecals).then(() => {
+      if (!cancelled) engineRef.current?.refreshCharacter();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // `decalKey` already summarizes every image used by the character.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [decalKey]);
 
   useEffect(() => {
     engineRef.current?.applyViewportSettings(viewport);

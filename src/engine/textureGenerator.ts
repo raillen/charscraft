@@ -9,6 +9,11 @@ export { drawEyeFeature, drawEyebrowFeature, drawMouthFeature } from './textures
 export { createFaceTexture } from './textures/faceTexture';
 export { generateFacialAtlasCanvas } from './textures/facialAtlas';
 export { createFabricTexture } from './textures/fabric';
+export { createGarmentTexture } from './textures/garmentTexture';
+export type {
+  GarmentClothParams,
+  GarmentTextureParams,
+} from './textures/garmentTexture';
 export { createClothBumpTexture } from './textures/clothBump';
 export { createHairStrandTexture } from './textures/hair';
 export { createHairCardTexture } from './textures/hairCards';

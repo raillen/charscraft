@@ -13,8 +13,11 @@ import {
   DEFAULT_SHORTCUTS,
   DEFAULT_VIEWPORT_SETTINGS,
   HAIR_TEXTURE_CONTROLS,
+  MAX_DECALS_PER_GARMENT,
 } from './catalog';
 import { enforceCompatibility } from './prng';
+import { FabricBlendMode, FabricDecal } from '../types/character';
+import { isValidDecalSource } from './decalValidation';
 
 /**
  * Deserialization boundary for character data.
@@ -88,6 +91,74 @@ function resolveAssetCategory(value: unknown): CharacterConfig['assetCategory'] 
     : DEFAULT_CHARACTER_CONFIG.assetCategory;
 }
 
+const DECAL_BLEND_MODES: readonly FabricBlendMode[] = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'soft-light',
+  'add',
+];
+
+function clampDecalNumber(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function sanitizeText(value: unknown, fallback: string, maxLength: number): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : fallback;
+}
+
+/**
+ * Decals come from untrusted JSON. Only data URLs of the three accepted image
+ * formats survive; every numeric field is clamped and the list is capped so a
+ * crafted payload cannot exhaust memory or localStorage.
+ */
+function sanitizeDecals(value: unknown): FabricDecal[] {
+  if (!Array.isArray(value)) return [];
+  const decals: FabricDecal[] = [];
+  for (let index = 0; index < value.length && decals.length < MAX_DECALS_PER_GARMENT; index++) {
+    const record = asRecord(value[index]);
+    if (!record) continue;
+    if (!isValidDecalSource(record.src)) continue;
+    const blend = DECAL_BLEND_MODES.includes(record.blend as FabricBlendMode)
+      ? (record.blend as FabricBlendMode)
+      : 'normal';
+    decals.push({
+      id: sanitizeText(record.id, `decal-${index + 1}`, 64),
+      name: sanitizeText(record.name, 'Decal', 40),
+      src: record.src,
+      enabled: record.enabled !== false,
+      blend,
+      opacity: clampDecalNumber(record.opacity, 0, 1, 1),
+      tileX: Math.round(clampDecalNumber(record.tileX, 1, 8, 1)),
+      tileY: Math.round(clampDecalNumber(record.tileY, 1, 8, 1)),
+      offsetX: clampDecalNumber(record.offsetX, -1, 1, 0),
+      offsetY: clampDecalNumber(record.offsetY, -1, 1, 0),
+      scale: clampDecalNumber(record.scale, 0.1, 2, 1),
+      rotation: clampDecalNumber(record.rotation, -180, 180, 0),
+      tint: /^#[0-9a-fA-F]{6}$/.test(String(record.tint ?? ''))
+        ? String(record.tint)
+        : '#ffffff',
+      mirrorX: record.mirrorX === true,
+    });
+  }
+  return decals;
+}
+
+function sanitizeGarment<T extends { patternScale: number; decals: FabricDecal[]; tucked?: boolean }>(
+  garment: T
+): T {
+  return {
+    ...garment,
+    patternScale: clampDecalNumber(garment.patternScale, 0.5, 4, 1),
+    decals: sanitizeDecals(garment.decals),
+    ...(typeof garment.tucked === 'boolean' ? { tucked: garment.tucked } : {}),
+  };
+}
+
 /**
  * Deep-merges an untrusted character payload over the defaults and clamps it.
  * Returns a fully-shaped configuration; never throws and never returns undefined
@@ -130,6 +201,9 @@ export function mergeCharacterConfig(value: unknown): CharacterConfig {
       ),
     },
   };
+
+  merged.top = sanitizeGarment(merged.top);
+  merged.bottom = sanitizeGarment(merged.bottom);
 
   if (isLegacyRetro(partial.artStyle) && !isPlainObject(partial.shader)) {
     merged.shader = { ...merged.shader, activeShader: 'retro_ps1' };

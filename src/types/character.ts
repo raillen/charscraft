@@ -112,7 +112,53 @@ export type FabricPatternId =
   | 'knit'
   | 'leather'
   | 'emblem'
-  | 'handpainted';
+  | 'handpainted'
+  | 'herringbone'
+  | 'houndstooth'
+  | 'gingham'
+  | 'chevron'
+  | 'argyle'
+  | 'floral'
+  | 'stars'
+  | 'marble'
+  | 'tie_dye'
+  | 'circuit'
+  | 'pinstripe'
+  | 'terrazzo';
+
+/** Canvas composite operation used when a decal layer is drawn over the fabric. */
+export type FabricBlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'soft-light'
+  | 'add';
+
+/**
+ * One user-supplied image layer printed on the garment fabric.
+ *
+ * `src` is an untrusted data URL (PNG/JPEG/WebP) that must be validated and
+ * size-capped at the deserialization boundary before it reaches the renderer.
+ * All numeric fields are normalized in texture space (0..1 offsets, tiles per
+ * axis) so the same decal reads consistently on any garment size.
+ */
+export interface FabricDecal {
+  id: string;
+  name: string;
+  src: string;
+  enabled: boolean;
+  blend: FabricBlendMode;
+  opacity: number; // 0 - 1
+  tileX: number; // 1 - 8
+  tileY: number; // 1 - 8
+  offsetX: number; // -1 - 1 (UV, 0 = centred)
+  offsetY: number; // -1 - 1 (UV, 0 = centred)
+  scale: number; // 0.1 - 2
+  rotation: number; // degrees, -180 - 180
+  tint: string; // hex colour multiplied into the image (white = original)
+  mirrorX: boolean;
+}
 
 export type HeadwearId = 'none' | 'cap' | 'beanie' | 'fedora' | 'wizard_hat' | 'helmet' | 'crown' | 'headband' | 'beret';
 export type EyewearId = 'none' | 'round_glasses' | 'square_glasses' | 'sunglasses' | 'visor' | 'goggles' | 'monocle';
@@ -287,6 +333,12 @@ export interface TopClothingParams {
   secondaryColor: string;
   accentColor: string;
   pattern: FabricPatternId;
+  /** Repeats the procedural fabric pattern across the garment UVs (1 = once). */
+  patternScale: number; // 0.5 - 4
+  /** Image layers printed over the fabric, drawn in array order. */
+  decals: FabricDecal[];
+  /** Tucked into the bottom garment (bottom sits outside) instead of hanging over it. */
+  tucked: boolean;
   sleeveLength: number; // 0 - 1
   fit: number; // 0 - 1 (slim to oversized)
   collarDetail: boolean;
@@ -300,6 +352,10 @@ export interface BottomClothingParams {
   primaryColor: string;
   secondaryColor: string;
   pattern: FabricPatternId;
+  /** Repeats the procedural fabric pattern across the garment UVs (1 = once). */
+  patternScale: number; // 0.5 - 4
+  /** Image layers printed over the fabric, drawn in array order. */
+  decals: FabricDecal[];
   length: number; // 0.3 - 1
   volume: number; // 0.8 - 1.35
   cuffDetail: boolean;

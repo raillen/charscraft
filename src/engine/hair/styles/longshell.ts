@@ -30,9 +30,11 @@ export function addLongShell(ctx: HairStyleContext): void {
     const endAz = Math.PI * 2 - 0.72;
 
     const tiers = [
-      { count: Math.round(16 * density), pad: 0.068, width: 0.44, dropScale: 0.95, shade: 0.64, name: 'Curtain_Cards_Inner' },
-      { count: Math.round(16 * density), pad: 0.098, width: 0.4, dropScale: 1.0, shade: 0.92, name: 'Curtain_Cards_Mid' },
-      { count: Math.round(12 * density), pad: 0.125, width: 0.34, dropScale: 0.92, shade: 1.04, name: 'Curtain_Cards_Outer' },
+      // Inner and mid tiers are hidden behind the outer curtain: coarser axial
+      // sampling keeps the silhouette and removes segments nobody sees.
+      { count: Math.round(16 * density), pad: 0.068, width: 0.44, dropScale: 0.95, shade: 0.64, densityMul: 0.72, name: 'Curtain_Cards_Inner' },
+      { count: Math.round(16 * density), pad: 0.098, width: 0.4, dropScale: 1.0, shade: 0.92, densityMul: 0.8, name: 'Curtain_Cards_Mid' },
+      { count: Math.round(12 * density), pad: 0.125, width: 0.34, dropScale: 0.92, shade: 1.04, densityMul: 1, name: 'Curtain_Cards_Outer' },
     ];
 
     for (let ti = 0; ti < tiers.length; ti++) {
@@ -77,7 +79,7 @@ export function addLongShell(ctx: HairStyleContext): void {
           baseWidth: r * tier.width * THREE.MathUtils.lerp(0.88, vol, 0.45) * profile.lockWidthMul,
           tipWidth: r * (hs === 'long_straight' ? 0.16 : hs === 'lob' ? 0.14 : hs === 'bob' ? 0.12 : 0.04) * (isCurly ? 0.7 : 1),
           style,
-          polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+          polyDensity: poly * tier.densityMul * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
           thicknessRatio: isCurly ? 0.45 : 0.5,
           initialNormal: outward,
           rootTaper: 0.35,

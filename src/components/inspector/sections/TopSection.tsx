@@ -3,6 +3,7 @@ import { PATTERN_OPTIONS, TOP_OPTIONS } from '../../../core/catalog';
 import { TopClothingParams } from '../../../types/character';
 import { ColorField, SliderField, SwitchField, ThumbnailGridField } from '../../InspectorControls';
 import { LockProps, SliceSectionProps } from '../types';
+import { FabricDecalEditor } from './FabricDecalEditor';
 
 interface TopSectionProps extends SliceSectionProps<TopClothingParams>, LockProps {}
 
@@ -35,11 +36,27 @@ export const TopSection: React.FC<TopSectionProps> = ({ value, onPatch, locks, o
     />
     <ColorField label="Cor secundária" value={value.secondaryColor} onChange={(secondaryColor) => onPatch({ secondaryColor })} />
     <ColorField label="Cor de detalhe" value={value.accentColor} onChange={(accentColor) => onPatch({ accentColor })} />
+    <SliderField
+      label="Escala da estampa"
+      value={value.patternScale}
+      min={0.5}
+      max={4}
+      step={0.25}
+      defaultValue={1}
+      onChange={(patternScale) => onPatch({ patternScale })}
+    />
+    <FabricDecalEditor decals={value.decals} onChange={(decals) => onPatch({ decals })} />
     <SliderField label="Comprimento manga" value={value.sleeveLength} min={0} max={1} defaultValue={0.92} onChange={(sleeveLength) => onPatch({ sleeveLength })} />
     <SliderField label="Caimento / Volume" value={value.fit} min={0} max={1} defaultValue={0.45} onChange={(fit) => onPatch({ fit })} />
     <SliderField label="Rugosidade tecido" value={value.materialRoughness} min={0.1} max={1} defaultValue={0.72} onChange={(materialRoughness) => onPatch({ materialRoughness })} />
     <SliderField label="Metálico" value={value.materialMetalness} min={0} max={1} defaultValue={0.05} onChange={(materialMetalness) => onPatch({ materialMetalness })} />
     <SwitchField label="Detalhe de gola" checked={value.collarDetail} onChange={(collarDetail) => onPatch({ collarDetail })} />
     <SwitchField label="Bolso frontal" checked={value.pocketDetail} onChange={(pocketDetail) => onPatch({ pocketDetail })} />
+    <SwitchField
+      label="Por dentro da calça"
+      description="A peça de baixo fica por cima na cintura."
+      checked={value.tucked}
+      onChange={(tucked) => onPatch({ tucked })}
+    />
   </>
 );

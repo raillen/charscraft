@@ -79,11 +79,13 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
   const outerGeos: THREE.BufferGeometry[] = [];
 
   const rings = [
-    { count: Math.round(26 * density), startEl: 1.24, pad: underHat ? 0.058 : 0.068, width: 0.5, tipW: 0.26, shade: 0.72, target: innerGeos },
-    { count: Math.round(22 * density), startEl: 1.44, pad: underHat ? 0.066 : 0.086, width: 0.46, tipW: 0.2, shade: 0.94, target: outerGeos },
+    // Inner ring is fully covered by the outer layers: fewer axial segments are
+    // invisible and keep the under-layer dense enough to hide the scalp.
+    { count: Math.round(26 * density), startEl: 1.24, pad: underHat ? 0.058 : 0.068, width: 0.5, tipW: 0.26, shade: 0.72, densityMul: 0.72, target: innerGeos },
+    { count: Math.round(22 * density), startEl: 1.44, pad: underHat ? 0.066 : 0.086, width: 0.46, tipW: 0.2, shade: 0.94, densityMul: 1, target: outerGeos },
     ...(underHat ? [] : [
-      { count: Math.round(14 * density), startEl: 1.5, pad: 0.106, width: 0.36, tipW: 0.14, shade: 1.03, target: outerGeos },
-      { count: Math.round(12 * density), startEl: 1.55, pad: 0.09, width: 0.4, tipW: 0.22, shade: 0.9, target: outerGeos },
+      { count: Math.round(14 * density), startEl: 1.5, pad: 0.106, width: 0.36, tipW: 0.14, shade: 1.03, densityMul: 1, target: outerGeos },
+      { count: Math.round(12 * density), startEl: 1.55, pad: 0.09, width: 0.4, tipW: 0.22, shade: 0.9, densityMul: 1, target: outerGeos },
     ]),
   ];
 
@@ -149,7 +151,7 @@ function addRadiatingCrownCards(ctx: HairStyleContext): void {
         baseWidth: r * ring.width * THREE.MathUtils.lerp(0.9, vol, 0.4) * profile.lockWidthMul * crownWidthMul,
         tipWidth: r * 0.05,
         style,
-        polyDensity: poly * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+        polyDensity: poly * ring.densityMul * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
         thicknessRatio: coilyMicroTube ? 1.0 : isCurly ? 0.42 : 0.5,
         sectionOverride: coilyMicroTube ? 'tube' : undefined,
         initialNormal: rootNormal,
@@ -210,8 +212,10 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
   const coverSy = fit.coverElevation !== null ? Math.sin(fit.coverElevation + 0.03) : 2.0;
 
   const layers = [
-    { count: Math.round(96 * density * profile.lockCountMul), pad: 0, width: 0.5, tipW: 0.3, spanMul: 0.3, shade: 0.78, target: innerGeos },
-    { count: Math.round(84 * density * profile.lockCountMul), pad: 0.05, width: 0.42, tipW: 0.24, spanMul: 0.3, shade: 1.0, target: outerGeos },
+    // Inner tufts only fill the halo behind the outer layer; coarser axial
+    // sampling is invisible and keeps the afro from dominating the hair budget.
+    { count: Math.round(96 * density * profile.lockCountMul), pad: 0, width: 0.5, tipW: 0.3, spanMul: 0.3, shade: 0.78, densityMul: 0.75, target: innerGeos },
+    { count: Math.round(84 * density * profile.lockCountMul), pad: 0.05, width: 0.42, tipW: 0.24, spanMul: 0.3, shade: 1.0, densityMul: 1, target: outerGeos },
   ];
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -248,7 +252,7 @@ function addAfroCrownCards(ctx: HairStyleContext): void {
           (li === 0 ? Math.sqrt(profile.lockWidthMul) : profile.lockWidthMul) * crownWidthMul,
         tipWidth: r * 0.06 * vol * fit.afroScale,
         style,
-        polyDensity: poly * 0.85 * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
+        polyDensity: poly * 0.85 * layer.densityMul * (hTex === 'coily' ? 0.7 : hTex === 'curly' ? 0.8 : 1),
         thicknessRatio: coilyMicroTube ? 1.0 : hTex === 'curly' ? 0.5 : 0.6,
         sectionOverride: coilyMicroTube ? 'tube' : undefined,
         initialNormal: out,
