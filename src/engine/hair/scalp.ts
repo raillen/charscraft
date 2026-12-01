@@ -3,12 +3,14 @@ import { DEFAULT_CHARACTER_CONFIG } from '../../core/catalog';
 import * as THREE from 'three';
 import {
   CharacterConfig,
+  HairParams,
   HairTextureType,
   HeadwearId,
 } from '../../types/character';
 import { hashSeed, SeededRandom } from '../../core/prng';
 import { deformHeadPoint, HeadSurfaceParams } from '../anatomy/faceSurface';
 import { FaceLandmarks } from '../anatomy/landmarks';
+import { resolveVolumeVertexColor } from './palette';
 
 export interface HeadwearHairFit {
   /** Radial/vertical crown compression multiplier applied to scalp & upper hair */
@@ -313,6 +315,8 @@ export interface ConformingHairCapParams {
   depthShade?: number;
   /** Optional base radial thickness override */
   baseOffset?: number;
+  /** Optional full HairParams for multi-color patterns & painted zones on the scalp liner */
+  hairParams?: HairParams;
 }
 
 /**
@@ -339,6 +343,7 @@ export function createConformingHairCapGeometry(
     hairlineInset = 0,
     depthShade = 1.0,
     baseOffset,
+    hairParams,
   } = params;
 
   const widthSegs = Math.max(20, segments);
@@ -460,15 +465,17 @@ export function createConformingHairCapGeometry(
     pos.setXYZ(i, px, py, pz);
 
     if (colors) {
-      // Smooth painterly gradient: slightly darker roots near hairline/nape, luminous crown
       const heightShade = THREE.MathUtils.smoothstep(scalpT, 0.0, 0.72);
-      blendCol.copy(rootCol).lerp(crownCol, heightShade);
-      if (highlights > 0.05) {
-        // Subtle cohesive sheen along the upper crown & parting — never polka dots!
-        const sheenBand =
-          Math.exp(-Math.pow((sy - 0.68) / 0.32, 2)) *
-          (0.45 + 0.55 * Math.exp(-Math.pow((sx - partShift) / 0.45, 2)));
-        blendCol.lerp(secCol, THREE.MathUtils.clamp(highlights * 0.28 * sheenBand, 0, 0.34));
+      if (hairParams) {
+        resolveVolumeVertexColor(hairParams, sx, sy, sz, heightShade * 0.45, blendCol);
+      } else {
+        blendCol.copy(rootCol).lerp(crownCol, heightShade);
+        if (highlights > 0.05) {
+          const sheenBand =
+            Math.exp(-Math.pow((sy - 0.68) / 0.32, 2)) *
+            (0.45 + 0.55 * Math.exp(-Math.pow((sx - partShift) / 0.45, 2)));
+          blendCol.lerp(secCol, THREE.MathUtils.clamp(highlights * 0.28 * sheenBand, 0, 0.34));
+        }
       }
       colors[i * 3] = Math.min(1, blendCol.r * depthShade);
       colors[i * 3 + 1] = Math.min(1, blendCol.g * depthShade);
@@ -498,6 +505,7 @@ export interface CohesiveAfroParams {
   highlights: number;
   hairTexture: HairTextureType;
   coverElevation?: number | null;
+  hairParams?: HairParams;
 }
 
 /**
@@ -520,6 +528,7 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     highlights,
     hairTexture,
     coverElevation = null,
+    hairParams,
   } = params;
 
   const r = surfaceParams.radius;
@@ -556,9 +565,9 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
   const phaseB = rng.range(0, Math.PI * 2);
   const phaseC = rng.range(0, Math.PI * 2);
 
-  // Clean stylized tessellation (34x26 = ~1,750 tris in 1 single draw call!)
-  const widthSegs = Math.max(30, Math.round(34 * Math.min(1.15, polyDensity)));
-  const heightSegs = Math.max(22, Math.round(26 * Math.min(1.15, polyDensity)));
+  // Clean stylized low-poly tessellation (32x22 = ~1,408 tris in 1 single draw call!)
+  const widthSegs = Math.max(26, Math.round(32 * Math.min(1.15, polyDensity)));
+  const heightSegs = Math.max(20, Math.round(22 * Math.min(1.15, polyDensity)));
 
   const geo = new THREE.SphereGeometry(1.0, widthSegs, heightSegs, -Math.PI / 2, Math.PI * 2);
   const pos = geo.attributes.position;
@@ -578,7 +587,7 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
 
   const effectiveVol = THREE.MathUtils.clamp(volume * THREE.MathUtils.lerp(0.92, 1.12, length - 0.5), 0.72, 1.42);
   const scaleFactor = Math.max(0.08, afroScale);
-  const maxThick = r * (0.2 + 0.14 * effectiveVol) * scaleFactor;
+  const maxThick = r * (0.24 + 0.16 * effectiveVol) * scaleFactor;
 
   for (let i = 0; i < pos.count; i++) {
     const ux = pos.getX(i);
@@ -607,13 +616,13 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     if (outLen > 1e-5) outDir.divideScalar(outLen);
     else outDir.set(0, 1, 0);
 
-    // Rounder iconic afro halo: fuller top crown & soft rounded sides, less flat overhang above brows
+    // Rounder iconic afro halo: fuller top crown & soft rounded sides, clean brow clearance
     const edgeFade = THREE.MathUtils.smoothstep(scalpT, 0.0, 0.22);
     const haloBias =
-      0.94 +
-      Math.max(0, sy) * 0.36 +
-      Math.abs(sx) * 0.1 -
-      Math.max(0, sz) * 0.24;
+      0.96 +
+      Math.max(0, sy) * 0.38 +
+      Math.abs(sx) * 0.14 -
+      Math.max(0, sz) * 0.26;
 
     // Sculpted curl-billow field: smooth Voronoi-like max-of-lobes with crisp curl creases!
     let bestLobe = 0;
@@ -631,22 +640,22 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
     }
     // Emphasize the rounded dome of each curl and carve a subtle crease where two curls meet
     const creaseDip = Math.max(0, 1.0 - Math.abs(bestLobe - secondLobe) * 4.2);
-    const microMul = hairTexture === 'coily' ? 1.3 : hairTexture === 'curly' ? 1.0 : hairTexture === 'wavy' ? 0.7 : 0.45;
+    const microMul = hairTexture === 'coily' ? 1.25 : hairTexture === 'curly' ? 0.98 : hairTexture === 'wavy' ? 0.65 : 0.42;
     const micro =
       0.5 +
-      microMul * (0.32 * Math.sin(sx * 16.0 + sy * 13.0 + phaseA) * Math.cos(sz * 15.0 + phaseB) +
-      0.2 * Math.sin(sy * 21.0 - sz * 17.0 + phaseC));
-    const curlHeight = THREE.MathUtils.clamp(bestLobe * 0.92 - creaseDip * 0.28 + micro * 0.26, 0, 1.2);
+      microMul * (0.3 * Math.sin(sx * 16.0 + sy * 13.0 + phaseA) * Math.cos(sz * 15.0 + phaseB) +
+      0.18 * Math.sin(sy * 21.0 - sz * 17.0 + phaseC));
+    const curlHeight = THREE.MathUtils.clamp(bestLobe * 0.94 - creaseDip * 0.3 + micro * 0.22, 0, 1.25);
 
     let offset: number;
     if (isRim) {
       const tuck = rimFrac / 0.08;
       offset = THREE.MathUtils.lerp(-r * 0.025, r * 0.052 * Math.min(1, scaleFactor * 2.2) * effectiveVol, tuck);
     } else {
-    const baseMass = maxThick * haloBias * (0.24 + 0.76 * edgeFade);
-    const bumpMul = hairTexture === 'coily' ? 1.15 : hairTexture === 'curly' ? 1.05 : hairTexture === 'wavy' ? 0.8 : 0.6;
-    const bumpAmp = r * (0.11 + 0.045 * effectiveVol) * scaleFactor * edgeFade * bumpMul;
-    offset = (baseMass + (curlHeight - 0.32) * bumpAmp) * hatScale;
+      const baseMass = maxThick * haloBias * (0.26 + 0.74 * edgeFade);
+      const bumpMul = hairTexture === 'coily' ? 1.28 : hairTexture === 'curly' ? 1.15 : hairTexture === 'wavy' ? 0.85 : 0.62;
+      const bumpAmp = r * (0.14 + 0.055 * effectiveVol) * scaleFactor * edgeFade * bumpMul;
+      offset = (baseMass + (curlHeight - 0.34) * bumpAmp) * hatScale;
     }
 
     // Extra crown compression when wearing cap/beanie/fedora so afro stays cleanly tucked inside
@@ -667,18 +676,24 @@ export function createCohesiveAfroGeometry(params: CohesiveAfroParams): THREE.Bu
 
     pos.setXYZ(i, px, py, pz);
 
-    // Rich sculptural vertex shading: deep warm AO in curl valleys + sunlit billow crests + subtle cohesive highlights
-    const aoT = THREE.MathUtils.clamp(curlHeight * 0.85 - creaseDip * 0.2 + Math.max(0, sy) * 0.18, 0, 1);
-    vertCol.copy(creviceCol).lerp(peakCol, aoT);
-    if (highlights > 0.05) {
-      const tipMask =
-        THREE.MathUtils.smoothstep(curlHeight, 0.56, 1.05) *
-        THREE.MathUtils.smoothstep(sy, 0.05, 0.8);
-      vertCol.lerp(secCol, THREE.MathUtils.clamp(highlights * 0.42 * tipMask, 0, 0.46));
+    // Rich sculptural vertex shading: deep warm AO in curl valleys + sunlit billow crests + multi-color support
+    const aoT = THREE.MathUtils.clamp(curlHeight * 0.85 - creaseDip * 0.22 + Math.max(0, sy) * 0.18, 0, 1);
+    if (hairParams) {
+      resolveVolumeVertexColor(hairParams, sx, sy, sz, THREE.MathUtils.clamp(0.25 + aoT * 0.72, 0, 1), vertCol);
+      const creviceShade = THREE.MathUtils.lerp(0.66, 1.08, aoT);
+      vertCol.multiplyScalar(creviceShade);
+    } else {
+      vertCol.copy(creviceCol).lerp(peakCol, aoT);
+      if (highlights > 0.05) {
+        const tipMask =
+          THREE.MathUtils.smoothstep(curlHeight, 0.56, 1.05) *
+          THREE.MathUtils.smoothstep(sy, 0.05, 0.8);
+        vertCol.lerp(secCol, THREE.MathUtils.clamp(highlights * 0.42 * tipMask, 0, 0.46));
+      }
     }
-    colors[i * 3] = vertCol.r;
-    colors[i * 3 + 1] = vertCol.g;
-    colors[i * 3 + 2] = vertCol.b;
+    colors[i * 3] = Math.min(1, vertCol.r);
+    colors[i * 3 + 1] = Math.min(1, vertCol.g);
+    colors[i * 3 + 2] = Math.min(1, vertCol.b);
   }
 
   pos.needsUpdate = true;

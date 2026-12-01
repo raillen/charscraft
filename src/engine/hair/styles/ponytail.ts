@@ -1,32 +1,39 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
-import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
-import { resolveLockGradient } from '../palette';
+import { resolveStrandColors } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addPonytail(ctx: HairStyleContext): void {
-  const { style, poly, r, vol, len, hatScale, hairGroup, primary, secondary, hl, hTex, hairVertMat, hairCardLockMat, hairCardCurlMat, hairSolidMat, tieMat, skullPt } = ctx;
-  const profile = getHairTextureProfile(hTex, ctx.config.hair);
+  const { config, style, poly, r, vol, len, hatScale, hairGroup, hTex, hairVertMat, hairSolidMat, tieMat, skullPt } = ctx;
+  const profile = getHairTextureProfile(hTex, config.hair);
   const tLen = len * profile.lengthMul;
-  const tieAnchor = skullPt(0, 0.38, -0.92, r * 0.085 * hatScale);
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.18, r * 0.068, 10, 18), tieMat);
+  const tieAnchor = skullPt(0, 0.38, -0.92, r * 0.088 * hatScale);
+
+  // Sculpted hair tie + subtle wrap band
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(r * 0.185, r * 0.068, 8, 16), tieMat);
   tie.position.copy(tieAnchor);
   tie.rotation.x = 0.28;
+  tie.castShadow = true;
   hairGroup.add(tie);
 
   const tailSpecs = [
-    { dx: 0, dz: 0, w: r * 0.32, dropMul: 1.0, hlStr: 0.18 },
-    { dx: -r * 0.15, dz: r * 0.03, w: r * 0.21, dropMul: 0.88, hlStr: 0.46 },
-    { dx: r * 0.15, dz: r * 0.03, w: r * 0.21, dropMul: 0.92, hlStr: 0.32 },
-    { dx: 0, dz: -r * 0.08, w: r * 0.24, dropMul: 0.96, hlStr: 0.26 },
+    { dx: 0, dz: 0, w: r * 0.3, dropMul: 1.0, hlStr: 0.25 },
+    { dx: -r * 0.14, dz: r * 0.03, w: r * 0.2, dropMul: 0.9, hlStr: 0.55 },
+    { dx: r * 0.14, dz: r * 0.03, w: r * 0.2, dropMul: 0.92, hlStr: 0.4 },
+    { dx: 0, dz: -r * 0.08, w: r * 0.23, dropMul: 0.96, hlStr: 0.3 },
   ];
 
   if (style === 'voxel') {
     for (let ti = 0; ti < tailSpecs.length; ti++) {
       const ts = tailSpecs[ti];
-      const grad = resolveLockGradient(primary, secondary, hl, ts.hlStr);
+      const colors = resolveStrandColors(config.hair, {
+        zone: 'accents',
+        sideX: ts.dx > 0 ? 0.5 : ts.dx < 0 ? -0.5 : 0,
+        lockIndex: ti,
+        highlightWeight: ts.hlStr,
+      });
       const tailGeo = createParallelTransportHairLockGeometry({
         points: [
           tieAnchor.clone().add(new THREE.Vector3(ts.dx * 0.25, 0, r * 0.04)),
@@ -41,7 +48,7 @@ export function addPonytail(ctx: HairStyleContext): void {
         thicknessRatio: 0.52,
         initialNormal: new THREE.Vector3(0, 0.3, -1).normalize(),
         rootTaper: 0.45,
-        ...grad,
+        ...colors,
       });
       const tail = new THREE.Mesh(tailGeo, hairSolidMat);
       tail.castShadow = true;
@@ -50,8 +57,15 @@ export function addPonytail(ctx: HairStyleContext): void {
     return;
   }
 
-  // Darker sculpted inner tail core so the ponytail has solid 3D volume from every angle
-  const coreGrad = resolveLockGradient(primary, secondary, hl, 0.08);
+  // Sculpted inner ponytail core for cohesive 3D volume
+  const coreColors = resolveStrandColors(config.hair, {
+    zone: 'accents',
+    sideX: 0,
+    layer: 'inner',
+    lockIndex: 0,
+    highlightWeight: 0.15,
+    depthShade: 0.84,
+  });
   const coreGeo = createParallelTransportHairLockGeometry({
     points: [
       tieAnchor.clone().add(new THREE.Vector3(0, 0, r * 0.02)),
@@ -59,18 +73,18 @@ export function addPonytail(ctx: HairStyleContext): void {
       tieAnchor.clone().add(new THREE.Vector3(0, -r * 0.88 * tLen, -r * 0.52 * vol)),
       tieAnchor.clone().add(new THREE.Vector3(0, -r * 1.54 * tLen, -r * 0.28)),
     ],
-    baseWidth: r * 0.22 * vol * profile.lockWidthMul,
+    baseWidth: r * 0.2 * vol * profile.lockWidthMul,
     tipWidth: r * 0.032,
     style,
-    polyDensity: poly * 0.85,
-    thicknessRatio: 0.5,
+    polyDensity: poly * 0.72,
+    thicknessRatio: 0.55,
     initialNormal: new THREE.Vector3(0, 0.3, -1).normalize(),
     rootTaper: 0.42,
     hairTexture: hTex,
-    waveAmount: profile.wave * 0.6,
-    curlAmount: profile.curl * 0.6,
-    strandScale: ctx.config.hair.strandThickness,
-    ...coreGrad,
+    waveAmount: profile.wave * 0.45,
+    curlAmount: profile.curl * 0.55,
+    strandScale: config.hair.strandThickness,
+    ...coreColors,
   });
   const coreMesh = new THREE.Mesh(coreGeo, hairVertMat);
   coreMesh.name = 'Ponytail_Core';
@@ -78,39 +92,45 @@ export function addPonytail(ctx: HairStyleContext): void {
   coreMesh.userData.noOutline = true;
   hairGroup.add(coreMesh);
 
-  // Overlapping cascading alpha hair cards wrapping the ponytail silhouette
-  const cardCount = 9;
-  const cardGeos: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < cardCount; i++) {
-    const angle = (i / cardCount) * Math.PI * 2;
-    const ox = Math.cos(angle) * r * 0.11 * vol;
-    const oz = Math.sin(angle) * r * 0.09 * vol;
-    const dropMul = 0.82 + (i % 3) * 0.11;
+  // Cascading sculpted beveled ponytail locks wrapping cleanly around the tail
+  const lockCount = 7;
+  const lockGeos: THREE.BufferGeometry[] = [];
+  const flare = profile.flareMul;
+  for (let i = 0; i < lockCount; i++) {
+    const angle = (i / lockCount) * Math.PI * 2;
+    const ox = Math.cos(angle) * r * 0.11 * vol * flare;
+    const oz = Math.sin(angle) * r * 0.09 * vol * flare;
+    const dropMul = 0.84 + (i % 3) * 0.1;
     const normal = new THREE.Vector3(Math.cos(angle) * 0.7, 0.25, Math.sin(angle) * 0.7 - 0.6).normalize();
-    const grad = resolveLockGradient(primary, secondary, hl, i % 3 === 0 ? 0.44 : 0.16);
-    cardGeos.push(createHairCardGeometry({
+    const colors = resolveStrandColors(config.hair, {
+      zone: 'accents',
+      sideX: Math.cos(angle),
+      layer: 'outer',
+      lockIndex: i + 1,
+      highlightWeight: i % 2 === 0 ? 0.68 : 0.24,
+      depthShade: i % 2 === 0 ? 1.02 : 0.9,
+    });
+    lockGeos.push(createParallelTransportHairLockGeometry({
       points: [
-        tieAnchor.clone().add(new THREE.Vector3(ox * 0.3, 0, oz * 0.3)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.35, -r * 0.16, -r * 0.46 * vol + oz)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.65, -r * 0.94 * tLen * dropMul, -r * 0.58 * vol + oz * 1.2)),
-        tieAnchor.clone().add(new THREE.Vector3(ox * 1.05, -r * 1.7 * tLen * dropMul, -r * 0.3 + oz)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 0.26, 0, oz * 0.26)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 1.25, -r * 0.16, -r * 0.46 * vol + oz)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 1.55, -r * 0.94 * tLen * dropMul, -r * 0.58 * vol + oz * 1.15)),
+        tieAnchor.clone().add(new THREE.Vector3(ox * 1.0, -r * 1.68 * tLen * dropMul, -r * 0.3 + oz)),
       ],
-      baseWidth: r * 0.32 * vol * profile.lockWidthMul,
-      tipWidth: r * 0.09,
+      baseWidth: r * 0.22 * vol * profile.lockWidthMul,
+      tipWidth: r * 0.04,
+      style,
+      polyDensity: poly * 0.88,
+      thicknessRatio: hTex === 'coily' ? 0.62 : 0.48,
       initialNormal: normal,
-      camber: 0.3,
-      polyDensity: poly,
+      rootTaper: 0.42,
       hairTexture: hTex,
       wavePhase: i * 0.95,
-      waveAmount: ctx.config.hair.waveAmount,
-      curlAmount: ctx.config.hair.curlAmount,
-      strandScale: ctx.config.hair.strandThickness,
-      depthShade: i % 2 === 0 ? 1.02 : 0.82,
-      widthSegs: 4,
-      lengthSegs: 7,
-      ...grad,
+      waveAmount: config.hair.waveAmount * 0.7,
+      curlAmount: config.hair.curlAmount,
+      strandScale: config.hair.strandThickness,
+      ...colors,
     }));
   }
-  const cardMat = hTex === 'curly' || hTex === 'coily' ? hairCardCurlMat : hairCardLockMat;
-  addMergedCards(ctx, cardGeos, cardMat, 'Ponytail_Cards');
+  addMergedCards(ctx, lockGeos, hairVertMat, 'Ponytail_Cards');
 }

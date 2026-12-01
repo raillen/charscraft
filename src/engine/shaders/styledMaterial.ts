@@ -20,40 +20,41 @@ export function createStyledMaterial(
   lightState: SceneLightState = DEFAULT_SCENE_LIGHT_STATE
 ): THREE.Material {
   const active = shader.activeShader;
-  const wireframe = wireframeGlobal || active === 'wireframe';
 
-  // Optical glass / sunglasses visor handling
-  if (spec.isGlass) {
+  // Optical glass / sunglasses visor handling:
+  // Clay, MatCap, and Wireframe override glass into solid clay/wireframe core so sculpture & topology read cleanly.
+  if (spec.isGlass && active !== 'clay' && active !== 'matcap' && active !== 'wireframe') {
     const glassMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.color),
-      roughness: 0.14,
-      metalness: 0.28,
+      roughness: 0.12,
+      metalness: 0.32,
       transparent: true,
-      opacity: spec.opacity ?? 0.55,
+      opacity: spec.opacity ?? 0.56,
       side: THREE.DoubleSide,
       depthWrite: false,
-      wireframe,
     });
     glassMat.userData.spec = spec;
     return glassMat;
   }
 
-  // Standard PBR, Flat Shading, or Wireframe use Three's PBR pipeline
-  if (active === 'standard' || active === 'flat' || active === 'wireframe') {
+  // Standard PBR uses Three's authentic MeshStandardMaterial with RoomEnvironment IBL
+  if (active === 'standard') {
     const mat = new THREE.MeshStandardMaterial({
       color: spec.map ? new THREE.Color('#ffffff') : new THREE.Color(spec.color),
       map: spec.map ?? null,
       bumpMap: spec.bumpMap ?? null,
       bumpScale: spec.bumpScale ?? 0.015,
-      roughness: spec.roughness ?? 0.66,
+      roughness: spec.roughness ?? 0.64,
       metalness: spec.metalness ?? 0.05,
-      flatShading: active === 'flat' || Boolean(spec.flatShading),
+      flatShading: Boolean(spec.flatShading),
       transparent: Boolean(spec.transparent),
       opacity: spec.opacity ?? 1.0,
       side: spec.side ?? THREE.FrontSide,
       vertexColors: Boolean(spec.vertexColors),
       alphaTest: spec.alphaTest ?? 0,
-      wireframe,
+      polygonOffset: wireframeGlobal,
+      polygonOffsetFactor: wireframeGlobal ? 2 : 0,
+      polygonOffsetUnits: wireframeGlobal ? 2 : 0,
     });
     mat.userData.spec = spec;
     return mat;
@@ -78,6 +79,7 @@ export function createStyledMaterial(
     uFillSkyColor: { value: lightState.fillSkyColor.clone() },
     uFillGroundColor: { value: lightState.fillGroundColor.clone() },
     uRimColor: { value: lightState.rimColor.clone() },
+    uOutlineColor: { value: new THREE.Color(shader.outlineColor) },
     uLightIntensity: { value: shader.lightIntensity },
     uShadowSteps: { value: shader.shadowSteps },
     uSaturation: { value: shader.saturation },
@@ -100,6 +102,7 @@ export function createStyledMaterial(
     uAlphaTest: { value: spec.alphaTest ?? 0 },
   };
 
+  const needsWireOffset = active === 'wireframe' || wireframeGlobal;
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: CUSTOM_VERTEX_SHADER,
@@ -107,7 +110,11 @@ export function createStyledMaterial(
     transparent: Boolean(spec.transparent),
     side: spec.side ?? THREE.FrontSide,
     vertexColors: Boolean(spec.vertexColors),
-    wireframe,
+    polygonOffset: needsWireOffset,
+    polygonOffsetFactor: needsWireOffset ? 2 : 0,
+    polygonOffsetUnits: needsWireOffset ? 2 : 0,
+    // Wireframe mode uses opaque matte core + separate wireframe overlay for crisp hidden-line readability
+    wireframe: false,
   });
 
   mat.userData.spec = spec;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getHeadProfile, resolveHeadHeightScale } from '../../core/headProfiles';
 import {
+  AgeGroup,
   ArtStyleId,
   EyesAndExpressionParams,
   GenderPresentation,
@@ -12,6 +13,8 @@ export interface HeadSurfaceParams {
   radius: number;
   head: HeadParams;
   gender: GenderPresentation;
+  age?: AgeGroup;
+  bodyFat?: number;
   eyes?: Pick<
     EyesAndExpressionParams,
     'eyeSpacing' | 'eyeHeight' | 'eyeScale' | 'mouthHeight' | 'mouthScale' | 'mouthWidth' | 'lipFullness'
@@ -31,7 +34,8 @@ export interface SurfaceAnchor {
  */
 export function getHeadFeatureAngles(
   head: HeadParams,
-  eyes?: HeadSurfaceParams['eyes']
+  eyes?: HeadSurfaceParams['eyes'],
+  age: AgeGroup = 'adult'
 ): {
   eyeYaw: number;
   eyePitch: number;
@@ -43,21 +47,26 @@ export function getHeadFeatureAngles(
 } {
   const eyeSpacing = eyes?.eyeSpacing ?? 1.0;
   const eyeHeight = eyes?.eyeHeight ?? 0.0;
-  const eyeScale = eyes?.eyeScale ?? 1.0;
+  const ageEyeMul = age === 'child' ? 1.15 : age === 'teen' ? 1.05 : age === 'elder' ? 0.94 : 1.0;
+  const eyeScale = (eyes?.eyeScale ?? 1.0) * ageEyeMul;
   const mouthHeight = eyes?.mouthHeight ?? 0.0;
   const mouthScale = eyes?.mouthScale ?? 1.0;
   const mouthWidth = eyes?.mouthWidth ?? 1.0;
 
+  const ageEyePitchDelta = age === 'child' ? -0.048 : age === 'teen' ? -0.015 : 0;
+  const ageMouthPitchDelta = age === 'child' ? 0.025 : age === 'elder' ? -0.018 : 0;
+  const ageNoseDelta = age === 'child' ? 0.028 : age === 'elder' ? -0.022 : 0;
+
   // Keep eye & mouth angles inside anatomically appealing facial bounds across all sliders
-  const eyeYaw = THREE.MathUtils.clamp(0.355 * eyeSpacing, 0.24, 0.48);
-  const eyePitch = THREE.MathUtils.clamp(0.08 + eyeHeight * 0.72, -0.06, 0.24);
-  const mouthPitch = THREE.MathUtils.clamp(-0.345 + mouthHeight * 0.75, -0.47, -0.2);
-  const mouthHalfYaw = THREE.MathUtils.clamp(0.21 * mouthScale * mouthWidth, 0.13, 0.34);
-  const noseBridgePitch = THREE.MathUtils.clamp(eyePitch + 0.04, 0.04, 0.28);
+  const eyeYaw = THREE.MathUtils.clamp(0.355 * eyeSpacing * (age === 'child' ? 1.04 : 1.0), 0.24, 0.48);
+  const eyePitch = THREE.MathUtils.clamp(0.08 + eyeHeight * 0.72 + ageEyePitchDelta, -0.08, 0.24);
+  const mouthPitch = THREE.MathUtils.clamp(-0.345 + mouthHeight * 0.75 + ageMouthPitchDelta, -0.47, -0.18);
+  const mouthHalfYaw = THREE.MathUtils.clamp(0.21 * mouthScale * mouthWidth * (age === 'child' ? 0.88 : 1.0), 0.12, 0.34);
+  const noseBridgePitch = THREE.MathUtils.clamp(eyePitch + 0.04, 0.02, 0.28);
   const noseTipPitch = THREE.MathUtils.clamp(
-    THREE.MathUtils.lerp(eyePitch, mouthPitch, 0.56) - (head.noseStyle === 'button' ? 0.01 : 0.02),
-    -0.24,
-    0.02
+    THREE.MathUtils.lerp(eyePitch, mouthPitch, 0.56) - (head.noseStyle === 'button' ? 0.01 : 0.02) + ageNoseDelta,
+    -0.25,
+    0.04
   );
 
   return {
@@ -112,37 +121,66 @@ export function deformHeadPoint(
   params: HeadSurfaceParams,
   target = new THREE.Vector3()
 ): THREE.Vector3 {
-  const { radius, head, gender, eyes } = params;
+  const { radius, head, gender, eyes, age = 'adult', bodyFat = 0.25 } = params;
   const isFem = gender === 'feminine';
   const isMasc = gender === 'masculine';
+  const isChild = age === 'child';
+  const isTeen = age === 'teen';
+  const isElder = age === 'elder';
+  const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
+
+  // Sexual dimorphism fades strongly on children and emerges through adolescence
+  const dimorphism = isChild ? 0.12 : isTeen ? 0.58 : isElder ? 0.85 : 1.0;
+
   const profile = getHeadProfile(head.headShape);
   const smooth = THREE.MathUtils.smoothstep;
   const lerp = THREE.MathUtils.lerp;
-  const cheekbone = head.cheekbone;
+  const cheekbone = head.cheekbone * (isChild ? 0.45 : isTeen ? 0.82 : 1.0);
   const lower = -ny;
   const across = Math.abs(nx);
   const jawTransition = smooth(lower, -0.02, 0.55);
   const chinTransition = smooth(lower, 0.54, 0.91);
   const foreheadTransition = smooth(ny, 0.05, 0.61);
-  const jawWidth = profile.jaw * head.jawWidth * (isFem ? 0.96 : isMasc ? 1.018 : 0.99);
-  const cheekWidth = profile.cheek + (cheekbone - 0.45) * 0.105;
-  const foreheadWidth = profile.forehead * head.foreheadWidth;
-  const chinWidth = profile.chin * head.chinWidth;
-  const width = lerp(lerp(cheekWidth, foreheadWidth, foreheadTransition), jawWidth, jawTransition);
-  const jawAngle = THREE.MathUtils.clamp(profile.angularity + (head.jawAngle - 0.5) * 0.8, 0.04, 1.15);
 
-  let x = nx * radius * head.faceWidth * (isFem ? 0.97 : 1) * lerp(width, chinWidth, chinTransition);
-  const y = radius * ((ny + 1) * resolveHeadHeightScale(head) - 0.04
-    - (head.chinLength - 1) * 0.65 * smooth(lower, 0.38, 0.96));
-  let z = nz * radius * (nz >= 0 ? profile.front * head.faceDepth : profile.cranium);
+  const genderJawMul = isFem ? lerp(0.99, 0.94, dimorphism) : isMasc ? lerp(0.99, 1.04, dimorphism) : 0.99;
+  const ageJawMul = isChild ? 0.90 : isTeen ? 0.95 : isElder ? 1.03 : 1.0;
+  const jawWidth = profile.jaw * head.jawWidth * genderJawMul * ageJawMul * (1 + fat * 0.08);
+  const cheekWidth = profile.cheek + (cheekbone - 0.45) * 0.105 + (isChild ? 0.045 : 0) + fat * 0.045;
+  const foreheadWidth = profile.forehead * head.foreheadWidth * (isChild ? 1.05 : 1.0);
+  const chinWidth = profile.chin * head.chinWidth * (isChild ? 0.92 : isMasc ? lerp(1.0, 1.06, dimorphism) : isFem ? lerp(1.0, 0.92, dimorphism) : 1.0);
+  const width = lerp(lerp(cheekWidth, foreheadWidth, foreheadTransition), jawWidth, jawTransition);
+
+  const ageAngMul = isChild ? 0.32 : isTeen ? 0.72 : isElder ? 0.92 : 1.0;
+  const genderAngDelta = isMasc ? 0.10 * dimorphism : isFem ? -0.10 * dimorphism : 0;
+  const jawAngle = THREE.MathUtils.clamp(
+    (profile.angularity + (head.jawAngle - 0.5) * 0.8 + genderAngDelta) * ageAngMul * (1 - fat * 0.42),
+    0.04,
+    1.15
+  );
+
+  const ageChinScale = isChild ? 0.88 : isTeen ? 0.96 : isElder ? 1.03 : 1.0;
+  const faceWidthGender = isFem ? lerp(1.0, 0.965, dimorphism) : 1.0;
+  let x = nx * radius * head.faceWidth * faceWidthGender * lerp(width, chinWidth, chinTransition);
+  const y = radius * ((ny + 1) * resolveHeadHeightScale(head) * (isChild ? 0.96 : 1.0) - 0.04
+    - (head.chinLength * ageChinScale - 1) * 0.65 * smooth(lower, 0.38, 0.96));
+  let z = nz * radius * (nz >= 0 ? profile.front * head.faceDepth : profile.cranium * (isChild ? 1.04 : 1.0));
 
   // The jaw turns into the chin where the lower front and side planes meet.
   const jawBand = smooth(lower, 0.18, 0.50) * (1 - smooth(lower, 0.73, 0.97));
   const faceCorner = smooth(nz, -0.52, -0.10);
   x *= 1 + (jawAngle * jawBand * faceCorner + (head.headShape === 'blocky' ? 0.23 : 0)) * nz * nz * 0.48;
   z *= 1 + jawAngle * jawBand * faceCorner * nx * nx * 0.49;
+
+  // Elder jowl softness & fat lower-jaw fullness
+  if (isElder || fat > 0.35) {
+    const jowl = Math.exp(-(((ny + 0.58) / 0.20) ** 2) - (((across - 0.38) / 0.26) ** 2));
+    const jowlAmt = (isElder ? 0.026 : 0) + Math.max(0, fat - 0.35) * 0.042;
+    x *= 1 + jowl * jowlAmt * 1.1;
+    z += radius * jowl * jowlAmt * smooth(nz, -0.1, 0.5);
+  }
+
   const chinPad = Math.exp(-(((ny + 0.84) / 0.213) ** 2));
-  const chinLead = profile.chinLead + (head.chinProjection - 0.5) * 0.27;
+  const chinLead = (profile.chinLead + (head.chinProjection - 0.5) * 0.27) * (isChild ? 0.65 : 1.0);
   z += radius * chinLead * chinPad * smooth(nz, 0.02, 0.49) * (1 - smooth(across, 0.29, 0.74));
 
   if (nz < 0) {
@@ -150,21 +188,26 @@ export function deformHeadPoint(
     z += radius * nz * (dome * 0.057 - smooth(lower, 0.32, 0.92) * 0.18);
   }
 
-  // The malar ridge sits above the softer cheek and hollows toward the jaw.
+  // Malar ridge & cheek volume: plump on children & high fat, sculpted on adults, slightly hollow below malar on elders
   const front = smooth(nz, 0.15, 0.64);
   const malar = Math.exp(-(((ny + 0.075) / 0.21) ** 2) - (((across - 0.53) / 0.25) ** 2));
   const cheek = Math.exp(-(((ny + 0.29) / 0.26) ** 2) - (((across - 0.40) / 0.31) ** 2));
-  z += radius * front * (malar * (0.021 + cheekbone * 0.068) + cheek * ((head.cheekFullness - 0.36) * 0.087));
+  const ageCheekDelta = isChild ? 0.064 : isElder ? -0.042 : 0;
+  const fatCheekDelta = fat * 0.052;
+  z += radius * front * (
+    malar * (0.021 + cheekbone * 0.068 + (isElder ? 0.018 : 0)) +
+    cheek * ((head.cheekFullness - 0.36) * 0.087 + ageCheekDelta + fatCheekDelta)
+  );
   x *= 1 + malar * front * (0.027 + cheekbone * 0.038);
 
   // Front facial sculpting (orbital depressions, brow arch, integrated nose bridge, lip cushion)
   if (nz > 0.22) {
     const faceEdge = smooth(nz, 0.22, 0.64);
-    const angles = getHeadFeatureAngles(head, eyes);
+    const angles = getHeadFeatureAngles(head, eyes, age);
     const yaw = Math.atan2(nx, nz);
     const pitch = Math.asin(THREE.MathUtils.clamp(ny, -1, 1));
 
-    // 1. Soft bilateral orbital depression so stylized 3D eyes nest cleanly into sockets
+    // 1. Soft bilateral orbital depression (deeper on elders, shallower on children)
     const orbSigmaX = 0.215 * Math.pow(angles.eyeScale, 0.35);
     const orbSigmaY = 0.175 * Math.pow(angles.eyeScale, 0.35);
     const dYawL = (yaw - angles.eyeYaw) / orbSigmaX;
@@ -173,23 +216,27 @@ export function deformHeadPoint(
     const orbitL = Math.exp(-0.5 * (dYawL * dYawL + dPitchE * dPitchE));
     const orbitR = Math.exp(-0.5 * (dYawR * dYawR + dPitchE * dPitchE));
     const orbitMask = Math.min(1, orbitL + orbitR);
-    z -= radius * (0.02 + head.eyeSocketDepth * 0.052) * orbitMask * faceEdge;
+    const ageOrbitDelta = isChild ? -0.008 : isElder ? 0.022 : 0;
+    z -= radius * (0.02 + head.eyeSocketDepth * 0.052 + ageOrbitDelta) * orbitMask * faceEdge;
 
-    // 2. Sculpted supraorbital brow arch cleanly above both eye sockets
+    // 2. Sculpted supraorbital brow arch (minimal on children, pronounced on adult/elder masc)
     const browPitch = angles.eyePitch + 0.21;
     const dPitchB = (pitch - browPitch) / 0.11;
     const browSpan = Math.exp(-0.5 * Math.pow(yaw / (angles.eyeYaw + 0.24), 4));
     const browMask = Math.exp(-0.5 * dPitchB * dPitchB) * browSpan;
-    z += radius * ((isMasc ? 0.018 : 0.012) + head.browProminence * 0.038) * browMask * faceEdge;
+    const ageBrowMul = isChild ? 0.25 : isTeen ? 0.70 : isElder ? 1.28 : 1.0;
+    const genderBrowBase = isMasc ? lerp(0.014, 0.022, dimorphism) : isFem ? 0.010 : 0.014;
+    z += radius * (genderBrowBase + head.browProminence * 0.038) * ageBrowMul * browMask * faceEdge;
 
-    // The bridge, tip and alae deform the same surface sampled by facial features.
+    // 3. Integrated nose sculpting (smaller button-like on children, slightly longer/stronger on elders)
     if (head.noseStyle !== 'none') {
-      const size = THREE.MathUtils.clamp(head.noseSize, 0.6, 1.4);
+      const ageNoseScale = isChild ? 0.72 : isTeen ? 0.92 : isElder ? 1.09 : 1.0;
+      const size = THREE.MathUtils.clamp(head.noseSize * ageNoseScale, 0.5, 1.45);
       const flat = head.noseStyle === 'flat';
       const wide = head.noseStyle === 'wide';
       const pointed = head.noseStyle === 'pointed';
-      const button = head.noseStyle === 'button';
-      const gaussian = (x: number, y: number) => Math.exp(-0.5 * (x * x + y * y));
+      const button = head.noseStyle === 'button' || isChild;
+      const gaussian = (gx: number, gy: number) => Math.exp(-0.5 * (gx * gx + gy * gy));
       const bridgeCenter = THREE.MathUtils.lerp(angles.noseBridgePitch, angles.noseTipPitch, 0.39);
       const tipCenter = angles.noseTipPitch + (button ? 0.033 : 0.009);
       const baseWidth = (wide ? 0.15 : pointed ? 0.097 : 0.115) * size * head.noseWidth;
@@ -197,7 +244,7 @@ export function deformHeadPoint(
       const tip = gaussian(yaw / baseWidth, (pitch - tipCenter) / (flat ? 0.091 : 0.072));
       const wing = gaussian((Math.abs(yaw) - baseWidth * 0.86) / (baseWidth * 0.54), (pitch - tipCenter + 0.043) / 0.046);
       const nostril = gaussian((Math.abs(yaw) - baseWidth * 0.67) / (baseWidth * 0.28), (pitch - tipCenter + 0.058) / 0.028);
-      const relief = head.noseBridge ?? 0.5;
+      const relief = (head.noseBridge ?? 0.5) * (isChild ? 0.45 : 1.0);
       z += radius * size * faceEdge * (
         bridge * (flat ? 0.012 + relief * 0.024 : 0.035 + relief * 0.095)
         + tip * head.noseProjection * (flat ? 0.056 : pointed ? 0.192 : button ? 0.134 : 0.155)
@@ -206,17 +253,16 @@ export function deformHeadPoint(
       );
     }
 
-    // 4. Philtrum ridges give the upper lip a seated, sculpted transition.
+    // 4. Philtrum & lip cushion (subtly thinner on elders)
     const philtrumPitch = THREE.MathUtils.lerp(angles.noseTipPitch, angles.mouthPitch, 0.48);
     const dPitchP = (pitch - philtrumPitch) / 0.052;
     const philtrumMask = Math.exp(-0.5 * (Math.pow(yaw / 0.085, 2) + dPitchP * dPitchP));
     z += radius * (0.006 + head.philtrum * 0.02) * philtrumMask * faceEdge;
 
-    // Subtle sculpted upper-lip/mouth muzzle mound + gentle labiomental crease below mouth
     const dYawM = yaw / (angles.mouthHalfYaw * 1.18);
     const dPitchM = (pitch - angles.mouthPitch) / 0.11;
     const muzzleMask = Math.exp(-0.5 * (dYawM * dYawM + dPitchM * dPitchM));
-    const lipFullness = eyes?.lipFullness ?? 0.45;
+    const lipFullness = (eyes?.lipFullness ?? 0.45) * (isElder ? 0.72 : 1.0);
     z += radius * ((isFem ? 0.018 : 0.014) + lipFullness * 0.022) * muzzleMask * faceEdge;
 
     const creasePitch = angles.mouthPitch - 0.145;

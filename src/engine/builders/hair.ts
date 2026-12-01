@@ -14,6 +14,8 @@ export function buildHair(ctx: ModuleBuildContext): void {
       radius: ctx.metrics.headRadius,
       head: config.head,
       gender: config.body.gender,
+      age: config.body.age,
+      bodyFat: config.body.bodyFat,
       eyes: config.eyes,
     };
 

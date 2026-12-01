@@ -56,7 +56,7 @@ export const SliderField: React.FC<SliderFieldProps> = ({
                 onChange(Math.min(max, Math.max(min, v)));
               }
             }}
-            className="w-14 px-1.5 py-0.5 text-right font-mono-num text-[11px] bg-[#F4F5F7] dark:bg-[#1E222A] border border-[#E2E5EA] dark:border-[#2C323F] rounded text-[#181A1F] dark:text-[#F1F3F5] focus:outline-none focus:border-[#2563EB]"
+            className="w-14 px-1.5 py-0.5 text-right font-mono-num text-[11px] bg-[#F8FAFC] dark:bg-[#1E222A] border border-[#E2E8F0] dark:border-[#2C323F] rounded-md text-[#0F172A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0F766E] dark:focus:border-[#14B8A6]"
           />
           {unit && <span className="text-[10.5px] text-[#8A94A6] font-mono-num">{unit}</span>}
           {defaultValue !== undefined && Math.abs(value - defaultValue) > step * 0.5 && (
@@ -65,7 +65,7 @@ export const SliderField: React.FC<SliderFieldProps> = ({
               onClick={() => onChange(defaultValue)}
               title={`Resetar ${label}`}
               aria-label={`Resetar ${label}`}
-              className="p-0.5 text-[#8A94A6] hover:text-[#2563EB] transition-colors"
+              className="p-0.5 text-[#8A94A6] hover:text-[#0F766E] dark:hover:text-[#14B8A6] transition-colors"
             >
               <ArrowCounterClockwise size={12} />
             </button>

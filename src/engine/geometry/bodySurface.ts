@@ -58,7 +58,7 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
   const torso = createTorsoGeometry({
     style, polyDensity, height: torsoHeight, ...m, depth: m.torsoDepth,
     musculature: body.musculature, bodyFat: body.bodyFat, torsoShape: body.torsoShape, gender: body.gender,
-    bodyNeckHeight: m.neckHeight, bodyNeckDetail: body.neckDefinition, radialSegments: segments,
+    age: body.age, bodyNeckHeight: m.neckHeight, bodyNeckDetail: body.neckDefinition, radialSegments: segments,
   });
   torso.translate(0, m.hipY, 0);
   const torsoLoops = surface.importLoft(torso, segments, (p) => {
@@ -121,10 +121,20 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
       blendWeights(armWeights(point, i), rigidWeight(left ? BONE_INDEX.handL : BONE_INDEX.handR),
         includeHands ? 0.55 * (1 - smooth(point.y, wrist.y, wrist.y + m.armRadius * 0.59)) : 0));
     const root = arm[arm.length - 1];
-    for (const id of arm[0]) {
-      const point = surface.points[id];
-      point.x = THREE.MathUtils.lerp(wrist.x, point.x, 0.89);
-      point.z *= 0.81;
+    // Gently pre-rotate the distal 2 forearm rings toward the hand's natural pronation twist
+    // so the wrist never twists abruptly or pinches between forearm and palm!
+    const wristTwist = -side * Math.PI * 0.26;
+    for (let rIdx = 0; rIdx < Math.min(2, arm.length); rIdx++) {
+      const twistAmt = rIdx === 0 ? 0.45 : 0.20;
+      const cosT = Math.cos(wristTwist * twistAmt);
+      const sinT = Math.sin(wristTwist * twistAmt);
+      for (const id of arm[rIdx]) {
+        const point = surface.points[id];
+        const dx = (point.x - wrist.x) * (rIdx === 0 ? 0.94 : 0.98);
+        const dz = point.z * (rIdx === 0 ? 0.84 : 0.93);
+        point.x = wrist.x + dx * cosT + dz * sinT;
+        point.z = -dx * sinT + dz * cosT;
+      }
     }
     // Tilt the proximal deltoid loop so its outside rises to follow the shoulder.
     for (let row = arm.length - 5; row < arm.length; row++) {
@@ -186,9 +196,11 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
       for (let id = start + segments * 2; id < start + segments * 4; id++) ankleJunction.add(id);
     } else surface.cap(leg[0], false, includeLegs);
   }
-  surface.smoothArea(shoulderJunction, 8, 0.55);
-  surface.smoothArea(pelvisJunction, 9, 0.68);
-  surface.smoothArea(wristJunction, 5, 0.54);
-  surface.smoothArea(ankleJunction, 5, 0.56);
+  // Preserve crisp anatomical joint division (deltoid shelf, pelvis crease, wrist styloid, ankle)
+  // while keeping watertight transitions without over-melting silhouettes into soft rubber tubes.
+  surface.smoothArea(shoulderJunction, 3, 0.34);
+  surface.smoothArea(pelvisJunction, 4, 0.38);
+  surface.smoothArea(wristJunction, 2, 0.26);
+  surface.smoothArea(ankleJunction, 2, 0.28);
   return surface.finish();
 }

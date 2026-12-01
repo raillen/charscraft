@@ -102,7 +102,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
 
   const rng = new SeededRandom(hashSeed(`${config.seed}|hair|${hs}`));
   const primary = config.hair.primaryColor;
-  const secondary = config.hair.highlights > 0.05 ? config.hair.secondaryColor : primary;
+  const secondary = config.hair.secondaryColor || primary;
   const hl = config.hair.highlights;
   const hTex = config.hair.texture;
   const profile = getHairTextureProfile(hTex, config.hair);
@@ -114,7 +114,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   });
   const segs = getRadialSegments(style, poly, 20);
 
-  // Vertex-colored hair material (base #ffffff multiplied by per-vertex root-to-tip & highlight colors)
+  // Vertex-colored hair material (base #ffffff multiplied by per-vertex root-to-tip & multi-color pattern)
   const hairVertMat = makeMat({
     color: '#ffffff',
     map: strandTex,
@@ -137,7 +137,7 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
   const hairShadowMat = makeMat({
     color: '#ffffff',
     map: strandTex,
-    roughness: 0.96,
+    roughness: 0.94,
     metalness: 0.0,
     isHair: false,
     vertexColors: true,
@@ -174,12 +174,12 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     isHair: true,
   });
 
-  // Cohesive tie/band accent material
-  const tieColor = hl > 0.12 ? secondary : blendHex(primary, '#d97706', 0.35);
+  // Hair tie / scrunchie / ribbon accent material
+  const tieColor = config.hair.tieColor || (hl > 0.12 ? secondary : blendHex(primary, '#d97706', 0.35));
   const tieMat = makeMat({
     color: tieColor,
-    roughness: 0.52,
-    metalness: 0.12,
+    roughness: 0.48,
+    metalness: 0.1,
   });
 
   // Helper to sample the real deformed skull surface point + outward normal
@@ -278,8 +278,6 @@ export function buildModularHairGroup(ctx: BuildHairContext): THREE.Group | null
     if (hs === 'wolf_cut') addPixieLocks(styleCtx);
   } else if (hs === 'short_curly') {
     addShortCurls(styleCtx);
-  } else if (hs === 'curly_afro' && style !== 'voxel') {
-    addShortCurls(styleCtx, true);
   } else if (hs === 'pixie') {
     addPixieLocks(styleCtx);
   } else if (hs === 'buzz_cut') {

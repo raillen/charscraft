@@ -67,6 +67,32 @@ export type HairStyleId =
 export type HairTextureType = 'straight' | 'wavy' | 'curly' | 'coily';
 export type BangsStyle = 'none' | 'straight' | 'side_swept' | 'curtain' | 'spiky' | 'blunt' | 'micro' | 'parted' | 'wispy';
 
+export type HairColorPattern =
+  | 'solid'
+  | 'ombre'
+  | 'tri_tone'
+  | 'split'
+  | 'money_piece'
+  | 'underlayer'
+  | 'frosted_tips'
+  | 'streaks'
+  | 'custom_zones';
+
+export type HairColorZoneId =
+  | 'bangs'
+  | 'front_left'
+  | 'front_right'
+  | 'crown'
+  | 'left_side'
+  | 'right_side'
+  | 'back'
+  | 'underlayer'
+  | 'tips'
+  | 'accents';
+
+export type HairStreakPlacement = 'all' | 'front' | 'crown' | 'sides' | 'tips';
+export type HairZoneColors = Partial<Record<HairColorZoneId, string>>;
+
 export type TopStyleId =
   | 'tshirt'
   | 'shirt'
@@ -79,7 +105,9 @@ export type TopStyleId =
   | 'sport_jersey'
   | 'tunic'
   | 'armor_chest'
-  | 'overall_top';
+  | 'overall_top'
+  | 'dress'
+  | 'dress_long';
 
 export type BottomStyleId =
   | 'pants'
@@ -319,12 +347,30 @@ export interface HairParams {
   flyaways: number; // 0 - 1
   primaryColor: string;
   secondaryColor: string;
+  /** Third color used by tri-tone gradients, split tips, and multi-tone streaks. */
+  tertiaryColor: string;
+  /** Root color blended into lock bases when rootShadow > 0. */
+  rootColor: string;
+  /** Root shadow depth (0 = off, 1 = full rootColor at roots). */
+  rootShadow: number; // 0 - 1
+  /** Multi-color hair dye pattern. */
+  colorPattern: HairColorPattern;
   highlights: number; // 0 - 1
   /** Root→tip two-tone gradient strength (0 = solid, 1 = full secondary at tips). */
   gradient: number; // 0 - 1
+  /** Transition position along each strand (0.15 = high ombré .. 0.85 = tip dip). */
+  gradientBalance: number; // 0.15 - 0.85
+  /** Split-dye center line offset (-0.5..0.5). */
+  splitBalance: number; // -0.5 - 0.5
   /** Accent streak (mechas) color blended into a subset of locks. */
   streakColor: string;
   streakAmount: number; // 0 - 1
+  /** Anatomical placement focus for reflection streaks. */
+  streakPlacement: HairStreakPlacement;
+  /** Hair tie / scrunchie / ribbon accent color. */
+  tieColor: string;
+  /** Per-zone painted hair strands ("pintar mechas"). */
+  zoneColors: HairZoneColors;
 }
 
 export interface TopClothingParams {

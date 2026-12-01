@@ -11,10 +11,10 @@ import {
   CatalogOption,
 } from '../../../core/catalog';
 import { AccessoriesParams } from '../../../types/character';
-import { ColorField, SelectField } from '../../InspectorControls';
+import { ColorField, ThumbnailGridField } from '../../InspectorControls';
 import { SliceSectionProps } from '../types';
 
-interface AccessoryFieldProps<T extends string> {
+interface AccessorySlotProps<T extends string> {
   label: string;
   value: T;
   options: CatalogOption<T>[];
@@ -24,11 +24,7 @@ interface AccessoryFieldProps<T extends string> {
   onColorChange: (color: string) => void;
 }
 
-/**
- * One accessory slot renders a selector and, only when the accessory is
- * present, its color. This replaces eight copies of the same conditional pair.
- */
-function AccessoryField<T extends string>({
+function AccessorySlot<T extends string>({
   label,
   value,
   options,
@@ -36,12 +32,20 @@ function AccessoryField<T extends string>({
   color,
   onChange,
   onColorChange,
-}: AccessoryFieldProps<T>) {
+}: AccessorySlotProps<T>) {
   return (
-    <>
-      <SelectField label={label} value={value} options={options} onChange={onChange} />
+    <div className="space-y-2 pb-2.5 border-b border-[#ECEFF4] dark:border-[#222833] last:border-b-0 last:pb-0">
+      <ThumbnailGridField
+        label={label}
+        kind="accessory"
+        columns={3}
+        accent={color}
+        value={value}
+        options={options}
+        onChange={onChange}
+      />
       {value !== 'none' && <ColorField label={colorLabel} value={color} onChange={onColorChange} />}
-    </>
+    </div>
   );
 }
 
@@ -49,8 +53,8 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
   value,
   onPatch,
 }) => (
-  <>
-    <AccessoryField
+  <div className="space-y-3">
+    <AccessorySlot
       label="Chapéu / Capacete"
       value={value.headwear}
       options={HEADWEAR_OPTIONS}
@@ -59,7 +63,7 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
       onChange={(headwear) => onPatch({ headwear })}
       onColorChange={(headwearColor) => onPatch({ headwearColor })}
     />
-    <AccessoryField
+    <AccessorySlot
       label="Óculos / Visor"
       value={value.eyewear}
       options={EYEWEAR_OPTIONS}
@@ -68,7 +72,7 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
       onChange={(eyewear) => onPatch({ eyewear })}
       onColorChange={(eyewearColor) => onPatch({ eyewearColor })}
     />
-    <AccessoryField
+    <AccessorySlot
       label="Pescoço"
       value={value.neckwear}
       options={NECKWEAR_OPTIONS}
@@ -77,7 +81,7 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
       onChange={(neckwear) => onPatch({ neckwear })}
       onColorChange={(neckwearColor) => onPatch({ neckwearColor })}
     />
-    <AccessoryField
+    <AccessorySlot
       label="Costas / Mochila"
       value={value.back}
       options={BACK_ACCESSORY_OPTIONS}
@@ -86,34 +90,7 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
       onChange={(back) => onPatch({ back })}
       onColorChange={(backColor) => onPatch({ backColor })}
     />
-    <AccessoryField
-      label="Mãos e pulsos"
-      value={value.hands}
-      options={HAND_ACCESSORY_OPTIONS}
-      colorLabel="Cor das mãos"
-      color={value.handsColor}
-      onChange={(hands) => onPatch({ hands })}
-      onColorChange={(handsColor) => onPatch({ handsColor })}
-    />
-    <AccessoryField
-      label="Máscara facial"
-      value={value.facewear}
-      options={FACEWEAR_OPTIONS}
-      colorLabel="Cor da máscara"
-      color={value.facewearColor}
-      onChange={(facewear) => onPatch({ facewear })}
-      onColorChange={(facewearColor) => onPatch({ facewearColor })}
-    />
-    <AccessoryField
-      label="Brincos"
-      value={value.earrings}
-      options={EARRING_OPTIONS}
-      colorLabel="Cor dos brincos"
-      color={value.earringsColor}
-      onChange={(earrings) => onPatch({ earrings })}
-      onColorChange={(earringsColor) => onPatch({ earringsColor })}
-    />
-    <AccessoryField
+    <AccessorySlot
       label="Cinto / Faixa"
       value={value.belt}
       options={BELT_OPTIONS}
@@ -122,5 +99,32 @@ export const AccessoriesSection: React.FC<SliceSectionProps<AccessoriesParams>> 
       onChange={(belt) => onPatch({ belt })}
       onColorChange={(beltColor) => onPatch({ beltColor })}
     />
-  </>
+    <AccessorySlot
+      label="Mãos e pulsos"
+      value={value.hands}
+      options={HAND_ACCESSORY_OPTIONS}
+      colorLabel="Cor das mãos"
+      color={value.handsColor}
+      onChange={(hands) => onPatch({ hands })}
+      onColorChange={(handsColor) => onPatch({ handsColor })}
+    />
+    <AccessorySlot
+      label="Máscara facial"
+      value={value.facewear}
+      options={FACEWEAR_OPTIONS}
+      colorLabel="Cor da máscara"
+      color={value.facewearColor}
+      onChange={(facewear) => onPatch({ facewear })}
+      onColorChange={(facewearColor) => onPatch({ facewearColor })}
+    />
+    <AccessorySlot
+      label="Brincos"
+      value={value.earrings}
+      options={EARRING_OPTIONS}
+      colorLabel="Cor dos brincos"
+      color={value.earringsColor}
+      onChange={(earrings) => onPatch({ earrings })}
+      onColorChange={(earringsColor) => onPatch({ earringsColor })}
+    />
+  </div>
 );

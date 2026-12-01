@@ -184,7 +184,7 @@ export function adaptCharacterToGender(
       next.top.style = rng.pick(pool.top) as TopStyleId;
     }
     if (!(pool.bottom as readonly string[]).includes(next.bottom.style)) {
-      next.bottom.style = rng.pick(['skirt_short', 'skirt_long', 'dress_skirt', 'jeans'] as const);
+      next.bottom.style = rng.pick(['skirt_short', 'skirt_long', 'jeans', 'pants'] as const);
     }
     if (!(pool.footwear as readonly string[]).includes(next.footwear.style)) {
       next.footwear.style = rng.pick(pool.footwear) as ShoeStyleId;
@@ -624,8 +624,17 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   out.hair.bangsSweep = clampFinite(out.hair.bangsSweep, -1, 1, 0);
   out.hair.flyaways = clampFinite(out.hair.flyaways, 0, 1, 0);
   out.hair.gradient = clampFinite(out.hair.gradient, 0, 1, 0.35);
+  out.hair.gradientBalance = clampFinite(out.hair.gradientBalance, 0.15, 0.85, 0.5);
+  out.hair.splitBalance = clampFinite(out.hair.splitBalance, -0.5, 0.5, 0);
+  out.hair.rootShadow = clampFinite(out.hair.rootShadow, 0, 1, 0.35);
   out.hair.streakAmount = clampFinite(out.hair.streakAmount, 0, 1, 0);
   if (typeof out.hair.streakColor !== 'string') out.hair.streakColor = '#C98A4B';
+  if (typeof out.hair.tertiaryColor !== 'string') out.hair.tertiaryColor = out.hair.secondaryColor;
+  if (typeof out.hair.rootColor !== 'string') out.hair.rootColor = '#25150D';
+  if (typeof out.hair.tieColor !== 'string') out.hair.tieColor = '#D96B4F';
+  if (typeof out.hair.colorPattern !== 'string') out.hair.colorPattern = 'ombre';
+  if (typeof out.hair.streakPlacement !== 'string') out.hair.streakPlacement = 'all';
+  if (!out.hair.zoneColors || typeof out.hair.zoneColors !== 'object') out.hair.zoneColors = {};
   if (!HEAD_SHAPES.some(({ id }) => id === out.head.headShape)) out.head.headShape = 'oval';
   out.head.faceHeight = clampFinite(out.head.faceHeight, 0.86, 1.16, 1);
   out.head.foreheadWidth = clampFinite(out.head.foreheadWidth, 0.82, 1.20, 1);
@@ -673,7 +682,7 @@ export function enforceCompatibility(config: CharacterConfig): CharacterConfig {
   if (out.top.style === 'overall_top' && out.bottom.style === 'dress_skirt') {
     out.bottom.style = 'overalls';
   }
-  if (out.body.gender === 'feminine') {
+  if (out.body.gender === 'feminine' || out.body.age === 'child') {
     out.face.facialHair = 'none';
   }
   return out;

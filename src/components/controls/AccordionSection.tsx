@@ -3,7 +3,7 @@ import { CaretDown, CaretRight, DiceFive, Lock, LockOpen } from '@phosphor-icons
 
 interface AccordionSectionProps {
   id: string;
-  index: number;
+  index?: number;
   title: string;
   isOpen: boolean;
   onToggle: (id: string) => void;
@@ -15,7 +15,6 @@ interface AccordionSectionProps {
 
 export const AccordionSection: React.FC<AccordionSectionProps> = ({
   id,
-  index,
   title,
   isOpen,
   onToggle,
@@ -25,23 +24,20 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
   children,
 }) => {
   return (
-    <section className="border-b border-[#E2E5EA] dark:border-[#262B35]">
-      <div className="flex items-center justify-between gap-1 px-3 py-2 bg-[#F8F9FB] dark:bg-[#191C22] hover:bg-[#F0F2F6] dark:hover:bg-[#1F232B] transition-colors">
+    <section className="rounded-xl border border-[#E2E8F0] dark:border-[#262C37] bg-white dark:bg-[#171B22] overflow-hidden">
+      <div className="flex items-center justify-between gap-1 px-3 py-2 bg-[#F8FAFC] dark:bg-[#1B2029] hover:bg-[#F1F5F9] dark:hover:bg-[#202631] transition-colors">
         <button
           type="button"
           onClick={() => onToggle(id)}
           aria-expanded={isOpen}
-          className="flex items-center gap-2 flex-1 min-w-0 text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded"
+          className="flex items-center gap-2 flex-1 min-w-0 text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded"
         >
           {isOpen ? (
-            <CaretDown size={13} weight="bold" className="text-[#64748B] shrink-0" />
+            <CaretDown size={13} weight="bold" className="text-[#0F766E] dark:text-[#14B8A6] shrink-0" />
           ) : (
             <CaretRight size={13} weight="bold" className="text-[#64748B] shrink-0" />
           )}
-          <span className="font-mono-num text-[11px] text-[#8A94A6] shrink-0">
-            {String(index).padStart(2, '0')}.
-          </span>
-          <span className="text-[12.5px] font-semibold text-[#181A1F] dark:text-[#F1F3F5] truncate">
+          <span className="text-[12px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] truncate">
             {title}
           </span>
         </button>
@@ -53,7 +49,7 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
               onClick={onRandomize}
               title={`Randomizar ${title}`}
               aria-label={`Randomizar ${title}`}
-              className="p-1.5 rounded text-[#64748B] hover:text-[#2563EB] dark:hover:text-[#60A5FA] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+              className="p-1.5 rounded-md text-[#64748B] hover:text-[#0F766E] dark:hover:text-[#5EEAD4] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
             >
               <DiceFive size={14} />
             </button>
@@ -64,10 +60,10 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
               onClick={onToggleLock}
               title={locked ? `Desbloquear ${title}` : `Bloquear ${title} na randomização`}
               aria-label={locked ? `Desbloquear ${title}` : `Bloquear ${title}`}
-              className={`p-1.5 rounded transition-colors ${
+              className={`p-1.5 rounded-md transition-colors ${
                 locked
                   ? 'text-[#D97706] bg-[#FEF3C7] dark:bg-[#78350F]/40'
-                  : 'text-[#8A94A6] hover:text-[#181A1F] dark:hover:text-[#F1F3F5] hover:bg-black/5 dark:hover:bg-white/5'
+                  : 'text-[#8A94A6] hover:text-[#0F172A] dark:hover:text-[#F1F5F9] hover:bg-black/5 dark:hover:bg-white/5'
               }`}
             >
               {locked ? <Lock size={13} weight="fill" /> : <LockOpen size={13} />}
@@ -77,7 +73,7 @@ export const AccordionSection: React.FC<AccordionSectionProps> = ({
       </div>
 
       {isOpen && (
-        <div className="px-3.5 py-3 space-y-3 bg-white dark:bg-[#14171C]">
+        <div className="px-3 py-3 space-y-3 bg-white dark:bg-[#151920] border-t border-[#E2E8F0] dark:border-[#242A35]">
           {children}
         </div>
       )}

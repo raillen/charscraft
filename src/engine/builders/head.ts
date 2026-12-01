@@ -49,6 +49,8 @@ export function buildHead(ctx: ModuleBuildContext): void {
       radius: r,
       head: config.head,
       gender: config.body.gender,
+      age: config.body.age,
+      bodyFat: config.body.bodyFat,
       eyes: config.eyes,
     });
 
@@ -102,9 +104,12 @@ export function buildHead(ctx: ModuleBuildContext): void {
     }
 
     // 3. Fitted stylized 3D eyes + curved eyelids seated in sculpted orbital sockets (zero texture duplication!)
-    const eyeRadius = r * 0.145 * config.eyes.eyeScale;
+    const ageEyeMul = config.body.age === 'child' ? 1.15 : config.body.age === 'teen' ? 1.05 : config.body.age === 'elder' ? 0.93 : 1.0;
+    const eyeRadius = r * 0.145 * config.eyes.eyeScale * ageEyeMul;
     const eyeRotRad = (config.eyes.eyeRotation * Math.PI) / 180;
-    const feminineLashes = config.body.gender === 'feminine' || config.face.makeup === 'eyeliner';
+    const feminineLashes =
+      (config.body.gender === 'feminine' && config.body.age !== 'child') ||
+      config.face.makeup === 'eyeliner';
 
     if (renderPlan.build3DEyes) {
       const scleraMat = ctx.makeMat({ color: '#F8FAFC', roughness: 0.18, metalness: 0.0 }, config, wireframe);
@@ -258,9 +263,10 @@ export function buildHead(ctx: ModuleBuildContext): void {
       headGroup.add(mouthPivot);
     }
 
-    // 6. Landmark-anchored Jawline-Hugging Facial Hair (Masculine/Neutral only)
+    // 6. Landmark-anchored Jawline-Hugging Facial Hair (Adult/Elder Masculine/Neutral only)
     if (
       config.body.gender !== 'feminine' &&
+      config.body.age !== 'child' &&
       config.face.facialHair !== 'none' &&
       config.face.facialHair !== 'stubble' &&
       config.accessories.facewear === 'none'

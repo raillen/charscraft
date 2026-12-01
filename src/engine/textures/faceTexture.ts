@@ -27,6 +27,8 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
   const key = JSON.stringify({
     artStyle,
     gender: body.gender,
+    age: body.age,
+    bodyFat: Math.round((body.bodyFat ?? 0.25) * 20),
     skin: body.skinColor,
     headShape: head.headShape,
     faceWidth: head.faceWidth,
@@ -169,10 +171,114 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
     const cheekY = isVoxel ? s * 0.51 + faceHeightSpan * 0.07 : THREE.MathUtils.lerp(eyeMidY, mouthY, 0.46);
     const cheekOffsetX = isVoxel ? faceWidthSpan * 0.28 : eyeSpanPx * 0.64;
 
-    // Blush / makeup
-    if (face.makeup === 'blush' || body.gender === 'feminine') {
+    // Age-specific facial skin details (child neotenic rosy cheeks; elder stylized wrinkles & expression folds)
+    if (!isVoxel && body.age === 'elder') {
       ctx.save();
-      ctx.globalAlpha = (face.makeup === 'blush' ? 0.34 : 0.15) * face.makeupIntensity;
+      const creaseColor = shiftHex(body.skinColor, -0.32);
+      const highlightColor = shiftHex(body.skinColor, 0.14);
+      ctx.lineCap = 'round';
+
+      // 1. Forehead horizontal expression lines above eyebrows
+      const browTopY = Math.min(leftBrowY, rightBrowY);
+      const foreheadBaseY = browTopY - eyeR * 1.15;
+      for (let i = 0; i < 3; i++) {
+        const fy = foreheadBaseY - i * eyeR * 0.44;
+        const halfW = eyeSpanPx * (0.76 - i * 0.10);
+        ctx.strokeStyle = creaseColor;
+        ctx.globalAlpha = 0.26 - i * 0.04;
+        ctx.lineWidth = Math.max(1.1, s * 0.0036);
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, fy + eyeR * 0.08);
+        ctx.quadraticCurveTo(cx, fy - eyeR * 0.12, cx + halfW, fy + eyeR * 0.08);
+        ctx.stroke();
+
+        // Subtle warm highlight right below crease for 3D sculptural read
+        ctx.strokeStyle = highlightColor;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = Math.max(0.8, s * 0.0024);
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW * 0.9, fy + eyeR * 0.16);
+        ctx.quadraticCurveTo(cx, fy - eyeR * 0.04, cx + halfW * 0.9, fy + eyeR * 0.16);
+        ctx.stroke();
+      }
+
+      // 2. Glabellar ("11") frown lines between brows
+      ctx.strokeStyle = creaseColor;
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = Math.max(1.0, s * 0.0032);
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sx * eyeR * 0.22, browTopY - eyeR * 0.35);
+        ctx.lineTo(cx + sx * eyeR * 0.18, browTopY + eyeR * 0.32);
+        ctx.stroke();
+      }
+
+      // 3. Crow's feet at outer eye corners + subtle under-eye orbital tear trough
+      for (const [side, ex, ey] of [
+        [-1, rightEyeX, rightEyeY],
+        [1, leftEyeX, leftEyeY],
+      ] as const) {
+        ctx.strokeStyle = creaseColor;
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = Math.max(1.0, s * 0.003);
+        const outerX = ex + side * eyeR * 0.92;
+        for (const dy of [-0.30, 0.02, 0.34]) {
+          ctx.beginPath();
+          ctx.moveTo(outerX, ey + dy * eyeR * 0.35);
+          ctx.lineTo(outerX + side * eyeR * 0.62, ey + dy * eyeR * 0.85);
+          ctx.stroke();
+        }
+        // Under-eye crease
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.moveTo(ex - side * eyeR * 0.55, ey + eyeR * 0.68);
+        ctx.quadraticCurveTo(ex, ey + eyeR * 1.02, ex + side * eyeR * 0.72, ey + eyeR * 0.76);
+        ctx.stroke();
+      }
+
+      // 4. Nasolabial smile folds curving from nose wings toward mouth corners + soft marionette lines
+      ctx.strokeStyle = creaseColor;
+      ctx.globalAlpha = 0.30;
+      ctx.lineWidth = Math.max(1.2, s * 0.0042);
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(noseTipX + side * eyeR * 0.56, noseTipY + eyeR * 0.06);
+        ctx.quadraticCurveTo(
+          cx + side * cheekOffsetX * 0.78,
+          THREE.MathUtils.lerp(noseTipY, mouthY, 0.55),
+          cx + side * eyeSpanPx * 0.58,
+          mouthY + eyeR * 0.42
+        );
+        ctx.stroke();
+      }
+
+      // 5. Sub-malar cheek hollowing shade
+      for (const side of [-1, 1] as const) {
+        const hx = cx + side * cheekOffsetX * 0.96;
+        const hy = cheekY + eyeR * 0.42;
+        const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, cheekOffsetX * 0.52);
+        g.addColorStop(0, 'rgba(64, 38, 32, 0.14)');
+        g.addColorStop(1, 'rgba(64, 38, 32, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, cheekOffsetX * 0.45, cheekOffsetX * 0.25, side * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Blush / makeup (children naturally carry healthy warm rosy cheeks)
+    if (face.makeup === 'blush' || body.gender === 'feminine' || body.age === 'child') {
+      ctx.save();
+      const baseAlpha =
+        face.makeup === 'blush'
+          ? 0.34
+          : body.age === 'child'
+          ? 0.22
+          : body.age === 'elder'
+          ? 0.09
+          : 0.15;
+      ctx.globalAlpha = baseAlpha * (face.makeup === 'blush' ? face.makeupIntensity : 1.0);
       const blushColor = face.makeup === 'blush' ? face.makeupColor : '#E58A7E';
       for (const side of [-1, 1] as const) {
         const bx = cx + side * cheekOffsetX;
@@ -262,8 +368,8 @@ export function createFaceTexture(config: CharacterConfig): THREE.Texture {
       ctx.restore();
     }
 
-    // Stubble shading anchored around mouth & chin landmarks
-    if (face.facialHair === 'stubble') {
+    // Stubble shading anchored around mouth & chin landmarks (never on children)
+    if (face.facialHair === 'stubble' && body.age !== 'child') {
       ctx.save();
       ctx.fillStyle = face.facialHairColor;
       ctx.globalAlpha = 0.22;

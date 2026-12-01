@@ -13,6 +13,10 @@ import {
   EyewearId,
   FabricPatternId,
   FacewearId,
+  HairColorPattern,
+  HairColorZoneId,
+  HairParams,
+  HairStreakPlacement,
   HairStyleId,
   HairTextureType,
   HandAccessoryId,
@@ -121,12 +125,217 @@ export const HAIR_STYLE_TEXTURE_PRESETS: Partial<
   bob_curly: { texture: 'curly', waveAmount: 0.2, curlAmount: 0.7 },
 };
 
+export const HAIR_COLOR_PATTERN_OPTIONS: CatalogOption<HairColorPattern>[] = [
+  { id: 'solid', label: 'Sólido (1 cor)' },
+  { id: 'ombre', label: 'Degradê / Ombré' },
+  { id: 'tri_tone', label: 'Tri-Tone (3 cores)' },
+  { id: 'split', label: 'Bicolor (Split 50/50)' },
+  { id: 'money_piece', label: 'Mechas Frontais' },
+  { id: 'underlayer', label: 'Camada Interna (Peekaboo)' },
+  { id: 'frosted_tips', label: 'Pontas Pintadas' },
+  { id: 'streaks', label: 'Mechas Espalhadas' },
+  { id: 'custom_zones', label: 'Pintura por Zonas' },
+];
+
+export const HAIR_STREAK_PLACEMENT_OPTIONS: CatalogOption<HairStreakPlacement>[] = [
+  { id: 'all', label: 'Todo o cabelo' },
+  { id: 'front', label: 'Frente / Franja' },
+  { id: 'crown', label: 'Topo / Coroa' },
+  { id: 'sides', label: 'Laterais' },
+  { id: 'tips', label: 'Só nas pontas' },
+];
+
+export const HAIR_COLOR_ZONES: Array<{ id: HairColorZoneId; label: string; shortLabel: string }> = [
+  { id: 'bangs', label: 'Franja', shortLabel: 'Franja' },
+  { id: 'front_left', label: 'Mecha Frontal Esq.', shortLabel: 'Frente E' },
+  { id: 'front_right', label: 'Mecha Frontal Dir.', shortLabel: 'Frente D' },
+  { id: 'crown', label: 'Topo / Coroa', shortLabel: 'Topo' },
+  { id: 'left_side', label: 'Lado Esquerdo', shortLabel: 'Lado E' },
+  { id: 'right_side', label: 'Lado Direito', shortLabel: 'Lado D' },
+  { id: 'back', label: 'Traseira / Caimento', shortLabel: 'Trás' },
+  { id: 'underlayer', label: 'Camada Interna', shortLabel: 'Interna' },
+  { id: 'tips', label: 'Pontas Gerais', shortLabel: 'Pontas' },
+  { id: 'accents', label: 'Coques / Rabo / Tranças', shortLabel: 'Detalhes' },
+];
+
+export interface HairColorPreset {
+  id: string;
+  label: string;
+  swatches: [string, string, string?];
+  patch: Partial<HairParams>;
+}
+
+export const HAIR_COLOR_PRESETS: HairColorPreset[] = [
+  {
+    id: 'natural_chestnut',
+    label: 'Castanho Natural',
+    swatches: ['#3E2417', '#6B402A', '#C98A4B'],
+    patch: {
+      colorPattern: 'ombre',
+      primaryColor: '#3E2417',
+      secondaryColor: '#6B402A',
+      tertiaryColor: '#C98A4B',
+      rootColor: '#25150D',
+      rootShadow: 0.35,
+      highlights: 0.4,
+      gradient: 0.35,
+      gradientBalance: 0.5,
+      streakAmount: 0,
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'anime_crimson_bangs',
+    label: 'Franja Coral Anime',
+    swatches: ['#1F2330', '#E04F5F', '#FF8A80'],
+    patch: {
+      colorPattern: 'money_piece',
+      primaryColor: '#1F2330',
+      secondaryColor: '#E04F5F',
+      tertiaryColor: '#FF8A80',
+      rootColor: '#131620',
+      rootShadow: 0.3,
+      highlights: 0.35,
+      gradient: 0.35,
+      gradientBalance: 0.55,
+      streakColor: '#E04F5F',
+      streakAmount: 0.25,
+      streakPlacement: 'front',
+      zoneColors: { bangs: '#E04F5F', front_left: '#E04F5F', front_right: '#E04F5F' },
+    },
+  },
+  {
+    id: 'pastel_lavender',
+    label: 'Lavanda Pastel',
+    swatches: ['#8C7AA9', '#C8A2C8', '#F2C6DE'],
+    patch: {
+      colorPattern: 'tri_tone',
+      primaryColor: '#7B679E',
+      secondaryColor: '#B89AD9',
+      tertiaryColor: '#F2C6DE',
+      rootColor: '#4E3D6E',
+      rootShadow: 0.45,
+      highlights: 0.45,
+      gradient: 0.72,
+      gradientBalance: 0.48,
+      streakAmount: 0,
+      tieColor: '#E85D75',
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'cyber_split',
+    label: 'Split Neon 50/50',
+    swatches: ['#1B1E28', '#38BDF8', '#A855F7'],
+    patch: {
+      colorPattern: 'split',
+      primaryColor: '#1B1E28',
+      secondaryColor: '#38BDF8',
+      tertiaryColor: '#A855F7',
+      rootColor: '#11131A',
+      rootShadow: 0.25,
+      highlights: 0.3,
+      gradient: 0.45,
+      splitBalance: 0,
+      streakAmount: 0,
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'sunset_ombre',
+    label: 'Ombré Pôr do Sol',
+    swatches: ['#3B1D2E', '#D95D39', '#F4B942'],
+    patch: {
+      colorPattern: 'tri_tone',
+      primaryColor: '#3B1D2E',
+      secondaryColor: '#D95D39',
+      tertiaryColor: '#F4B942',
+      rootColor: '#24101C',
+      rootShadow: 0.4,
+      highlights: 0.4,
+      gradient: 0.85,
+      gradientBalance: 0.45,
+      streakAmount: 0,
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'blonde_money_piece',
+    label: 'Mechas Loiras',
+    swatches: ['#4A2C1D', '#E8C47C', '#F7E3B5'],
+    patch: {
+      colorPattern: 'money_piece',
+      primaryColor: '#4A2C1D',
+      secondaryColor: '#E8C47C',
+      tertiaryColor: '#F7E3B5',
+      rootColor: '#2E1A11',
+      rootShadow: 0.35,
+      highlights: 0.4,
+      gradient: 0.3,
+      streakColor: '#E8C47C',
+      streakAmount: 0.35,
+      streakPlacement: 'front',
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'peekaboo_emerald',
+    label: 'Subcamada Verde',
+    swatches: ['#1E222B', '#10B981', '#6EE7B7'],
+    patch: {
+      colorPattern: 'underlayer',
+      primaryColor: '#1E222B',
+      secondaryColor: '#10B981',
+      tertiaryColor: '#6EE7B7',
+      rootColor: '#12151C',
+      rootShadow: 0.25,
+      highlights: 0.25,
+      gradient: 0.4,
+      streakAmount: 0,
+      zoneColors: {},
+    },
+  },
+  {
+    id: 'frosted_silver',
+    label: 'Pontas Prateadas',
+    swatches: ['#252A38', '#CBD5E1', '#F8FAFC'],
+    patch: {
+      colorPattern: 'frosted_tips',
+      primaryColor: '#252A38',
+      secondaryColor: '#CBD5E1',
+      tertiaryColor: '#F8FAFC',
+      rootColor: '#181B26',
+      rootShadow: 0.3,
+      highlights: 0.35,
+      gradient: 0.65,
+      gradientBalance: 0.7,
+      streakAmount: 0,
+      zoneColors: {},
+    },
+  },
+];
+
+export const HAIR_BRUSH_SWATCHES = [
+  '#E04F5F',
+  '#F97316',
+  '#F4B942',
+  '#10B981',
+  '#06B6D4',
+  '#3B82F6',
+  '#8B5CF6',
+  '#EC4899',
+  '#F8FAFC',
+  '#E8C47C',
+  '#6B402A',
+  '#1E222B',
+];
+
 export const GENDER_ITEM_POOLS = {
   feminine: {
     hair: ['long_straight', 'long_curly', 'lob', 'shag', 'wolf_cut', 'wavy_shoulder', 'short_curly', 'bob', 'bob_curly', 'ponytail', 'single_braid', 'high_bun', 'messy_bun', 'space_buns', 'afro_puffs', 'half_updo', 'braids', 'cornrows', 'locs', 'twists', 'curly_afro', 'pixie', 'side_part', 'mullet'] as const,
     bangs: ['curtain', 'side_swept', 'straight', 'none'] as const,
-    top: ['tunic', 'sweater', 'jacket', 'tshirt', 'shirt', 'hoodie', 'coat', 'tank', 'vest', 'overall_top'] as const,
-    bottom: ['skirt_short', 'skirt_long', 'dress_skirt', 'jeans', 'pants', 'shorts', 'joggers'] as const,
+    top: ['dress', 'dress_long', 'tunic', 'sweater', 'jacket', 'tshirt', 'shirt', 'hoodie', 'coat', 'tank', 'vest', 'overall_top'] as const,
+    bottom: ['skirt_short', 'skirt_long', 'jeans', 'pants', 'shorts', 'joggers'] as const,
     footwear: ['boots', 'loafers', 'sneakers', 'sandals', 'high_tops'] as const,
     headwear: ['none', 'none', 'beret', 'headband', 'crown', 'beanie', 'wizard_hat', 'fedora'] as const,
     eyewear: ['none', 'round_glasses', 'sunglasses', 'square_glasses'] as const,
@@ -398,6 +607,8 @@ export const TOP_OPTIONS: CatalogOption<TopStyleId>[] = [
   { id: 'tunic', label: 'Túnica Aventura' },
   { id: 'armor_chest', label: 'Peitoral Temático' },
   { id: 'overall_top', label: 'Macacão' },
+  { id: 'dress', label: 'Vestido Casual' },
+  { id: 'dress_long', label: 'Vestido Longo' },
 ];
 
 export const BOTTOM_OPTIONS: CatalogOption<BottomStyleId>[] = [
@@ -408,7 +619,6 @@ export const BOTTOM_OPTIONS: CatalogOption<BottomStyleId>[] = [
   { id: 'joggers', label: 'Jogger Esportiva' },
   { id: 'skirt_short', label: 'Saia Curta' },
   { id: 'skirt_long', label: 'Saia Longa' },
-  { id: 'dress_skirt', label: 'Vestido' },
   { id: 'overalls', label: 'Calça Macacão' },
 ];
 
@@ -647,10 +857,19 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     flyaways: 0.25,
     primaryColor: '#3E2417',
     secondaryColor: '#6B402A',
+    tertiaryColor: '#C98A4B',
+    rootColor: '#25150D',
+    rootShadow: 0.35,
+    colorPattern: 'ombre',
     highlights: 0.4,
     gradient: 0.35,
+    gradientBalance: 0.5,
+    splitBalance: 0,
     streakColor: '#C98A4B',
     streakAmount: 0,
+    streakPlacement: 'all',
+    tieColor: '#D96B4F',
+    zoneColors: {},
   },
   top: {
     style: 'jacket',

@@ -16,8 +16,10 @@ export interface ParallelTransportLockOptions {
   style: ArtStyleId;
   polyDensity: number;
   thicknessRatio?: number;
-  /** Cross-section family override (e.g. 'tube' for the coily crown micro-tube). */
+  /** Cross-section family override. */
   sectionOverride?: HairSectionProfile;
+  /** Optional explicit axial segment count override. */
+  lengthSegs?: number;
   /** Initial outward skull normal at the root — anchors the ribbon's flat face cleanly against the head. */
   initialNormal?: THREE.Vector3;
   /** Root embed taper (0 = full width, 0.4 = softly pinched root embedded into scalp). */
@@ -31,6 +33,8 @@ export interface ParallelTransportLockOptions {
   rootColor?: string;
   midColor?: string;
   tipColor?: string;
+  /** Transition midpoint along lock (0.15..0.85, default 0.48). */
+  gradientBalance?: number;
 }
 
 interface FiberFrame {
@@ -98,12 +102,51 @@ function computeFiberFrames(
 }
 
 /**
- * Builds a low-poly fiber with a genuinely deformed centerline.
- *
- * Wavy hair follows a broad planar sine. Curly/coily hair follows a helical
- * coil around the base curve, with independent radius/turn controls. Frames and
- * normals are recomputed after deformation, so the mesh reads as coiled fibers
- * rather than a flat ribbon with a sinusoidal offset.
+ * Stylized low-poly sculpted cross-sections (6 verts each instead of 8):
+ * - flat: crisp beveled diamond-crescent with prominent central specular ridge
+ * - arched: plush arched wave ribbon
+ * - tube: clean hexagonal sculpted ringlet
+ * - crimped: bouncy faceted coily chunk
+ */
+const SCULPTED_SECTIONS: Record<HairSectionProfile, ReadonlyArray<[number, number]>> = {
+  flat: [
+    [1.0, 0.0],
+    [0.46, 0.72],
+    [0.0, 1.12],
+    [-0.46, 0.72],
+    [-1.0, 0.0],
+    [0.0, -0.34],
+  ],
+  arched: [
+    [1.0, 0.0],
+    [0.54, 0.78],
+    [0.0, 1.06],
+    [-0.54, 0.78],
+    [-1.0, 0.0],
+    [0.0, -0.44],
+  ],
+  tube: [
+    [1.0, 0.0],
+    [0.5, 0.86],
+    [-0.5, 0.86],
+    [-1.0, 0.0],
+    [-0.5, -0.86],
+    [0.5, -0.86],
+  ],
+  crimped: [
+    [1.0, 0.0],
+    [0.55, 0.62],
+    [0.0, 0.88],
+    [-0.55, 0.62],
+    [-1.0, 0.0],
+    [0.0, -0.58],
+  ],
+};
+
+/**
+ * Builds a clean stylized low-poly sculpted hair lock along a 3D spline with
+ * beveled ridged cross-sections, true wave/coil/crimp centerline motion,
+ * tapered sharp tip, and root-mid-tip multi-color vertex gradients.
  */
 export function createParallelTransportHairLockGeometry(
   options: ParallelTransportLockOptions
@@ -114,7 +157,7 @@ export function createParallelTransportHairLockGeometry(
     tipWidth,
     style,
     polyDensity,
-    thicknessRatio = 0.48,
+    thicknessRatio = 0.46,
     initialNormal,
     rootTaper = 0.35,
     hairTexture = 'straight',
@@ -122,28 +165,30 @@ export function createParallelTransportHairLockGeometry(
     rootColor,
     midColor,
     tipColor,
+    gradientBalance = 0.48,
   } = options;
+
   const preset = getHairTextureBase(hairTexture);
   const waveAmount = THREE.MathUtils.clamp(options.waveAmount ?? preset.baseWave, 0, 1);
   const curlAmount = THREE.MathUtils.clamp(options.curlAmount ?? preset.baseCurl, 0, 1);
   const profile = getHairTextureProfile(hairTexture, { waveAmount, curlAmount });
-  // Fiber character holds even if the curl slider is lowered: the texture still
-  // defines crimp/frizz/section, scaled by how much curl is actually present.
   const fiberCurl = THREE.MathUtils.clamp(Math.max(curlAmount, preset.baseCurl * 0.6), 0, 1);
   const strandScale = Math.max(0.2, options.strandScale ?? 1);
   const density = Math.max(0.5, Math.min(1.5, polyDensity));
-  const lengthSegs = Math.max(
-    10,
-    Math.round((
-      hairTexture === 'coily'
-        ? 30
-        : curlAmount > 0.35
-          ? 28
-          : waveAmount > 0.25
-            ? 16
-            : 11
-    ) * density)
-  );
+
+  // True low-poly axial budgets with smooth >=5 samples/turn on curly & coily locks
+  const autoSegs =
+    hairTexture === 'coily'
+      ? Math.max(15, Math.round(18 * density))
+      : curlAmount > 0.35 || hairTexture === 'curly'
+        ? Math.max(12, Math.round(14 * density))
+        : waveAmount > 0.22 || hairTexture === 'wavy'
+          ? Math.max(8, Math.round(10 * density))
+          : Math.max(5, Math.round(7 * density));
+
+  const lengthSegs = options.lengthSegs !== undefined
+    ? Math.max(4, Math.round(options.lengthSegs))
+    : autoSegs;
 
   const baseCurve = new THREE.CatmullRomCurve3(points);
   const baseCenters = Array.from({ length: lengthSegs + 1 }, (_, index) =>
@@ -152,69 +197,69 @@ export function createParallelTransportHairLockGeometry(
   const baseFrames = computeFiberFrames(baseCenters, initialNormal);
   const centers: THREE.Vector3[] = [];
 
-  // Segment-aware frequency cap (>=3 samples/turn) keeps tight crimp organic.
-  const maxTurns = Math.max(2, lengthSegs / 3);
+  // Enforce >= 5.2 samples per full spiral turn so curls stay smooth & sculpted (never boxy zig-zags!)
+  const maxTurns = Math.max(1.2, lengthSegs / 5.2);
   for (let i = 0; i <= lengthSegs; i++) {
     const t = i / lengthSegs;
     const frame = baseFrames[i];
     const center = frame.center.clone();
-    const envelope = THREE.MathUtils.smoothstep(t, 0, 0.1) *
-      (1 - THREE.MathUtils.smoothstep(t, 0.88, 1));
+    const envelope = THREE.MathUtils.smoothstep(t, 0, 0.16) *
+      (1 - THREE.MathUtils.smoothstep(t, 0.86, 1));
 
-    // Helical coil: radius/turns come from the texture profile so curly reads as
-    // a defined medium spring and coily as a tighter, smaller helix (not a sausage).
+    // Helical spiral coil (curly = graceful plump ringlet; coily = tighter spring + bounce)
     if (fiberCurl > 0.02 && profile.coilRadiusMul > 0) {
       const coilRadius = baseWidth * strandScale *
-        profile.coilRadiusMul * (0.6 + fiberCurl * 0.55) * envelope *
-        (0.72 + Math.sin(t * Math.PI) * 0.28);
-      const turns = profile.coilTurns * (0.5 + fiberCurl * 0.6);
+        profile.coilRadiusMul * (0.62 + fiberCurl * 0.56) * envelope *
+        (0.78 + Math.sin(t * Math.PI) * 0.22);
+      const turns = Math.min(profile.coilTurns * (0.48 + fiberCurl * 0.44), maxTurns);
       const angle = t * Math.PI * 2 * turns + wavePhase;
       center
         .addScaledVector(frame.binormal, Math.sin(angle) * coilRadius)
-        .addScaledVector(frame.normal, Math.cos(angle) * coilRadius);
+        .addScaledVector(frame.normal, Math.cos(angle) * coilRadius * 0.84);
     }
 
-    // T1 multi-frequency frizz: organic micro-irregularity (coily high, sleek ~0).
-    if (profile.frizz > 0.01) {
-      const fa = baseWidth * strandScale * profile.frizz * 0.5 * envelope * (0.4 + fiberCurl * 0.6);
+    // Subtle organic micro-irregularity (kept clean so locks never look noisy/muddy)
+    if (profile.frizz > 0.02) {
+      const fa = baseWidth * strandScale * profile.frizz * 0.24 * envelope * (0.35 + fiberCurl * 0.65);
       center
         .addScaledVector(frame.binormal, frizzNoise(t, wavePhase, 0.13) * fa)
-        .addScaledVector(frame.normal, frizzNoise(t, wavePhase + 2.1, 0.47) * fa * 0.7);
+        .addScaledVector(frame.normal, frizzNoise(t, wavePhase + 2.1, 0.47) * fa * 0.45);
     }
 
-    // Tight coily crimp zig-zag (distinct from the curly helix).
+    // Tight coily crimp bounce (distinct rounded wave bounce vs curly spiral, zero origami spikes)
     if (profile.crimp > 0.01 && fiberCurl > 0.05) {
-      const crimpAmp = baseWidth * strandScale * profile.crimp * 0.4 * envelope * fiberCurl;
-      const crimpTurns = Math.min(8 + fiberCurl * 4, maxTurns);
+      const crimpAmp = baseWidth * strandScale * profile.crimp * 0.38 * envelope * fiberCurl;
+      const crimpTurns = Math.min(3.8 + fiberCurl * 1.8, lengthSegs / 4.2);
       center
         .addScaledVector(frame.binormal, crimpWave(t, crimpTurns, wavePhase) * crimpAmp)
-        .addScaledVector(frame.normal, crimpWave(t, crimpTurns, wavePhase + 1.7) * crimpAmp * 0.5);
+        .addScaledVector(frame.normal, crimpWave(t, crimpTurns, wavePhase + 1.7) * crimpAmp * 0.4);
     }
 
-    if (waveAmount > 0.001) {
-      // Calmer S-wave (thinner swooshes) + secondary wave at phase x1.71 so the
-      // bend reads organic instead of one fat plastic horn.
+    // Smooth sculpted S-wave along the ribbon
+    if (waveAmount > 0.005) {
       const waveRadius = baseWidth * strandScale *
-        (0.22 + waveAmount * 1.7) * Math.pow(Math.sin(t * Math.PI), 0.85);
-      const waveTurns = 0.8 + waveAmount * 1.45;
+        (0.18 + waveAmount * 0.72) * Math.pow(Math.sin(t * Math.PI), 0.75);
+      const waveTurns = 0.8 + waveAmount * 0.95;
       const angle = t * Math.PI * 2 * waveTurns + wavePhase;
-      // Secondary wave on the cross-axis (phase x1.71) adds organic irregularity
-      // without shaving the primary bend's peak.
-      const secondary = Math.sin(angle * 1.71 + wavePhase * 1.71) * waveRadius * 0.18;
+      const secondary = Math.sin(angle * 1.5 + wavePhase * 1.5) * waveRadius * 0.1;
       center
         .addScaledVector(frame.binormal, Math.sin(angle) * waveRadius)
-        .addScaledVector(frame.normal, Math.cos(angle) * waveRadius * 0.24 + secondary);
+        .addScaledVector(frame.normal, Math.cos(angle) * waveRadius * 0.2 + secondary);
     }
     centers.push(center);
   }
 
-  // B3: light loop relaxation smooths tight-coil/crimp kinks (budget-neutral).
+  // Smooth Laplacian relaxation removes sharp coil/crimp kinks while preserving plump silhouette
   if (fiberCurl > 0.1) {
-    const relax = profile.crimp > 0.3 ? 0.42 : 0.12;
+    const relax = profile.crimp > 0.3 ? 0.32 : 0.16;
+    const prev = centers.map((c) => c.clone());
     for (let i = 1; i < centers.length - 1; i++) {
-      const a = centers[i - 1];
-      const b = centers[i + 1];
-      centers[i].lerp(new THREE.Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5), relax);
+      const a = prev[i - 1];
+      const b = prev[i + 1];
+      centers[i].lerp(
+        new THREE.Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5),
+        relax
+      );
     }
   }
 
@@ -223,7 +268,7 @@ export function createParallelTransportHairLockGeometry(
     const geometry = new THREE.TubeGeometry(
       curve,
       Math.max(5, Math.round(lengthSegs * 0.7)),
-      Math.max(0.004, baseWidth * 0.72 * strandScale),
+      Math.max(0.004, baseWidth * 0.42 * strandScale),
       4,
       false
     );
@@ -243,32 +288,10 @@ export function createParallelTransportHairLockGeometry(
   }
 
   const frames = computeFiberFrames(centers, initialNormal);
-  // Cross-section family per texture: flat cambered ribbon (straight/wavy),
-  // round tube (curly ringlets), flattened crimped ribbon (coily).
-  // A caller override (coily crown micro-tube) swaps the family without
-  // touching the centerline fiber motion.
   const sectionFamily = options.sectionOverride ?? profile.sectionProfile;
-  const section: Array<[number, number]> = sectionFamily === 'tube'
-    ? [
-        [1.0, 0.0], [0.7, 0.7], [0.0, 1.0], [-0.7, 0.7],
-        [-1.0, 0.0], [-0.7, -0.7], [0.0, -1.0], [0.7, -0.7],
-      ]
-    : sectionFamily === 'crimped'
-      ? [
-          [1.0, 0.0], [0.6, 0.42], [0.0, 0.6], [-0.6, 0.42],
-          [-1.0, 0.0], [-0.6, -0.42], [0.0, -0.6], [0.6, -0.42],
-        ]
-      : [
-          [1.0, 0.0],
-          [0.64, 0.7],
-          [0.0, 1.0],
-          [-0.64, 0.7],
-          [-1.0, 0.0],
-          [-0.56, -0.34],
-          [0.0, -0.42],
-          [0.56, -0.34],
-        ];
+  const section = SCULPTED_SECTIONS[sectionFamily];
   const sectionCount = section.length;
+
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -279,16 +302,17 @@ export function createParallelTransportHairLockGeometry(
   const tip = new THREE.Color(tipColor ?? midColor ?? rootColor ?? '#ffffff');
   const color = new THREE.Color();
   const vertex = new THREE.Vector3();
+  const balance = THREE.MathUtils.clamp(gradientBalance, 0.15, 0.85);
 
   for (let i = 0; i <= lengthSegs; i++) {
     const t = i / lengthSegs;
     const frame = frames[i];
     const rootEase = rootTaper > 0
-      ? THREE.MathUtils.lerp(1 - rootTaper, 1, THREE.MathUtils.smoothstep(t, 0, 0.14))
+      ? THREE.MathUtils.lerp(1 - rootTaper, 1, THREE.MathUtils.smoothstep(t, 0, 0.16))
       : 1;
-    const tipPinch = i === lengthSegs ? 0.12 : 1;
-    // T2 C1 Hermite taper (root/mid/tip) removes the mid-lock pinch; T8 scales the
-    // cross-section aspect per texture (flat ribbon / round tube / crimped flat).
+    // Crisp sculpted taper toward the tip (iconic stylized pointed ends)
+    const tipPinch = i === lengthSegs ? 0.1 : THREE.MathUtils.lerp(1, 0.82, THREE.MathUtils.smoothstep(t, 0.72, 1));
+
     const width = Math.max(
       0.0012,
       hermiteWidth(
@@ -298,34 +322,35 @@ export function createParallelTransportHairLockGeometry(
         tipWidth * strandScale
       ) * profile.sectionWidthMul * rootEase * tipPinch
     );
-    const thickness = Math.max(0.0008, width * thicknessRatio * profile.sectionThicknessMul);
+    const halfWidth = width * 0.56;
+    const halfThick = Math.max(0.0009, halfWidth * thicknessRatio * profile.sectionThicknessMul);
 
-    // B2: independent axial twist layer rotates the cross-section along the lock.
-    const roll = profile.twist * t * 1.2;
+    const roll = profile.twist * t * 1.1;
     const cosR = Math.cos(roll);
     const sinR = Math.sin(roll);
     const bDir = frame.binormal.clone().multiplyScalar(cosR).addScaledVector(frame.normal, sinR);
     const nDir = frame.normal.clone().multiplyScalar(cosR).addScaledVector(frame.binormal, -sinR);
 
     if (useColors) {
-      if (t < 0.45) color.copy(root).lerp(middle, t / 0.45);
-      else color.copy(middle).lerp(tip, (t - 0.45) / 0.55);
+      if (t < balance) color.copy(root).lerp(middle, t / balance);
+      else color.copy(middle).lerp(tip, (t - balance) / Math.max(0.05, 1 - balance));
     }
 
     for (let j = 0; j < sectionCount; j++) {
       const [x, y] = section[j];
       vertex
         .copy(frame.center)
-        .addScaledVector(bDir, x * width)
-        .addScaledVector(nDir, y * thickness);
+        .addScaledVector(bDir, x * halfWidth)
+        .addScaledVector(nDir, y * halfThick);
       positions.push(vertex.x, vertex.y, vertex.z);
       uvs.push(j / sectionCount, t);
       if (useColors) {
-        const shade = THREE.MathUtils.clamp(0.92 + y * 0.09, 0.84, 1.04);
+        // Sculpted beveled-ridge shading: luminous central ridge, grounded dark underside
+        const ridgeLift = y > 0.75 ? 1.06 : y > 0.15 ? 0.99 : y >= -0.05 ? 0.9 : 0.78;
         colors.push(
-          Math.min(1, color.r * shade),
-          Math.min(1, color.g * shade),
-          Math.min(1, color.b * shade)
+          Math.min(1, color.r * ridgeLift),
+          Math.min(1, color.g * ridgeLift),
+          Math.min(1, color.b * ridgeLift)
         );
       }
     }
@@ -346,7 +371,7 @@ export function createParallelTransportHairLockGeometry(
   const lastFrame = frames[frames.length - 1];
   const tipApex = lastFrame.center.clone().addScaledVector(
     lastFrame.tangent,
-    Math.max(0.002, tipWidth * strandScale * 0.55)
+    Math.max(0.0025, tipWidth * strandScale * 0.65)
   );
   positions.push(tipApex.x, tipApex.y, tipApex.z);
   uvs.push(0.5, 1);
@@ -360,7 +385,7 @@ export function createParallelTransportHairLockGeometry(
   const rootCenterIndex = positions.length / 3;
   positions.push(frames[0].center.x, frames[0].center.y, frames[0].center.z);
   uvs.push(0.5, 0);
-  if (useColors) colors.push(root.r, root.g, root.b);
+  if (useColors) colors.push(root.r * 0.85, root.g * 0.85, root.b * 0.85);
   for (let j = 0; j < sectionCount; j++) {
     const next = (j + 1) % sectionCount;
     indices.push(rootCenterIndex, j, next);
@@ -382,7 +407,7 @@ export function createHairLockGeometry(
   tipWidth: number,
   style: ArtStyleId,
   polyDensity: number,
-  thicknessRatio = 0.48
+  thicknessRatio = 0.46
 ): THREE.BufferGeometry {
   return createParallelTransportHairLockGeometry({
     points,

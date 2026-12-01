@@ -44,6 +44,9 @@ const METRICS = {
   fingerThickness: 1,
   voxel: false,
   footSize: 1,
+  heightScale: 1,
+  widthScale: 1,
+  age: 'adult' as const,
 };
 
 test('per-garment silhouettes produce different torso clearances', () => {

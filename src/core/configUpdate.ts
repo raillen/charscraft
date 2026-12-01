@@ -67,9 +67,13 @@ function resolveRetroMaterials(
   if (shader === 'retro_n64') {
     return { ...config.materials, textureResolution: 128, textureFilter: 'linear' };
   }
+  if (shader === 'pixelart') {
+    return { ...config.materials, textureResolution: 128, textureFilter: 'nearest' };
+  }
   const leavingRetro =
-    config.artStyle === 'highpoly' &&
-    (config.shader.activeShader === 'retro_ps1' || config.shader.activeShader === 'retro_n64');
+    config.shader.activeShader === 'retro_ps1' ||
+    config.shader.activeShader === 'retro_n64' ||
+    config.shader.activeShader === 'pixelart';
   if (leavingRetro) {
     return { ...config.materials, textureResolution: 512, textureFilter: 'linear' };
   }
@@ -78,31 +82,57 @@ function resolveRetroMaterials(
 
 function resolveShaderParams(config: CharacterConfig, shader: ShaderId): ShaderParams {
   const isRetroPs1 = shader === 'retro_ps1';
-  const isRetro = isRetroPs1 || shader === 'retro_n64';
+  const isPixelArt = shader === 'pixelart';
+  const isComicOutline = shader === 'outline';
+  const isCel = shader === 'cel';
+  const isCleanNoOutline =
+    shader === 'standard' ||
+    shader === 'hand_painted' ||
+    shader === 'flat' ||
+    shader === 'unlit' ||
+    shader === 'clay' ||
+    shader === 'matcap' ||
+    shader === 'retro_ps1' ||
+    shader === 'retro_n64' ||
+    shader === 'pixelart' ||
+    shader === 'wireframe';
 
   return {
     ...config.shader,
     activeShader: shader,
-    outlineEnabled: shader === 'outline' ? true : isRetro ? false : config.shader.outlineEnabled,
+    outlineEnabled: isComicOutline || isCel ? true : isCleanNoOutline ? false : config.shader.outlineEnabled,
+    outlineThickness: isComicOutline
+      ? Math.max(0.014, config.shader.outlineThickness)
+      : isCel
+        ? Math.min(0.011, Math.max(0.008, config.shader.outlineThickness))
+        : config.shader.outlineThickness,
+    shadowSteps: isCel ? 3 : isPixelArt ? 4 : shader === 'toon' ? Math.max(3, config.shader.shadowSteps) : config.shader.shadowSteps,
     ps1VertexSnap: isRetroPs1
-      ? Math.max(0.45, config.shader.ps1VertexSnap)
+      ? Math.max(0.52, config.shader.ps1VertexSnap)
       : config.shader.ps1VertexSnap,
     ps1AffineWarp: isRetroPs1
-      ? Math.max(0.32, config.shader.ps1AffineWarp)
+      ? Math.max(0.42, config.shader.ps1AffineWarp)
       : config.shader.ps1AffineWarp,
     dithering: isRetroPs1
-      ? Math.max(0.5, config.shader.dithering)
-      : shader === 'pixelart'
-        ? Math.max(0.35, config.shader.dithering)
+      ? Math.max(0.55, config.shader.dithering)
+      : isPixelArt
+        ? Math.max(0.45, config.shader.dithering)
         : 0,
-    posterize: isRetroPs1 ? (config.shader.posterize > 0 ? config.shader.posterize : 12) : 0,
+    posterize: isRetroPs1
+      ? (config.shader.posterize > 1 ? config.shader.posterize : 12)
+      : isPixelArt
+        ? (config.shader.posterize > 1 ? config.shader.posterize : 10)
+        : 0,
+    virtualResolution: isPixelArt
+      ? Math.min(148, Math.max(96, config.shader.virtualResolution))
+      : config.shader.virtualResolution,
   };
 }
 
 /**
  * Resolves the material/shader overrides that make a shader selection coherent.
- * Retro shaders force low-resolution textures; leaving them for a high-poly
- * shader restores the studio default resolution.
+ * Retro/pixel shaders configure crisp low-res textures and dithering; leaving
+ * them restores studio defaults cleanly.
  */
 export function resolveShaderSelection(
   config: CharacterConfig,

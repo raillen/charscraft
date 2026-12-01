@@ -1,7 +1,16 @@
-import React from 'react';
-import { ArrowsInSimple, ArrowsOutSimple } from '@phosphor-icons/react';
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowCounterClockwise,
+  Check,
+  CoatHanger,
+  Palette,
+  PersonArmsSpread,
+  Scissors,
+  Smiley,
+} from '@phosphor-icons/react';
 import { ColorPalette } from '../../core/catalog';
 import { adaptCharacterToGender } from '../../core/prng';
+import { isOnePieceDress } from '../../engine/garments/layers';
 import {
   ArtStyleId,
   CharacterConfig,
@@ -12,11 +21,9 @@ import {
   ViewportSettings,
 } from '../../types/character';
 import { AccordionSection } from '../InspectorControls';
-import { AccordionId, getSectionMeta, isEverySectionOpen } from './sectionMeta';
+import { AccordionId, getSectionMeta } from './sectionMeta';
 import { useSectionPatches } from './useSectionPatches';
 import { QuickExportFormat } from './types';
-import { AssetTypeSection } from './sections/AssetTypeSection';
-import { ArtStyleSection } from './sections/ArtStyleSection';
 import { PresetsSection } from './sections/PresetsSection';
 import { BodySection } from './sections/BodySection';
 import { HeadSection } from './sections/HeadSection';
@@ -32,6 +39,41 @@ import { ShaderSection } from './sections/ShaderSection';
 import { RigSection } from './sections/RigSection';
 import { ExportSection } from './sections/ExportSection';
 
+export type InspectorTabId = 'body' | 'face' | 'hair' | 'outfit' | 'studio';
+
+interface TabDef {
+  id: InspectorTabId;
+  label: string;
+  icon: React.ReactNode;
+}
+
+const INSPECTOR_TABS: readonly TabDef[] = [
+  { id: 'body', label: 'Corpo', icon: <PersonArmsSpread size={15} weight="duotone" /> },
+  { id: 'face', label: 'Rosto', icon: <Smiley size={15} weight="duotone" /> },
+  { id: 'hair', label: 'Cabelo', icon: <Scissors size={15} weight="duotone" /> },
+  { id: 'outfit', label: 'Roupas', icon: <CoatHanger size={15} weight="duotone" /> },
+  { id: 'studio', label: 'Estúdio', icon: <Palette size={15} weight="duotone" /> },
+];
+
+const INITIAL_OPEN_CARDS: Record<AccordionId, boolean> = {
+  assetType: false,
+  artStyle: false,
+  presets: false,
+  body: true,
+  head: true,
+  eyes: true,
+  face: false,
+  hair: true,
+  top: true,
+  bottom: true,
+  footwear: false,
+  accessories: true,
+  shader: true,
+  materials: true,
+  rig: false,
+  export: false,
+};
+
 export interface InspectorPanelProps {
   config: CharacterConfig;
   viewport: ViewportSettings;
@@ -45,6 +87,7 @@ export interface InspectorPanelProps {
   onSelectArtStyle: (style: ArtStyleId) => void;
   onRandomizeSection: (section: LockableSection) => void;
   onApplySeed: (seed: string) => void;
+  onResetCharacter: () => void;
   onApplyPreset: (preset: CharacterPreset) => void;
   onSaveCustomPreset: (name: string) => void;
   onDeleteCustomPreset: (id: string) => void;
@@ -60,15 +103,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   config,
   viewport,
   locks,
-  openAccordions,
   customPresets,
-  onToggleAccordion,
-  onExpandCollapseAll,
   onToggleLock,
   onUpdateConfig,
-  onSelectArtStyle,
   onRandomizeSection,
   onApplySeed,
+  onResetCharacter,
   onApplyPreset,
   onSaveCustomPreset,
   onDeleteCustomPreset,
@@ -79,11 +119,28 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onOpenExportModal,
   onQuickExportFormat,
 }) => {
-  const { patch, patchJoint, patchExpression } = useSectionPatches(onUpdateConfig);
-  const allExpanded = isEverySectionOpen(openAccordions);
-  const isOpen = (id: AccordionId) => openAccordions.includes(id);
+  const [activeTab, setActiveTab] = useState<InspectorTabId>('body');
+  const [openCards, setOpenCards] = useState<Record<AccordionId, boolean>>(INITIAL_OPEN_CARDS);
+  const [seedDraft, setSeedDraft] = useState(config.seed);
 
-  const section = (id: AccordionId, content: React.ReactNode) => {
+  useEffect(() => {
+    setSeedDraft(config.seed);
+  }, [config.seed]);
+
+  const { patch, patchJoint, patchExpression } = useSectionPatches(onUpdateConfig);
+  const onePieceDressActive = isOnePieceDress(config);
+
+  const toggleCard = (id: AccordionId) => {
+    setOpenCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleSeedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = seedDraft.trim();
+    if (cleaned) onApplySeed(cleaned);
+  };
+
+  const card = (id: AccordionId, content: React.ReactNode, customTitle?: string) => {
     const meta = getSectionMeta(id);
     const lockKey = meta.lockKey;
 
@@ -91,10 +148,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       <AccordionSection
         key={id}
         id={id}
-        index={meta.index}
-        title={meta.title}
-        isOpen={isOpen(id)}
-        onToggle={() => onToggleAccordion(id)}
+        title={customTitle ?? meta.title}
+        isOpen={Boolean(openCards[id])}
+        onToggle={() => toggleCard(id)}
         locked={lockKey ? Boolean(locks[lockKey]) : undefined}
         onToggleLock={lockKey ? () => onToggleLock(lockKey) : undefined}
         onRandomize={meta.randomizable && lockKey ? () => onRandomizeSection(lockKey) : undefined}
@@ -107,110 +163,253 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   return (
     <aside
       aria-label="Painel de personalização"
-      className="h-full flex flex-col bg-white dark:bg-[#14171C] border-l border-[#E2E5EA] dark:border-[#262B35] select-none"
+      className="h-full flex flex-col bg-[#F8FAFC] dark:bg-[#12151B] border-l border-[#E2E8F0] dark:border-[#242A35] select-none"
     >
-      <div className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-[#E2E5EA] dark:border-[#262B35] bg-[#F8F9FB] dark:bg-[#171A21]">
-        <span className="text-[11.5px] font-semibold text-[#475569] dark:text-[#CBD5E1]">
-          Propriedades do Asset
-        </span>
-        <button
-          type="button"
-          onClick={() => onExpandCollapseAll(!allExpanded)}
-          title={allExpanded ? 'Recolher todos os grupos' : 'Expandir todos os grupos'}
-          aria-label={allExpanded ? 'Recolher todos os grupos' : 'Expandir todos os grupos'}
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium text-[#64748B] hover:text-[#181A1F] dark:hover:text-white rounded hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
-        >
-          {allExpanded ? <ArrowsInSimple size={12} /> : <ArrowsOutSimple size={12} />}
-          <span>{allExpanded ? 'Recolher' : 'Expandir'}</span>
-        </button>
+      {/* Compact Studio Header with Seed & Reset */}
+      <div className="shrink-0 px-3.5 pt-3 pb-2.5 bg-white dark:bg-[#161920] border-b border-[#E2E8F0] dark:border-[#242A35] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[13px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] leading-tight">
+              Personalização
+            </h2>
+            <p className="text-[10.5px] text-[#64748B] dark:text-[#94A3B8]">
+              Anatomia, vestuário e shaders procedurais
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onResetCharacter}
+            title="Restaurar personagem padrão"
+            aria-label="Restaurar personagem padrão"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] dark:border-[#2A3140] bg-white dark:bg-[#1B1F28] text-[10.5px] font-medium text-[#475569] dark:text-[#CBD5E1] hover:border-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white transition-colors"
+          >
+            <ArrowCounterClockwise size={12} />
+            <span>Restaurar</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleSeedSubmit} className="flex items-center gap-1.5">
+          <div className="flex-1 flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#2A3140] bg-[#F8FAFC] dark:bg-[#12151B] px-2 h-7 focus-within:border-[#0F766E] dark:focus-within:border-[#14B8A6] transition-colors">
+            <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#94A3B8] mr-1.5">
+              Seed
+            </span>
+            <input
+              type="text"
+              value={seedDraft}
+              onChange={(e) => setSeedDraft(e.target.value)}
+              aria-label="Código da seed"
+              placeholder="PF-XXXX"
+              className="w-full bg-transparent text-[11px] font-mono-num text-[#0F172A] dark:text-[#F1F5F9] focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            title="Aplicar seed"
+            aria-label="Aplicar seed"
+            className="h-7 px-2.5 rounded-lg bg-[#0F766E] hover:bg-[#0D665F] text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0"
+          >
+            <Check size={12} weight="bold" />
+            <span>Aplicar</span>
+          </button>
+        </form>
       </div>
 
-      <div className="flex-1 overflow-y-auto studio-scroll" tabIndex={0} aria-label="Seções de personalização">
-        {section(
-          'assetType',
-          <AssetTypeSection
-            value={config.assetCategory}
-            onChange={(assetCategory) => onUpdateConfig((prev) => ({ ...prev, assetCategory }))}
-          />
+      {/* PolyCraft-inspired 5-Tab Bar */}
+      <nav
+        aria-label="Categorias de customização"
+        role="tablist"
+        className="shrink-0 grid grid-cols-5 bg-white dark:bg-[#161920] border-b border-[#E2E8F0] dark:border-[#242A35] px-1.5 pt-1"
+      >
+        {INSPECTOR_TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-testid={`inspector-tab-${tab.id}`}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10.5px] font-semibold border-b-2 transition-colors ${
+                active
+                  ? 'border-[#0F766E] dark:border-[#14B8A6] text-[#0F766E] dark:text-[#5EEAD4]'
+                  : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+              }`}
+            >
+              {tab.icon}
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Scrollable Tab Workspace */}
+      <div
+        className="flex-1 overflow-y-auto studio-scroll p-3 space-y-2.5"
+        tabIndex={0}
+        aria-label="Controles da categoria ativa"
+      >
+        {activeTab === 'body' && (
+          <>
+            {card(
+              'body',
+              <BodySection
+                value={config.body}
+                onPatch={(patchValues) => patch('body', patchValues)}
+                onGenderChange={(gender) =>
+                  onUpdateConfig((prev) => adaptCharacterToGender(prev, gender))
+                }
+                locks={locks}
+                onToggleLock={onToggleLock}
+              />,
+              'Anatomia e proporções'
+            )}
+            {card(
+              'presets',
+              <PresetsSection
+                config={config}
+                customPresets={customPresets}
+                onApplySeed={onApplySeed}
+                onApplyPreset={onApplyPreset}
+                onSaveCustomPreset={onSaveCustomPreset}
+                onDeleteCustomPreset={onDeleteCustomPreset}
+                onImportJson={onImportJson}
+                onApplyPalette={onApplyPalette}
+              />,
+              'Presets, paletas e JSON'
+            )}
+          </>
         )}
-        {section('artStyle', <ArtStyleSection value={config.artStyle} onChange={onSelectArtStyle} />)}
-        {section(
-          'presets',
-          <PresetsSection
-            config={config}
-            customPresets={customPresets}
-            onApplySeed={onApplySeed}
-            onApplyPreset={onApplyPreset}
-            onSaveCustomPreset={onSaveCustomPreset}
-            onDeleteCustomPreset={onDeleteCustomPreset}
-            onImportJson={onImportJson}
-            onApplyPalette={onApplyPalette}
-          />
+
+        {activeTab === 'face' && (
+          <>
+            {card(
+              'head',
+              <HeadSection value={config.head} onPatch={(values) => patch('head', values)} />,
+              'Estrutura craniana'
+            )}
+            {card(
+              'eyes',
+              <EyesSection
+                value={config.eyes}
+                onPatch={(values) => patch('eyes', values)}
+                onExpressionChange={(expression) =>
+                  patchExpression(expression, config.eyes.eyebrowStyle)
+                }
+              />,
+              'Olhos e expressões'
+            )}
+            {card(
+              'face',
+              <FaceSection
+                value={config.face}
+                onPatch={(values) => patch('face', values)}
+                isChild={config.body.age === 'child'}
+              />,
+              'Detalhes faciais e barba'
+            )}
+          </>
         )}
-        {section(
-          'body',
-          <BodySection
-            value={config.body}
-            onPatch={(patchValues) => patch('body', patchValues)}
-            onGenderChange={(gender) => onUpdateConfig((prev) => adaptCharacterToGender(prev, gender))}
-            locks={locks}
-            onToggleLock={onToggleLock}
-          />
+
+        {activeTab === 'hair' && (
+          <>
+            {card(
+              'hair',
+              <HairSection value={config.hair} onPatch={(values) => patch('hair', values)} />,
+              'Corte, mechas e pintura'
+            )}
+          </>
         )}
-        {section('head', <HeadSection value={config.head} onPatch={(values) => patch('head', values)} />)}
-        {section('face', <FaceSection value={config.face} onPatch={(values) => patch('face', values)} />)}
-        {section(
-          'eyes',
-          <EyesSection
-            value={config.eyes}
-            onPatch={(values) => patch('eyes', values)}
-            onExpressionChange={(expression) => patchExpression(expression, config.eyes.eyebrowStyle)}
-          />
+
+        {activeTab === 'outfit' && (
+          <>
+            {card(
+              'top',
+              <TopSection
+                value={config.top}
+                onPatch={(values) => patch('top', values)}
+                locks={locks}
+                onToggleLock={onToggleLock}
+              />,
+              onePieceDressActive ? 'Vestido (peça única)' : 'Parte superior'
+            )}
+            {card(
+              'bottom',
+              <BottomSection
+                value={config.bottom}
+                onPatch={(values) => patch('bottom', values)}
+                isOnePieceDressActive={onePieceDressActive}
+                onSwitchToSeparateOutfit={() =>
+                  onUpdateConfig((prev) => ({
+                    ...prev,
+                    top: { ...prev.top, style: 'tshirt' },
+                    bottom: {
+                      ...prev.bottom,
+                      style: prev.bottom.style === 'dress_skirt' ? 'jeans' : prev.bottom.style,
+                    },
+                  }))
+                }
+              />,
+              'Parte inferior'
+            )}
+            {card(
+              'footwear',
+              <FootwearSection
+                value={config.footwear}
+                onPatch={(values) => patch('footwear', values)}
+              />,
+              'Calçados'
+            )}
+            {card(
+              'accessories',
+              <AccessoriesSection
+                value={config.accessories}
+                onPatch={(values) => patch('accessories', values)}
+              />,
+              'Acessórios'
+            )}
+          </>
         )}
-        {section('hair', <HairSection value={config.hair} onPatch={(values) => patch('hair', values)} />)}
-        {section(
-          'top',
-          <TopSection
-            value={config.top}
-            onPatch={(values) => patch('top', values)}
-            locks={locks}
-            onToggleLock={onToggleLock}
-          />
-        )}
-        {section('bottom', <BottomSection value={config.bottom} onPatch={(values) => patch('bottom', values)} />)}
-        {section('footwear', <FootwearSection value={config.footwear} onPatch={(values) => patch('footwear', values)} />)}
-        {section('accessories', <AccessoriesSection value={config.accessories} onPatch={(values) => patch('accessories', values)} />)}
-        {section(
-          'materials',
-          <MaterialsSection
-            value={config.materials}
-            onPatch={(values) => patch('materials', values)}
-            viewport={viewport}
-            onUpdateViewport={onUpdateViewport}
-          />
-        )}
-        {section(
-          'shader',
-          <ShaderSection
-            value={config.shader}
-            onPatch={(values) => patch('shader', values)}
-            onChangeShader={onChangeShader}
-          />
-        )}
-        {section(
-          'rig',
-          <RigSection
-            value={config.rig}
-            onPatch={(values) => patch('rig', values)}
-            onPatchJoint={patchJoint}
-          />
-        )}
-        {section(
-          'export',
-          <ExportSection
-            onQuickExportFormat={onQuickExportFormat}
-            onOpenExportModal={onOpenExportModal}
-          />
+
+        {activeTab === 'studio' && (
+          <>
+            {card(
+              'shader',
+              <ShaderSection
+                value={config.shader}
+                onPatch={(values) => patch('shader', values)}
+                onChangeShader={onChangeShader}
+              />,
+              'Shaders e renderização'
+            )}
+            {card(
+              'materials',
+              <MaterialsSection
+                value={config.materials}
+                onPatch={(values) => patch('materials', values)}
+                viewport={viewport}
+                onUpdateViewport={onUpdateViewport}
+              />,
+              'Superfície e estúdio'
+            )}
+            {card(
+              'rig',
+              <RigSection
+                value={config.rig}
+                onPatch={(values) => patch('rig', values)}
+                onPatchJoint={patchJoint}
+              />,
+              'Rig, pose e animação'
+            )}
+            {card(
+              'export',
+              <ExportSection
+                onQuickExportFormat={onQuickExportFormat}
+                onOpenExportModal={onOpenExportModal}
+              />,
+              'Exportação rápida'
+            )}
+          </>
         )}
       </div>
     </aside>

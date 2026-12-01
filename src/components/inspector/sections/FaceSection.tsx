@@ -3,7 +3,11 @@ import { FaceDetailsParams } from '../../../types/character';
 import { ColorField, SegmentedField, SelectField, SliderField } from '../../InspectorControls';
 import { SliceSectionProps } from '../types';
 
-export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ value, onPatch }) => (
+interface FaceSectionProps extends SliceSectionProps<FaceDetailsParams> {
+  isChild?: boolean;
+}
+
+export const FaceSection: React.FC<FaceSectionProps> = ({ value, onPatch, isChild = false }) => (
   <>
     <SegmentedField
       label="Técnica facial"
@@ -35,7 +39,9 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
       ]}
       onChange={(scar) => onPatch({ scar })}
     />
-    <SliderField label="Intensidade da cicatriz" value={value.scarIntensity} min={0} max={1} defaultValue={0.7} onChange={(scarIntensity) => onPatch({ scarIntensity })} />
+    {value.scar !== 'none' && (
+      <SliderField label="Intensidade da cicatriz" value={value.scarIntensity} min={0} max={1} defaultValue={0.7} onChange={(scarIntensity) => onPatch({ scarIntensity })} />
+    )}
     <SelectField
       label="Maquiagem / Pintura"
       value={value.makeup}
@@ -53,26 +59,36 @@ export const FaceSection: React.FC<SliceSectionProps<FaceDetailsParams>> = ({ va
       ]}
       onChange={(makeup) => onPatch({ makeup })}
     />
-    <SliderField label="Intensidade da maquiagem" value={value.makeupIntensity} min={0} max={1} defaultValue={0.7} onChange={(makeupIntensity) => onPatch({ makeupIntensity })} />
-    <ColorField label="Cor da maquiagem" value={value.makeupColor} onChange={(makeupColor) => onPatch({ makeupColor })} />
-    <SelectField
-      label="Barba e bigode"
-      value={value.facialHair}
-      options={[
-        { id: 'none', label: 'Nenhum' },
-        { id: 'stubble', label: 'Barba por fazer' },
-        { id: 'mustache', label: 'Bigode' },
-        { id: 'handlebar', label: 'Bigode Curvado' },
-        { id: 'soul_patch', label: 'Soul Patch' },
-        { id: 'chinstrap', label: 'Chinstrap' },
-        { id: 'van_dyke', label: 'Van Dyke' },
-        { id: 'sideburns', label: 'Costeletas' },
-        { id: 'goatee', label: 'Cavanhaque' },
-        { id: 'full_beard', label: 'Barba Cheia' },
-        { id: 'long_beard', label: 'Barba Longa' },
-      ]}
-      onChange={(facialHair) => onPatch({ facialHair })}
-    />
-    <ColorField label="Cor da barba" value={value.facialHairColor} onChange={(facialHairColor) => onPatch({ facialHairColor })} />
+    {value.makeup !== 'none' && (
+      <>
+        <SliderField label="Intensidade da maquiagem" value={value.makeupIntensity} min={0} max={1} defaultValue={0.7} onChange={(makeupIntensity) => onPatch({ makeupIntensity })} />
+        <ColorField label="Cor da maquiagem" value={value.makeupColor} onChange={(makeupColor) => onPatch({ makeupColor })} />
+      </>
+    )}
+    {!isChild && (
+      <>
+        <SelectField
+          label="Barba e bigode"
+          value={value.facialHair}
+          options={[
+            { id: 'none', label: 'Nenhum' },
+            { id: 'stubble', label: 'Barba por fazer' },
+            { id: 'mustache', label: 'Bigode' },
+            { id: 'handlebar', label: 'Bigode Curvado' },
+            { id: 'soul_patch', label: 'Soul Patch' },
+            { id: 'chinstrap', label: 'Chinstrap' },
+            { id: 'van_dyke', label: 'Van Dyke' },
+            { id: 'sideburns', label: 'Costeletas' },
+            { id: 'goatee', label: 'Cavanhaque' },
+            { id: 'full_beard', label: 'Barba Cheia' },
+            { id: 'long_beard', label: 'Barba Longa' },
+          ]}
+          onChange={(facialHair) => onPatch({ facialHair })}
+        />
+        {value.facialHair !== 'none' && (
+          <ColorField label="Cor da barba" value={value.facialHairColor} onChange={(facialHairColor) => onPatch({ facialHairColor })} />
+        )}
+      </>
+    )}
   </>
 );

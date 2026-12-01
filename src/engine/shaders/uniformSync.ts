@@ -32,6 +32,9 @@ export function updateShaderUniformsOnTree(
         u.uAffineWarp.value = isRetroPs1 ? shader.ps1AffineWarp : 0.0;
         u.uJitter.value = isRetroPs1 ? shader.ps1Jitter : 0.0;
         u.uTime.value = elapsedSeconds;
+        if (u.uOutlineColor) {
+          (u.uOutlineColor.value as THREE.Color).set(shader.outlineColor);
+        }
         if (lightState) {
           (u.uLightDir.value as THREE.Vector3).copy(lightState.keyDir);
           (u.uKeyColor.value as THREE.Color).copy(lightState.keyColor);

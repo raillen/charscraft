@@ -20,9 +20,10 @@ export interface HairCardOptions {
   rootColor?: string;
   midColor?: string;
   tipColor?: string;
+  gradientBalance?: number;
   /** Layer depth multiplier (darkens inner under-cards for parallax & crevice contrast). */
   depthShade?: number;
-  /** Width subdivisions across each card (default 4 for curved low-poly arch). */
+  /** Width subdivisions across each card (default 3 for clean low-poly arch). */
   widthSegs?: number;
   /** Length subdivisions override. */
   lengthSegs?: number;
@@ -94,6 +95,7 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     rootColor = '#3a2b22',
     midColor = '#564134',
     tipColor = '#7b614e',
+    gradientBalance = 0.48,
     depthShade = 1,
     widthSegs = 4,
   } = options;
@@ -207,8 +209,9 @@ export function createHairCardGeometry(options: HairCardOptions): THREE.BufferGe
     );
     const archHeight = width * camber * (1 - t * 0.35);
 
-    if (t < 0.45) cTmp.copy(root).lerp(middle, t / 0.45);
-    else cTmp.copy(middle).lerp(tip, (t - 0.45) / 0.55);
+    const balance = THREE.MathUtils.clamp(gradientBalance, 0.15, 0.85);
+    if (t < balance) cTmp.copy(root).lerp(middle, t / balance);
+    else cTmp.copy(middle).lerp(tip, (t - balance) / Math.max(0.05, 1 - balance));
 
     for (let j = 0; j <= wCount; j++) {
       const u = j / wCount;

@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 import { HairStyleContext, shortCutWaveMul } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
-import { createHairCardGeometry } from '../hairCardGeometry';
 import { getHairTextureProfile } from '../textureProfile';
-import { resolveLockGradient } from '../palette';
+import { resolveStrandColors } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addPompadour(ctx: HairStyleContext): void {
-  const { style, poly, r, vol, len, fit, hatScale, hairGroup, primary, secondary, hl, hairCardLockMat, hairSolidMat, skullPt } = ctx;
+  const { config, style, poly, r, vol, len, fit, hatScale, hairGroup, hairVertMat, hairSolidMat, skullPt } = ctx;
   if (fit.suppressTopLocks) return;
 
-  const profile = getHairTextureProfile(ctx.hTex, ctx.config.hair);
+  const profile = getHairTextureProfile(ctx.hTex, config.hair);
   if (style === 'voxel') {
     for (let i = -1; i <= 1; i++) {
       const xFrac = i * 0.28;
@@ -19,7 +18,13 @@ export function addPompadour(ctx: HairStyleContext): void {
       const p1 = skullPt(xFrac, 0.96, 0.14, r * (0.28 * vol * hMul) * hatScale);
       const p2 = skullPt(xFrac * 0.88, 0.72, 0.72, r * (0.34 * vol * hMul * len) * hatScale);
       const p3 = skullPt(xFrac * 0.66, 0.56, 0.84, r * (0.14 * vol * hMul) * hatScale);
-      const grad = resolveLockGradient(primary, secondary, hl, i === 0 ? 0.38 : 0.22);
+      const colors = resolveStrandColors(config.hair, {
+        zone: 'crown',
+        sideX: xFrac,
+        lockIndex: i + 2,
+        highlightWeight: i === 0 ? 0.7 : 0.35,
+        isFront: true,
+      });
       const wave = new THREE.Mesh(
         createParallelTransportHairLockGeometry({
           points: [p0, p1, p2, p3],
@@ -30,7 +35,7 @@ export function addPompadour(ctx: HairStyleContext): void {
           thicknessRatio: 0.62,
           initialNormal: new THREE.Vector3(0, 1, 0.15).normalize(),
           rootTaper: 0.35,
-          ...grad,
+          ...colors,
         }),
         hairSolidMat
       );
@@ -40,32 +45,40 @@ export function addPompadour(ctx: HairStyleContext): void {
     return;
   }
 
-  const cardGeos: THREE.BufferGeometry[] = [];
+  const lockGeos: THREE.BufferGeometry[] = [];
   for (let i = -2; i <= 2; i++) {
     const xFrac = i * 0.19;
     const hMul = 1.0 - Math.abs(i) * 0.11;
     const p0 = skullPt(xFrac * 0.8, 0.56, 0.84, r * 0.075 * hatScale);
-    const p1 = skullPt(xFrac * 0.9, 0.74, 0.74, r * (0.32 * vol * hMul * len) * hatScale);
-    const p2 = skullPt(xFrac, 0.96, 0.14, r * (0.28 * vol * hMul) * hatScale);
-    const p3 = skullPt(xFrac * 0.85, 0.72, -0.68, r * 0.085 * hatScale);
+    const p1 = skullPt(xFrac * 0.9, 0.76, 0.74, r * (0.34 * vol * hMul * len) * hatScale);
+    const p2 = skullPt(xFrac, 0.97, 0.14, r * (0.28 * vol * hMul) * hatScale);
+    const p3 = skullPt(xFrac * 0.85, 0.72, -0.68, r * 0.082 * hatScale);
 
-    const grad = resolveLockGradient(primary, secondary, hl, i === 0 ? 0.42 : 0.18);
-    cardGeos.push(createHairCardGeometry({
+    const colors = resolveStrandColors(config.hair, {
+      zone: i === 0 ? 'bangs' : 'crown',
+      sideX: xFrac * 2,
+      layer: 'outer',
+      lockIndex: i + 2,
+      highlightWeight: i === 0 ? 0.78 : 0.35,
+      depthShade: Math.abs(i) % 2 === 0 ? 1.02 : 0.92,
+      isFront: true,
+    });
+
+    lockGeos.push(createParallelTransportHairLockGeometry({
       points: [p0, p1, p2, p3],
-      baseWidth: r * 0.32 * vol,
-      tipWidth: r * 0.16 * vol,
+      baseWidth: r * 0.23 * vol,
+      tipWidth: r * 0.12 * vol,
+      style,
+      polyDensity: poly * 0.88,
+      thicknessRatio: 0.62,
       initialNormal: new THREE.Vector3(0, 1, 0.15).normalize(),
-      camber: 0.34,
-      polyDensity: poly,
+      rootTaper: 0.28,
       hairTexture: ctx.hTex,
-      waveAmount: profile.wave * 0.3 * shortCutWaveMul(ctx.hs),
-      curlAmount: profile.curl * 0.3,
-      strandScale: ctx.config.hair.strandThickness,
-      depthShade: Math.abs(i) % 2 === 0 ? 1.02 : 0.86,
-      widthSegs: 4,
-      lengthSegs: 7,
-      ...grad,
+      waveAmount: profile.wave * 0.25 * shortCutWaveMul(ctx.hs),
+      curlAmount: profile.curl * 0.28,
+      strandScale: config.hair.strandThickness,
+      ...colors,
     }));
   }
-  addMergedCards(ctx, cardGeos, hairCardLockMat, 'Pompadour_Cards');
+  addMergedCards(ctx, lockGeos, hairVertMat, 'Pompadour_Cards');
 }

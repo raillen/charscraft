@@ -270,9 +270,10 @@ export class StudioViewportEngine {
     this.evaluatePoseNow();
     this.emitStats();
     this.updateLoopState();
-    if (!this.continuousRunning && !this.renderBusy) {
+    if (!this.continuousRunning) {
       this.controls.update();
       this.renderer.render(this.scene, this.activeCamera);
+      this.renderDirty = false;
     } else {
       this.requestRender();
     }
@@ -291,9 +292,10 @@ export class StudioViewportEngine {
     this.evaluatePoseNow();
     this.emitStats();
     this.updateLoopState();
-    if (!this.continuousRunning && !this.renderBusy) {
+    if (!this.continuousRunning) {
       this.controls.update();
       this.renderer.render(this.scene, this.activeCamera);
+      this.renderDirty = false;
     } else {
       this.requestRender();
     }

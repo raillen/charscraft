@@ -272,7 +272,7 @@ function resetBoneRotations(rig: HumanoidRig): void {
   }
 }
 
-function applyPostureOffset(rig: HumanoidRig, posture: PostureType): void {
+function applyPostureOffset(rig: HumanoidRig, posture: PostureType, age?: BodyMetrics['age']): void {
   if (posture === 'heroic') {
     rig.spine.rotation.x -= 0.06;
     rig.chest.rotation.x -= 0.05;
@@ -284,6 +284,13 @@ function applyPostureOffset(rig: HumanoidRig, posture: PostureType): void {
     rig.spine.rotation.x += 0.12;
     rig.chest.rotation.x += 0.08;
     rig.neck.rotation.x -= 0.08;
+  }
+  // Natural subtle thoracic stoop for elder characters (keeps head level)
+  if (age === 'elder') {
+    rig.spine.rotation.x += 0.075;
+    rig.chest.rotation.x += 0.055;
+    rig.neck.rotation.x -= 0.065;
+    rig.head.rotation.x -= 0.03;
   }
 }
 
@@ -305,7 +312,7 @@ function evaluateRequestedPose(
   rig.hips.position.set(0, metrics.hipY, 0);
 
   if (isPlaying && animation !== 'none') {
-    applyPostureOffset(rig, posture);
+    applyPostureOffset(rig, posture, metrics.age);
     const t = time;
 
     if (animation === 'idle') {
@@ -421,7 +428,7 @@ function evaluateRequestedPose(
     return;
   }
 
-  applyPostureOffset(rig, posture);
+  applyPostureOffset(rig, posture, metrics.age);
 
   if (pose === 'neutral') {
     rig.upperArmL.rotation.z = 0.16 + extraArmOutward;
@@ -484,8 +491,13 @@ function evaluateRequestedPose(
 
 export function getExtraArmOutward(config: CharacterConfig): number {
   if (config.rig.showBaseMesh) return 0;
-  const skirt = ['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style);
-  return (skirt ? 0.11 : 0) + (config.accessories.back === 'satchel' ? 0.05 : 0);
+  const isDress =
+    config.top.style === 'dress' ||
+    config.top.style === 'dress_long' ||
+    config.bottom.style === 'dress_skirt';
+  const skirt = isDress || ['skirt_short', 'skirt_long'].includes(config.bottom.style);
+  const fatBonus = Math.max(0, (config.body.bodyFat ?? 0.25) - 0.45) * 0.14;
+  return (skirt ? 0.11 : 0) + (config.accessories.back === 'satchel' ? 0.05 : 0) + fatBonus;
 }
 
 export interface RigPoseOptions {

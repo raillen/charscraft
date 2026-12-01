@@ -159,6 +159,32 @@ function sanitizeGarment<T extends { patternScale: number; decals: FabricDecal[]
   };
 }
 
+const VALID_HAIR_COLOR_PATTERNS = new Set([
+  'solid', 'ombre', 'tri_tone', 'split', 'money_piece', 'underlayer', 'frosted_tips', 'streaks', 'custom_zones',
+]);
+
+const VALID_HAIR_STREAK_PLACEMENTS = new Set(['all', 'front', 'crown', 'sides', 'tips']);
+
+const VALID_HAIR_ZONES = new Set([
+  'bangs', 'front_left', 'front_right', 'crown', 'left_side', 'right_side', 'back', 'underlayer', 'tips', 'accents',
+]);
+
+function sanitizeHexColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+function sanitizeHairZoneColors(value: unknown): CharacterConfig['hair']['zoneColors'] {
+  const record = asRecord(value);
+  if (!record) return {};
+  const result: CharacterConfig['hair']['zoneColors'] = {};
+  for (const [key, color] of Object.entries(record)) {
+    if (VALID_HAIR_ZONES.has(key) && typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color)) {
+      result[key as keyof CharacterConfig['hair']['zoneColors']] = color;
+    }
+  }
+  return result;
+}
+
 /**
  * Deep-merges an untrusted character payload over the defaults and clamps it.
  * Returns a fully-shaped configuration; never throws and never returns undefined
@@ -175,6 +201,21 @@ export function mergeCharacterConfig(value: unknown): CharacterConfig {
     const controls = HAIR_TEXTURE_CONTROLS[hair.texture];
     if (!('waveAmount' in partial.hair)) hair.waveAmount = controls.waveAmount;
     if (!('curlAmount' in partial.hair)) hair.curlAmount = controls.curlAmount;
+    hair.colorPattern = VALID_HAIR_COLOR_PATTERNS.has(String(partial.hair.colorPattern))
+      ? (partial.hair.colorPattern as CharacterConfig['hair']['colorPattern'])
+      : DEFAULT_CHARACTER_CONFIG.hair.colorPattern;
+    hair.streakPlacement = VALID_HAIR_STREAK_PLACEMENTS.has(String(partial.hair.streakPlacement))
+      ? (partial.hair.streakPlacement as CharacterConfig['hair']['streakPlacement'])
+      : DEFAULT_CHARACTER_CONFIG.hair.streakPlacement;
+    hair.primaryColor = sanitizeHexColor(partial.hair.primaryColor, DEFAULT_CHARACTER_CONFIG.hair.primaryColor);
+    hair.secondaryColor = sanitizeHexColor(partial.hair.secondaryColor, DEFAULT_CHARACTER_CONFIG.hair.secondaryColor);
+    hair.tertiaryColor = sanitizeHexColor(partial.hair.tertiaryColor, DEFAULT_CHARACTER_CONFIG.hair.tertiaryColor);
+    hair.rootColor = sanitizeHexColor(partial.hair.rootColor, DEFAULT_CHARACTER_CONFIG.hair.rootColor);
+    hair.streakColor = sanitizeHexColor(partial.hair.streakColor, DEFAULT_CHARACTER_CONFIG.hair.streakColor);
+    hair.tieColor = sanitizeHexColor(partial.hair.tieColor, DEFAULT_CHARACTER_CONFIG.hair.tieColor);
+    hair.zoneColors = sanitizeHairZoneColors(partial.hair.zoneColors);
+  } else {
+    hair.zoneColors = {};
   }
 
   const merged: CharacterConfig = {

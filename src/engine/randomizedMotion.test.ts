@@ -56,11 +56,12 @@ test('randomized character batch keeps torso, skirts and accessories coherent', 
         );
       }
 
-      if (['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style)) {
-        const skirt = assembly.rig.root.getObjectByName('Skirt_Skinned');
-        assert.ok(skirt instanceof THREE.SkinnedMesh, `${seed}: missing skinned skirt`);
+      if (['skirt_short', 'skirt_long', 'dress_skirt'].includes(config.bottom.style) || config.top.style === 'dress' || config.top.style === 'dress_long') {
+        const isUnified = config.bottom.style === 'dress_skirt' || config.top.style === 'dress' || config.top.style === 'dress_long';
+        const skirt = assembly.rig.root.getObjectByName(isUnified ? 'Dress_Unified_Skinned' : 'Skirt_Skinned');
+        assert.ok(skirt instanceof THREE.SkinnedMesh, `${seed}: missing skinned skirt/dress`);
         const skirtMaterial = Array.isArray(skirt.material) ? skirt.material[0] : skirt.material;
-        assert.equal(skirtMaterial.userData.clothLegCollision, true, `${seed}: skirt collision missing`);
+        assert.equal(skirtMaterial.userData.clothLegCollision, true, `${seed}: skirt/dress collision missing`);
       }
 
       const cutoffY = resolveBottomLegCutoff(config, assembly.metrics);

@@ -35,9 +35,6 @@ export interface SkinWeightSample {
 /**
  * Computes normalized linear-blend skinning weights for a single 2-segment limb (e.g. UpperArm/Forearm
  * or Thigh/Shin) with an optional gentle proximal socket blend (e.g. Hips at the top of a thigh).
- *
- * `y` is in rig.root rest-pose space, running downward from proximal socket (`socketY`)
- * through the mid-limb joint (`jointY`) to the distal end.
  */
 export function computeLimbSkinWeight(params: {
   y: number;
@@ -62,7 +59,6 @@ export function computeLimbSkinWeight(params: {
     socketMaxWeight = 0.0,
   } = params;
 
-  // Lower segment weight increases smoothly as y descends past jointY (from top of joint to bottom)
   const lowerT = THREE.MathUtils.smoothstep(
     jointY - y,
     -jointBlendHalf,
@@ -90,7 +86,6 @@ export function computeLimbSkinWeight(params: {
     wLower *= rem;
   }
 
-  // Strictly normalize so sum === 1.0
   const sum = wUpper + wLower + wSocket || 1;
   wUpper /= sum;
   wLower /= sum;
@@ -151,9 +146,9 @@ export function applyLimbSkinWeights(
 }
 
 /**
- * Builds a single continuous sculpted anatomical arm (shoulder deltoid -> biceps ->
- * articulated 3-loop elbow -> sculpted forearm -> elliptical wrist) in `rig.root` rest-pose space,
- * pre-weighted for `UpperArm` and `Forearm` bones. Zero elbow seam cut!
+ * Builds a single continuous sculpted anatomical arm (deltoid cap -> deltoid insertion groove ->
+ * biceps/triceps -> articulated 3-loop elbow -> brachioradialis forearm -> tapered elliptical wrist)
+ * in `rig.root` rest-pose space, pre-weighted for `UpperArm` and `Forearm` bones.
  */
 export function createContinuousArmGeometry(params: {
   style: ArtStyleId;
@@ -169,6 +164,7 @@ export function createContinuousArmGeometry(params: {
   isSleeve?: boolean;
   sleevePad?: number;
   forearmFraction?: number;
+  upperArmFraction?: number;
   surfaceSegments?: number;
 }): THREE.BufferGeometry {
   const {
@@ -185,119 +181,162 @@ export function createContinuousArmGeometry(params: {
     isSleeve = false,
     sleevePad = 0,
     forearmFraction = 1.0,
+    upperArmFraction = 1.0,
     surfaceSegments,
   } = params;
 
   const pad = isSleeve ? sleevePad : 0;
   const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
-  const fatSoft = fat * armRadius * 0.18;
+  const definedMusc = THREE.MathUtils.clamp(musculature, 0, 1) * (1 - fat * 0.55);
+  const fatSoft = fat * armRadius * 0.14;
   const xOff = side * shoulderX;
   const elbowY = shoulderY - upperArmLen;
-  const endY = elbowY - forearmLen * forearmFraction;
+  const clampedUpperFrac = THREE.MathUtils.clamp(upperArmFraction, 0.28, 1.0);
+  const isShortUpperSleeve = isSleeve && clampedUpperFrac < 0.99;
+  const endY = isShortUpperSleeve
+    ? shoulderY - upperArmLen * clampedUpperFrac
+    : elbowY - forearmLen * forearmFraction;
 
-  // Muscular arms get a pronounced deltoid/biceps peak; plus-size arms are uniformly
-  // soft with a reduced peak-to-wrist contrast (no tube look).
-  const deltoidR = armRadius * (1.06 + musculature * 0.2) + pad + fatSoft;
-  const bicepR = armRadius * (0.98 + musculature * 0.18) + pad + fatSoft;
-  const elbowR = armRadius * (isSleeve ? 0.9 : 0.82) + pad * 0.92 + fatSoft * 0.8;
-  const foreTopR = armRadius * (isSleeve ? 0.87 : 0.82) + pad * 0.86 + fatSoft * 0.7;
-  const foreMidR = armRadius * (isSleeve ? 0.82 : 0.76) + pad * 0.78 + fatSoft * 0.6;
-  const wristR = armRadius * (isSleeve ? 0.74 : 0.62) + pad * 0.64 + fatSoft * 0.35;
+  const deltoidR = armRadius * (1.08 + definedMusc * 0.22) + pad + fatSoft;
+  const deltGrooveR = armRadius * (isSleeve ? 1.01 : 0.93 + definedMusc * 0.10) + pad + fatSoft * 0.92;
+  const bicepR = armRadius * (0.99 + definedMusc * 0.19) + pad + fatSoft;
+  const elbowR = armRadius * (isSleeve ? 0.90 : 0.81) + pad * 0.92 + fatSoft * 0.65;
+  const foreTopR = armRadius * (isSleeve ? 0.87 : 0.85 + definedMusc * 0.08) + pad * 0.86 + fatSoft * 0.65;
+  const foreMidR = armRadius * (isSleeve ? 0.82 : 0.74) + pad * 0.78 + fatSoft * 0.50;
+  const wristR = armRadius * (isSleeve ? 0.74 : 0.60) + pad * 0.64 + fatSoft * 0.25;
 
   const capH = deltoidR * 0.76;
-  const elbowBand = Math.min(upperArmLen, forearmLen) * 0.12;
+  const elbowBand = Math.min(upperArmLen, forearmLen) * 0.115;
   const rings: LoftRing[] = [];
 
-  // Distal end (wrist or sleeve cuff)
-  if (!isSleeve && surfaceSegments === undefined) {
-    // Soft tucked wrist end inside the palm socket
-    rings.push(
-      { y: endY - wristR * 0.42, rx: wristR * 0.48, rz: wristR * 0.44, xOffset: xOff, squareness: 0.05 },
-      { y: endY - wristR * 0.12, rx: wristR * 0.92, rz: wristR * 0.84, xOffset: xOff, squareness: 0.1 }
-    );
-  }
-  rings.push({
-    y: endY,
-    rx: wristR,
-    rz: wristR * (isSleeve ? 0.96 : 0.88),
-    xOffset: xOff,
-    squareness: 0.1,
-  });
-
-  // Forearm taper (anatomical brachioradialis fullness toward upper forearm)
-  const foreLenActual = elbowY - endY;
-  if (foreLenActual > elbowBand * 1.4) {
-    rings.push(
-      {
-        y: endY + foreLenActual * 0.34,
-        rx: THREE.MathUtils.lerp(wristR, foreMidR, 0.48),
-        rz: THREE.MathUtils.lerp(wristR * 0.9, foreMidR * 0.96, 0.48),
+  if (isShortUpperSleeve) {
+    // True short sleeve ending smoothly on the upper arm (respects sleeveLength!)
+    const cuffR = THREE.MathUtils.lerp(deltoidR * 0.98, bicepR * 1.02, clampedUpperFrac);
+    rings.push({
+      y: endY,
+      rx: cuffR * 1.04,
+      rz: cuffR * 1.04,
+      xOffset: xOff,
+      zOffset: armRadius * 0.02,
+      squareness: 0.09,
+    });
+    if (clampedUpperFrac > 0.58) {
+      rings.push({
+        y: THREE.MathUtils.lerp(endY, shoulderY - upperArmLen * 0.28, 0.5),
+        rx: bicepR * 1.02,
+        rz: bicepR * 1.03,
         xOffset: xOff,
         zOffset: armRadius * 0.02,
-        squareness: 0.1,
+        squareness: 0.09,
+      });
+    }
+  } else {
+    if (!isSleeve && surfaceSegments === undefined) {
+      rings.push(
+        { y: endY - wristR * 0.42, rx: wristR * 0.48, rz: wristR * 0.44, xOffset: xOff, squareness: 0.05 },
+        { y: endY - wristR * 0.12, rx: wristR * 0.92, rz: wristR * 0.84, xOffset: xOff, squareness: 0.1 }
+      );
+    }
+    rings.push({
+      y: endY,
+      rx: wristR * (isSleeve ? 1.0 : 1.04),
+      rz: wristR * (isSleeve ? 0.96 : 0.80),
+      xOffset: xOff,
+      squareness: 0.12,
+    });
+
+    const foreLenActual = elbowY - endY;
+    if (foreLenActual > elbowBand * 1.4) {
+      rings.push(
+        {
+          y: endY + foreLenActual * 0.18,
+          rx: THREE.MathUtils.lerp(wristR, foreMidR, 0.28),
+          rz: THREE.MathUtils.lerp(wristR * 0.82, foreMidR * 0.92, 0.28),
+          xOffset: xOff,
+          zOffset: armRadius * 0.01,
+          squareness: 0.10,
+        },
+        {
+          y: endY + foreLenActual * 0.44,
+          rx: foreMidR,
+          rz: foreMidR * 0.94,
+          xOffset: xOff,
+          zOffset: armRadius * 0.03,
+          squareness: 0.10,
+        },
+        {
+          y: endY + foreLenActual * 0.72,
+          rx: foreTopR,
+          rz: foreTopR * 0.98,
+          xOffset: xOff,
+          zOffset: armRadius * 0.08,
+          squareness: 0.11,
+        }
+      );
+    }
+
+    if (foreLenActual > elbowBand * 0.75) {
+      rings.push({
+        y: elbowY - elbowBand,
+        rx: elbowR * 1.01,
+        rz: elbowR * 0.98,
+        xOffset: xOff,
+        zOffset: 0.001,
+        squareness: 0.09,
+      });
+    }
+    rings.push(
+      {
+        y: elbowY,
+        rx: elbowR * 0.98,
+        rz: elbowR * 0.96,
+        xOffset: xOff,
+        zOffset: isSleeve ? -armRadius * 0.05 : -armRadius * 0.10,
+        squareness: 0.08,
       },
       {
-        y: endY + foreLenActual * 0.64,
-        rx: foreTopR,
-        rz: foreTopR * 0.98,
+        y: elbowY + elbowBand,
+        rx: elbowR * 1.02,
+        rz: elbowR * 1.00,
         xOffset: xOff,
-        zOffset: armRadius * 0.09,
-        squareness: 0.1,
+        zOffset: 0.001,
+        squareness: 0.09,
       }
     );
+
+    rings.push({
+      y: elbowY + upperArmLen * 0.44,
+      rx: bicepR,
+      rz: bicepR * (1.04 + definedMusc * 0.11),
+      xOffset: xOff,
+      zOffset: armRadius * 0.03,
+      frontBulge: definedMusc * armRadius * 0.14,
+      backIndent: -definedMusc * armRadius * 0.10,
+      squareness: 0.10,
+    });
   }
 
-  // Dedicated 3-loop elbow articulation zone (prevents volume collapse during 80°–110° flex)
-  if (foreLenActual > elbowBand * 0.75) {
+  // Deltoid insertion groove & rounded deltoid cap
+  if (!isShortUpperSleeve || endY < shoulderY - upperArmLen * 0.34) {
     rings.push({
-      y: elbowY - elbowBand,
-      rx: elbowR * 0.99,
-      rz: elbowR * 0.99,
+      y: shoulderY - upperArmLen * 0.30,
+      rx: deltGrooveR,
+      rz: deltGrooveR * 0.99,
       xOffset: xOff,
       zOffset: 0.001,
       squareness: 0.08,
     });
   }
-  rings.push(
-    {
-      y: elbowY,
-      rx: elbowR * 0.97,
-      rz: elbowR * 1.02,
-      xOffset: xOff,
-      zOffset: -armRadius * 0.075,
-      squareness: 0.06,
-    },
-    {
-      y: elbowY + elbowBand,
-      rx: elbowR * 1.02,
-      rz: elbowR * 1.03,
-      xOffset: xOff,
-      zOffset: 0.001,
-      squareness: 0.08,
-    }
-  );
 
-  // Upper arm biceps (anterior) / triceps (posterior) shaft with muscle definition.
   rings.push(
     {
-      y: elbowY + upperArmLen * 0.46,
-      rx: bicepR,
-      rz: bicepR * (1.04 + musculature * (1 - fat) * 0.1),
-      xOffset: xOff,
-      zOffset: armRadius * 0.03,
-      frontBulge: musculature * (1 - fat) * armRadius * 0.12,
-      backIndent: -musculature * (1 - fat) * armRadius * 0.08,
-      squareness: 0.1,
-    },
-    {
-      y: shoulderY - upperArmLen * 0.16,
-      rx: deltoidR * 0.95,
-      rz: deltoidR * 0.98,
+      y: shoulderY - upperArmLen * 0.13,
+      rx: deltoidR * 0.97,
+      rz: deltoidR * 0.99,
       xOffset: xOff - side * deltoidR * 0.04,
       zOffset: 0.001,
-      squareness: 0.08,
+      squareness: 0.09,
     },
-    // Rounded deltoid shoulder dome (tucks smoothly inward toward the trapezius!)
     {
       y: shoulderY + capH * 0.06,
       rx: deltoidR * 0.91,
@@ -332,8 +371,8 @@ export function createContinuousArmGeometry(params: {
   applyLimbSkinWeights(geo, {
     jointY: elbowY,
     jointBlendHalf: surfaceSegments === undefined
-      ? Math.max(0.032, elbowBand * 1.35)
-      : Math.max(0.042, elbowBand * 1.67, armRadius * 1.22),
+      ? Math.max(0.028, elbowBand * 1.25)
+      : Math.max(0.036, elbowBand * 1.45, armRadius * 1.05),
     upperBoneIdx: side > 0 ? BONE_INDEX.upperArmL : BONE_INDEX.upperArmR,
     lowerBoneIdx: side > 0 ? BONE_INDEX.forearmL : BONE_INDEX.forearmR,
   });
@@ -343,7 +382,7 @@ export function createContinuousArmGeometry(params: {
 
 /**
  * Builds a single continuous sculpted anatomical leg (hip socket -> quadriceps/hamstring ->
- * articulated 3-loop knee -> gastrocnemius calf -> slender ankle) in `rig.root` rest-pose space,
+ * articulated 3-loop knee with patella -> gastrocnemius calf -> slender ankle malleoli) in `rig.root` rest-pose space,
  * pre-weighted for `Thigh` and `Shin` (with subtle proximal `Hips` socket blend). Zero knee seam cut!
  */
 export function createContinuousLegGeometry(params: {
@@ -385,27 +424,27 @@ export function createContinuousLegGeometry(params: {
 
   const pad = isTrouser ? trouserPad : 0;
   const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
-  const musc = THREE.MathUtils.clamp(musculature, 0, 1);
-  const fatSoft = fat * legRadius * 0.16;
+  const definedMusc = THREE.MathUtils.clamp(musculature, 0, 1) * (1 - fat * 0.55);
+  const fatSoft = fat * legRadius * 0.13;
   const xOff = side * hipOffsetX;
   const socketY = hipY - 0.01;
   const kneeY = socketY - thighLen;
   const endY = kneeY - shinLen * shinFraction;
 
   const upperThighR = legRadius * (isTrouser ? 1.08 : 1.09) + pad + fatSoft;
-  const midThighR = legRadius * (isBaggy ? 1.04 : isTrouser ? 0.97 : 0.96) + pad * 0.96 + fatSoft * 0.9;
-  const kneeR = legRadius * (isBaggy ? 0.95 : isTrouser ? 0.87 : 0.78) + pad * 0.9 + fatSoft * 0.6;
-  const calfR = legRadius * (isBaggy ? 0.94 : isTrouser ? 0.86 : 0.81 + musc * (1 - fat) * 0.08) + pad * 0.84 + fatSoft * 0.6;
+  const midThighR = legRadius * (isBaggy ? 1.04 : isTrouser ? 0.97 : 0.95) + pad * 0.96 + fatSoft * 0.88;
+  const kneeR = legRadius * (isBaggy ? 0.95 : isTrouser ? 0.87 : 0.76) + pad * 0.90 + fatSoft * 0.52;
+  const calfR = legRadius * (isBaggy ? 0.94 : isTrouser ? 0.86 : 0.82 + definedMusc * 0.10) + pad * 0.84 + fatSoft * 0.55;
   const ankleR =
     legRadius *
-      (isTrouser ? (isJoggers ? 0.7 : 0.78) : 0.56) +
-    pad * (isJoggers ? 0.6 : 0.68);
+      (isTrouser ? (isJoggers ? 0.7 : 0.78) : 0.55) +
+    pad * (isJoggers ? 0.6 : 0.68) +
+    fatSoft * 0.22;
 
-  const kneeBand = Math.min(thighLen, shinLen) * 0.125;
+  const kneeBand = Math.min(thighLen, shinLen) * 0.12;
   const capH = upperThighR * 0.68;
   const rings: LoftRing[] = [];
 
-  // Distal ankle / trouser hem
   if (!isTrouser && surfaceSegments === undefined) {
     rings.push(
       { y: endY - ankleR * 0.35, rx: ankleR * 0.62, rz: ankleR * 0.64, xOffset: xOff, squareness: 0.04 }
@@ -413,40 +452,37 @@ export function createContinuousLegGeometry(params: {
   }
   rings.push({
     y: endY,
-    rx: ankleR,
-    rz: ankleR * 1.04,
+    rx: ankleR * (isTrouser ? 1.0 : 1.03),
+    rz: ankleR * 1.05,
     xOffset: xOff,
     squareness: 0.08,
   });
 
   const shinActual = kneeY - endY;
   if (shinActual > kneeBand * 1.5) {
-    // Lower shin slim taper above ankle
     rings.push({
-      y: endY + shinActual * 0.24,
-      rx: THREE.MathUtils.lerp(ankleR, calfR, 0.36),
-      rz: THREE.MathUtils.lerp(ankleR, calfR * 1.04, 0.38),
+      y: endY + shinActual * 0.22,
+      rx: THREE.MathUtils.lerp(ankleR, calfR, 0.30),
+      rz: THREE.MathUtils.lerp(ankleR, calfR * 1.02, 0.32),
       xOffset: xOff,
       zOffset: -legRadius * 0.03,
       squareness: 0.08,
     });
-    // Sculpted gastrocnemius calf belly (posterior swell grows with musculature).
     rings.push({
-      y: endY + shinActual * 0.58,
+      y: endY + shinActual * 0.60,
       rx: calfR,
-      rz: calfR * (isTrouser ? 1.04 : 1.08 + musc * (1 - fat) * 0.1),
+      rz: calfR * (isTrouser ? 1.04 : 1.10 + definedMusc * 0.12),
       xOffset: xOff,
-      zOffset: isTrouser ? -legRadius * 0.04 : -legRadius * (0.09 + musc * (1 - fat) * 0.06),
-      squareness: 0.1,
+      zOffset: isTrouser ? -legRadius * 0.04 : -legRadius * (0.10 + definedMusc * 0.07),
+      squareness: 0.10,
     });
   }
 
-  // Dedicated 3-loop knee articulation zone (clean flexion up to 110° without pinching)
   if (shinActual > kneeBand * 0.8) {
     rings.push({
       y: kneeY - kneeBand,
       rx: kneeR * 0.99,
-      rz: kneeR * 1.01,
+      rz: kneeR * 0.99,
       xOffset: xOff,
       zOffset: 0.002,
       squareness: 0.08,
@@ -455,32 +491,32 @@ export function createContinuousLegGeometry(params: {
   rings.push(
     {
       y: kneeY,
-      rx: kneeR * 0.97,
+      rx: kneeR * 0.96,
       rz: kneeR * 1.03,
       xOffset: xOff,
-      zOffset: legRadius * 0.12,
-      frontBulge: isTrouser ? 0 : legRadius * 0.075,
-      squareness: 0.07,
+      zOffset: isTrouser ? legRadius * 0.07 : legRadius * 0.13,
+      frontBulge: isTrouser ? 0 : legRadius * 0.09,
+      backIndent: isTrouser ? 0 : legRadius * 0.05,
+      squareness: 0.08,
     },
     {
       y: kneeY + kneeBand,
-      rx: kneeR * 1.02,
-      rz: kneeR * 1.04,
+      rx: kneeR * 1.03,
+      rz: kneeR * 1.03,
       xOffset: xOff,
       zOffset: 0.004,
       squareness: 0.09,
     }
   );
 
-  // Thigh shaft with quadriceps anterior fullness (muscle) and soft fat volume.
   rings.push(
     {
-      y: kneeY + thighLen * 0.44,
+      y: kneeY + thighLen * 0.46,
       rx: midThighR,
-      rz: midThighR * (1.05 + musc * (1 - fat) * 0.08),
+      rz: midThighR * (1.05 + definedMusc * 0.09),
       xOffset: xOff,
       zOffset: legRadius * 0.04,
-      frontBulge: musc * (1 - fat) * legRadius * 0.12,
+      frontBulge: definedMusc * legRadius * 0.13,
       squareness: 0.11,
     },
     {
@@ -489,9 +525,8 @@ export function createContinuousLegGeometry(params: {
       rz: upperThighR * 1.04,
       xOffset: xOff,
       zOffset: 0.002,
-      squareness: 0.1,
+      squareness: 0.10,
     },
-    // Rounded hip-socket dome blending seamlessly into pelvis
     {
       y: socketY + capH * 0.15,
       rx: upperThighR * 0.96,
@@ -525,7 +560,7 @@ export function createContinuousLegGeometry(params: {
 
   applyLimbSkinWeights(geo, {
     jointY: kneeY,
-    jointBlendHalf: Math.max(0.04, kneeBand * 1.4),
+    jointBlendHalf: Math.max(0.036, kneeBand * 1.35),
     upperBoneIdx: side > 0 ? BONE_INDEX.thighL : BONE_INDEX.thighR,
     lowerBoneIdx: side > 0 ? BONE_INDEX.shinL : BONE_INDEX.shinR,
     socketBoneIdx: BONE_INDEX.hips,

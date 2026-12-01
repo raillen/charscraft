@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ArtStyleId, GenderPresentation, HeadParams } from '../../types/character';
+import { AgeGroup, ArtStyleId, GenderPresentation, HeadParams } from '../../types/character';
 import { HeadSurfaceParams, deformHeadPoint } from '../anatomy/faceSurface';
 import { LoftRing, createLoftGeometry, reconcileSeamNormals } from './loft';
 
@@ -15,9 +15,11 @@ export function createSculptedHeadGeometry(params: {
   radius: number;
   head: HeadParams;
   gender: GenderPresentation;
+  age?: AgeGroup;
+  bodyFat?: number;
   eyes?: HeadSurfaceParams['eyes'];
 }): THREE.BufferGeometry {
-  const { style, polyDensity, radius, head, gender, eyes } = params;
+  const { style, polyDensity, radius, head, gender, age, bodyFat, eyes } = params;
 
   if (style === 'voxel') {
     const w = radius * 2.02 * head.faceWidth;
@@ -36,7 +38,7 @@ export function createSculptedHeadGeometry(params: {
   const geo = new THREE.SphereGeometry(radius, widthSegs, heightSegs, -Math.PI / 2, Math.PI * 2);
   const pos = geo.attributes.position;
   const out = new THREE.Vector3();
-  const surfaceParams: HeadSurfaceParams = { style, radius, head, gender, eyes };
+  const surfaceParams: HeadSurfaceParams = { style, radius, head, gender, age, bodyFat, eyes };
 
   for (let i = 0; i < pos.count; i++) {
     const nx = pos.getX(i) / radius;

@@ -4,9 +4,8 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { ACCORDION_IDS, AccordionId } from './components/inspector/sectionMeta';
 import { QuickExportFormat } from './components/inspector/types';
 import { ShortcutsModal } from './components/ShortcutsModal';
-import { TopToolbar } from './components/TopToolbar';
 import { ViewportOverlay } from './components/ViewportOverlay';
-import { ColorPalette } from './core/catalog';
+import { ColorPalette, DEFAULT_CHARACTER_CONFIG } from './core/catalog';
 import {
   canRedo,
   canUndo,
@@ -53,7 +52,8 @@ function createPresetId(): string {
   return `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export default function App() {  const initialStateRef = useRef<PersistedStudioState | null>(null);
+export default function App() {
+  const initialStateRef = useRef<PersistedStudioState | null>(null);
   if (!initialStateRef.current) {
     initialStateRef.current = loadPersistedState();
   }
@@ -186,10 +186,13 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
     showNotice(`Personagem gerado (${newSeed})`);
   }, [locks, showNotice]);
 
+  const handleResetCharacter = useCallback(() => {
+    setHistory((prev) => pushHistory(prev, structuredClone(DEFAULT_CHARACTER_CONFIG)));
+    showNotice('Personagem restaurado para o padrão.');
+  }, [showNotice]);
+
   const handleRandomizeSection = useCallback(
     (section: LockableSection) => {
-      // Each click advances a session counter, so the result is deterministic
-      // for a given seed/edit sequence instead of depending on wall-clock time.
       const revision = randomizeRevisionRef.current++;
       const salt = `${config.seed}:section:${section}:${revision}`;
       setHistory((prev) =>
@@ -257,7 +260,6 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
   const handleToggleTheme = useCallback(() => {
     const nextTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(nextTheme);
-    // Gently align the neutral studio backdrop unless the user picked a custom color.
     setViewport((vp) => {
       if (vp.backgroundColor === '#EAECEF' && nextTheme === 'dark') {
         return { ...vp, backgroundColor: '#191D24' };
@@ -366,28 +368,10 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
     <div
       data-art-style={config.artStyle}
       data-seed={config.seed}
-      className="h-screen w-screen flex flex-col overflow-hidden bg-[#F4F5F7] dark:bg-[#111317] text-[#181A1F] dark:text-[#F1F3F5]"
+      className="h-screen w-screen flex flex-col overflow-hidden bg-[#ECEFF3] dark:bg-[#101318] text-[#0F172A] dark:text-[#F1F5F9]"
     >
-      {!uiHidden && (
-        <TopToolbar
-          seed={config.seed}
-          onApplySeed={handleApplySeed}
-          onRandomizeAll={handleRandomizeAll}
-          canUndo={canUndo(history)}
-          canRedo={canRedo(history)}
-          onUndo={() => setHistory((prev) => undoHistory(prev))}
-          onRedo={() => setHistory((prev) => redoHistory(prev))}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          inspectorOpen={inspectorOpen}
-          onToggleInspector={() => setInspectorOpen((v) => !v)}
-          onOpenShortcuts={() => setShortcutsModalOpen(true)}
-          onOpenExport={() => setExportModalOpen(true)}
-        />
-      )}
-
       <main className="flex-1 min-h-0 flex relative overflow-hidden">
-        {/* Left: Dominant 3D Viewport Area */}
+        {/* Dominant Full-Bleed 3D Viewport Area */}
         <div
           ref={viewportAreaRef}
           className={`relative flex-1 min-w-0 h-full overflow-hidden ${
@@ -423,6 +407,27 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
                 },
               }))
             }
+            showSkeleton={config.rig.showSkeleton}
+            onToggleSkeleton={() =>
+              updateConfig((prev) => ({
+                ...prev,
+                rig: {
+                  ...prev.rig,
+                  showSkeleton: !prev.rig.showSkeleton,
+                },
+              }))
+            }
+            canUndo={canUndo(history)}
+            canRedo={canRedo(history)}
+            onUndo={() => setHistory((prev) => undoHistory(prev))}
+            onRedo={() => setHistory((prev) => redoHistory(prev))}
+            onRandomizeAll={handleRandomizeAll}
+            onOpenExport={() => setExportModalOpen(true)}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={() => setInspectorOpen((v) => !v)}
+            onOpenShortcuts={() => setShortcutsModalOpen(true)}
             uiHidden={uiHidden}
           />
 
@@ -431,7 +436,7 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
             <button
               type="button"
               onClick={() => setUiHidden(false)}
-              className="absolute top-3 right-3 z-20 px-3 py-1.5 text-[11.5px] font-medium rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white/95 dark:bg-[#171A21]/95 text-[#181A1F] dark:text-[#F1F3F5] shadow-xs"
+              className="absolute top-3.5 right-3.5 z-20 px-3 py-1.5 text-[11.5px] font-semibold rounded-xl border border-[#E2E8F0] dark:border-[#2A3140] bg-white dark:bg-[#161920] text-[#0F172A] dark:text-[#F1F5F9] shadow-sm"
             >
               Exibir interface (H)
             </button>
@@ -442,7 +447,7 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
             <div
               role="status"
               aria-live="polite"
-              className="absolute bottom-12 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded border border-[#DCE0E6] dark:border-[#2C323F] bg-white dark:bg-[#1A1E26] text-[12px] font-medium text-[#181A1F] dark:text-[#F1F3F5] shadow-md whitespace-nowrap"
+              className="absolute bottom-16 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-[#2A3140] bg-white dark:bg-[#161920] text-[12px] font-medium text-[#0F172A] dark:text-[#F1F5F9] shadow-md whitespace-nowrap"
             >
               {notice}
             </div>
@@ -454,7 +459,7 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
           <>
             <div
               {...separatorProps}
-              className="w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#2563EB]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] transition-colors z-10"
+              className="w-1.5 shrink-0 cursor-col-resize bg-transparent hover:bg-[#0F766E]/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] transition-colors z-10"
             />
             <div
               style={{ width: `${inspectorWidth}px` }}
@@ -473,6 +478,7 @@ export default function App() {  const initialStateRef = useRef<PersistedStudioS
                 onSelectArtStyle={handleSelectArtStyle}
                 onRandomizeSection={handleRandomizeSection}
                 onApplySeed={handleApplySeed}
+                onResetCharacter={handleResetCharacter}
                 onApplyPreset={handleApplyPreset}
                 onSaveCustomPreset={handleSaveCustomPreset}
                 onDeleteCustomPreset={handleDeleteCustomPreset}

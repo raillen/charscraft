@@ -284,12 +284,14 @@ export function computeFaceLandmarks(
     radius: headRadius,
     head: config.head,
     gender: config.body.gender,
+    age: config.body.age,
+    bodyFat: config.body.bodyFat,
     eyes: config.eyes,
   };
 
-  const angles = getHeadFeatureAngles(config.head, config.eyes);
+  const angles = getHeadFeatureAngles(config.head, config.eyes, config.body.age);
   const browPitch = THREE.MathUtils.clamp(
-    angles.eyePitch + 0.175 + 0.035 * config.eyes.eyeScale,
+    angles.eyePitch + 0.175 + 0.035 * angles.eyeScale,
     0.08,
     0.48
   );

@@ -75,3 +75,20 @@ export function createOutlineMaterial(thickness: number, colorHex: string): THRE
     polygonOffsetUnits: 2,
   });
 }
+
+/**
+ * Creates a crisp technical wireframe overlay material rendered over an opaque solid core
+ * so hidden-line occlusion keeps topology clean and legible.
+ */
+export function createWireframeOverlayMaterial(colorHex = '#0F766E'): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color: new THREE.Color(colorHex),
+    wireframe: true,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1.5,
+    polygonOffsetUnits: -1.5,
+  });
+}

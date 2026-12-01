@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { ArtStyleId, GenderPresentation, TorsoShape } from '../../types/character';
+import { AgeGroup, ArtStyleId, GenderPresentation, TorsoShape } from '../../types/character';
 import { LoftRing, createLoftGeometry } from './loft';
 import { getRadialSegments } from './primitives';
 
-
 /**
  * Builds a seamless sculpted anatomical torso flowing from pelvis saddle -> hips ->
- * tapered waist -> ribcage -> gender-aware chest/bust -> sloping trapezius -> neck base collar.
+ * tapered waist -> ribcage -> age- & gender-aware chest/bust -> sloping trapezius -> neck base collar.
  */
 export function createTorsoGeometry(params: {
   style: ArtStyleId;
@@ -21,6 +20,7 @@ export function createTorsoGeometry(params: {
   bodyFat?: number;
   torsoShape: TorsoShape;
   gender: GenderPresentation;
+  age?: AgeGroup;
   isClothing?: boolean;
   sleeveless?: boolean;
   hemFlare?: number;
@@ -42,6 +42,7 @@ export function createTorsoGeometry(params: {
     bodyFat = 0.25,
     torsoShape,
     gender,
+    age = 'adult',
     isClothing = false,
     sleeveless = false,
     hemFlare = 0,
@@ -58,7 +59,6 @@ export function createTorsoGeometry(params: {
     return geo;
   }
 
-  // Subtle residual refinement on top of computeBodyMetrics (which already reflects torsoShape & gender)
   const shapeMul =
     torsoShape === 'athletic'
       ? { chest: 1.03, waist: 0.94, hip: 0.98 }
@@ -72,17 +72,38 @@ export function createTorsoGeometry(params: {
 
   const isFem = gender === 'feminine';
   const isMasc = gender === 'masculine';
+  const isChild = age === 'child';
+  const isTeen = age === 'teen';
+  const isElder = age === 'elder';
 
-  const sq = isMasc ? 0.18 : isFem ? 0.09 : 0.14;
+  // Age-modulated dimorphism & muscle crispness (ZERO adult bust on children; softer elder relief)
+  const dimorphism = isChild ? 0.0 : isTeen ? 0.58 : isElder ? 0.78 : 1.0;
+  const ageMuscFactor = isChild ? 0.2 : isTeen ? 0.72 : isElder ? 0.52 : 1.0;
   const fat = THREE.MathUtils.clamp(bodyFat, 0, 1);
-  const pecBump = isMasc ? musculature * 0.024 : musculature * 0.009;
-  const bustAmt = isFem ? (isClothing ? depth * 0.16 : depth * 0.2) : 0;
-  const waistTaper = isFem ? 0.95 : isMasc ? 1.0 : 0.97;
-  // Plus-size belly: a soft forward volume centered below the ribcage; lean+muscular
-  // instead gets a subtle abdominal wall and wider lats for the V-taper.
-  const bellyBulge = isClothing ? fat * depth * 0.42 : fat * depth * 0.55;
-  const abWall = isClothing ? 0 : musculature * (1 - fat) * 0.012;
-  const latSpread = 1 + musculature * (1 - fat) * 0.06;
+  const effMusc = THREE.MathUtils.clamp(musculature, 0, 1) * ageMuscFactor;
+  const definedMusc = effMusc * (1 - fat * 0.65);
+
+  const sq = isChild
+    ? 0.07
+    : isMasc
+    ? THREE.MathUtils.lerp(0.11, 0.20, dimorphism)
+    : isFem
+    ? 0.09
+    : 0.13;
+
+  // Pectoral & bust relief scaled strictly proportional to depth (never absolute cm that explodes on small bodies!)
+  const pecBump = (isMasc ? definedMusc * 0.18 : definedMusc * 0.07) * depth;
+  const bustScale = isFem ? dimorphism * (isElder ? 0.85 : 1.0) : 0;
+  const bustAmt = bustScale * (isClothing ? depth * 0.17 : depth * 0.21);
+  // Subtle lower bust drop on elder feminine torso
+  const bustApexT = isElder && isFem ? 0.68 : 0.72;
+  const waistTaper = isFem ? THREE.MathUtils.lerp(1.0, 0.94, dimorphism) : isMasc ? 1.0 : 0.97;
+
+  // Soft lower-belly adipose contour (plus-size) + slight elder midsection softness
+  const elderBelly = isElder ? depth * 0.08 : 0;
+  const bellyBulge = (isClothing ? fat * depth * 0.34 : fat * depth * 0.42) + elderBelly;
+  const abWall = isClothing ? 0 : definedMusc * depth * 0.10;
+  const latSpread = 1 + definedMusc * 0.07;
 
   const neckCollarRx = Math.max(neckRadius * (isClothing ? 1.28 : 1.12), chestW * 0.31);
   const neckCollarRz = Math.max(neckRadius * (isClothing ? 1.2 : 1.08), depth * 0.48);
@@ -93,29 +114,35 @@ export function createTorsoGeometry(params: {
   const loftOptions = { axialSubdivisions: 2, smoothProfile: true, smoothUvSeam: true };
 
   if (bodyNeckHeight !== undefined) {
-    const trap = 0.5 + 0.5 * bodyNeckDetail;
+    const trap = (0.48 + 0.52 * bodyNeckDetail) * (isChild ? 0.65 : isElder ? 0.72 : 1.0);
     const hip = baseHipRx;
-    const waist = waistW * (1.015 - (1 - fat) * 0.035);
-    const belly = depth * fat * 0.31;
-    const chest = chestW * (1.005 + musculature * 0.024);
-    // Broader curves in the body redistribute volume between landmarks.
+    const waist = waistW * (1.01 - (1 - fat) * 0.03);
+    const belly = depth * (fat * 0.28 + (isElder ? 0.06 : 0));
+    const chest = chestW * (1.005 + definedMusc * 0.03);
+    const gluteBack = isChild ? -depth * 0.04 : isFem ? -depth * 0.075 : -depth * 0.055;
     const skinRings: LoftRing[] = [
-      { y: -height * 0.068, rx: hip * 0.96, rz: depth * 0.81, zOffset: -depth * 0.08, squareness: sq * 0.72 },
-      { y: height * 0.135, rx: hip, rz: depth * 0.91, zOffset: -depth * 0.055, squareness: sq * 0.64 },
-      { y: height * 0.278, rx: THREE.MathUtils.lerp(hip, waist, 0.44) * (1 + fat * 0.035), rz: depth * 0.93, zOffset: belly * 0.12, frontBulge: belly * 0.95 },
-      { y: height * 0.407, rx: waist, rz: depth * (0.87 + fat * 0.062), zOffset: belly * 0.12, frontBulge: belly * 0.73 + abWall * 0.7 },
-      { y: height * 0.555, rx: THREE.MathUtils.lerp(waist, chest, 0.47) * latSpread, rz: depth * 0.95, frontBulge: belly * 0.23 + bustAmt * 0.29, backIndent: 0.004 },
-      { y: height * 0.713, rx: chest, rz: depth * 0.99 + pecBump * 0.8, zOffset: depth * 0.026, frontBulge: bustAmt * 0.61 + pecBump * 0.35, bustSplit: bustAmt * 0.51 + pecBump * 0.5, backIndent: 0.005, squareness: sq * 0.72 },
-      { y: height * 0.846, rx: chest * 0.91, rz: depth * 0.84, zOffset: -depth * 0.016, squareness: sq * 0.5 },
-      { y: height * 0.925, rx: chest * (0.64 + 0.07 * trap), rz: depth * 0.66, zOffset: -depth * 0.045, squareness: 0.06 },
-      { y: height * 0.983, rx: Math.max(neckRadius * (1.16 + 0.15 * trap), chestW * 0.36), rz: neckRadius * 1.17, zOffset: -neckRadius * 0.13 },
-      { y: height + bodyNeckHeight * 0.3, rx: neckRadius * 0.98, rz: neckRadius * 0.98, zOffset: -neckRadius * 0.11, frontBulge: neckRadius * 0.065 * trap },
-      { y: height + bodyNeckHeight * 0.82, rx: neckRadius * 0.9, rz: neckRadius * 0.95, zOffset: -neckRadius * 0.09, frontBulge: neckRadius * 0.08 * trap },
-      { y: height + bodyNeckHeight + neckRadius * 0.37, rx: neckRadius, rz: neckRadius * 0.99, zOffset: -neckRadius * 0.1 },
-      { y: height + bodyNeckHeight + neckRadius * 0.92, rx: neckRadius * 0.92, rz: neckRadius * 0.9, zOffset: -neckRadius * 0.06 },
-      // Flare the neck top into the jaw so the head/neck junction reads as a
-      // smooth convex blend instead of a concave crease.
-      { y: height + bodyNeckHeight + neckRadius * 1.45, rx: neckRadius * 1.12, rz: neckRadius * 1.0, zOffset: -neckRadius * 0.05 }
+      // Pelvis saddle & distinct gluteal fold separation
+      { y: -height * 0.068, rx: hip * 0.95, rz: depth * 0.80, zOffset: gluteBack * 1.1, squareness: sq * 0.70 },
+      { y: height * 0.135, rx: hip, rz: depth * 0.92, zOffset: gluteBack, squareness: sq * 0.64, backIndent: isChild ? 0.002 : 0.006 * (1 - fat * 0.5) },
+      // Iliac crest / lower belly
+      { y: height * 0.278, rx: THREE.MathUtils.lerp(hip, waist, 0.44) * (1 + fat * 0.03), rz: depth * (0.91 + fat * 0.07), zOffset: belly * 0.14, frontBulge: belly * 0.92 },
+      // Natural waist hollow
+      { y: height * 0.407, rx: waist, rz: depth * (0.86 + fat * 0.07), zOffset: belly * 0.12, frontBulge: belly * 0.68 + abWall * 0.75, backIndent: 0.006 * (1 - fat * 0.6) },
+      // Lower ribcage / oblique transition
+      { y: height * 0.555, rx: THREE.MathUtils.lerp(waist, chest, 0.48) * latSpread, rz: depth * 0.95, frontBulge: belly * 0.22 + bustAmt * 0.28, backIndent: 0.005 },
+      // Chest / Bust / Pectorals
+      { y: height * bustApexT, rx: chest, rz: depth * 0.99 + pecBump * 0.75, zOffset: depth * 0.025, frontBulge: bustAmt * 0.60 + pecBump * 0.35, bustSplit: bustAmt * 0.50 + pecBump * 0.45, backIndent: 0.005, squareness: sq * 0.74 },
+      // Clavicle & acromion shelf (crisp upper chest separation)
+      { y: height * 0.848, rx: chest * 0.91, rz: depth * 0.83, zOffset: -depth * 0.015, squareness: sq * 0.52 },
+      // Sloping trapezius
+      { y: height * 0.926, rx: chest * (0.63 + 0.07 * trap), rz: depth * 0.65, zOffset: -depth * 0.042, squareness: 0.06 },
+      // Neck root collar
+      { y: height * 0.984, rx: Math.max(neckRadius * (1.15 + 0.14 * trap), chestW * 0.34), rz: neckRadius * 1.15, zOffset: -neckRadius * 0.12 },
+      { y: height + bodyNeckHeight * 0.3, rx: neckRadius * 0.97, rz: neckRadius * 0.97, zOffset: -neckRadius * 0.10, frontBulge: neckRadius * 0.06 * trap },
+      { y: height + bodyNeckHeight * 0.82, rx: neckRadius * 0.89, rz: neckRadius * 0.94, zOffset: -neckRadius * 0.08, frontBulge: neckRadius * 0.075 * trap },
+      { y: height + bodyNeckHeight + neckRadius * 0.37, rx: neckRadius, rz: neckRadius * 0.98, zOffset: -neckRadius * 0.09 },
+      { y: height + bodyNeckHeight + neckRadius * 0.92, rx: neckRadius * 0.92, rz: neckRadius * 0.90, zOffset: -neckRadius * 0.06 },
+      { y: height + bodyNeckHeight + neckRadius * 1.45, rx: neckRadius * 1.12, rz: neckRadius * 1.0, zOffset: -neckRadius * 0.05 },
     ];
     return createLoftGeometry(skinRings, segs, false, false, loftOptions);
   }
@@ -133,16 +160,15 @@ export function createTorsoGeometry(params: {
     }
     rings.push({ y: 0.0, rx: baseHipRx * 1.01, rz: baseHipRz * 0.99, zOffset: -0.002, squareness: sq * 0.68 });
   } else {
-    // Deep anatomical pelvis saddle smoothly bridging between thighs (no protruding diaper shelf)
     rings.push({
-      y: -0.082,
+      y: -0.082 * (height / 0.575),
       rx: baseHipRx * 0.44,
       rz: depth * 0.44,
       zOffset: -0.002,
       squareness: 0.04,
     });
     rings.push({
-      y: -0.018,
+      y: -0.018 * (height / 0.575),
       rx: baseHipRx * 0.88,
       rz: depth * 0.84,
       zOffset: -0.004,
@@ -151,7 +177,6 @@ export function createTorsoGeometry(params: {
   }
 
   rings.push(
-    // Smooth iliac hip contour
     {
       y: height * 0.16,
       rx: baseHipRx * 1.0,
@@ -160,48 +185,43 @@ export function createTorsoGeometry(params: {
       squareness: sq * 0.68,
       backIndent: isClothing ? 0 : 0.006,
     },
-    // Soft belly volume (plus-size) sitting low and forward; absent when lean.
     {
       y: height * 0.3,
-      rx: THREE.MathUtils.lerp(baseHipRx, waistW, 0.5) * (1 + fat * 0.16),
-      rz: depth * (0.86 + fat * 0.34),
-      zOffset: 0.004 + bellyBulge * 0.4,
+      rx: THREE.MathUtils.lerp(baseHipRx, waistW, 0.5) * (1 + fat * 0.12),
+      rz: depth * (0.87 + fat * 0.24),
+      zOffset: 0.003 + bellyBulge * 0.32,
       squareness: sq * 0.6,
       frontBulge: bellyBulge,
       backIndent: isClothing ? 0.002 : 0.006 * (1 - fat * 0.6),
     },
-    // Sculpted waist hollow (tight V when lean+muscular, soft when plus-size)
     {
       y: height * 0.4,
       rx: waistW * shapeMul.waist * waistTaper,
-      rz: depth * (isFem ? 0.82 : 0.87) * (1 + fat * 0.2),
-      zOffset: 0.002 + bellyBulge * 0.25,
+      rz: depth * (isFem ? 0.83 : 0.87) * (1 + fat * 0.16),
+      zOffset: 0.002 + bellyBulge * 0.22,
       squareness: sq * 0.65,
-      frontBulge: bellyBulge * 0.5 + abWall,
-      backIndent: isClothing ? 0.003 : 0.01 * (1 - fat * 0.7),
+      frontBulge: bellyBulge * 0.45 + abWall,
+      backIndent: isClothing ? 0.003 : 0.009 * (1 - fat * 0.7),
     },
-    // Lower ribcage expansion with muscular lat spread
     {
       y: height * 0.57,
       rx: THREE.MathUtils.lerp(waistW * waistTaper, chestW, 0.64) * shapeMul.chest * latSpread,
       rz: depth * 0.95 + pecBump * 0.3,
-      zOffset: 0.007,
+      zOffset: 0.006,
       squareness: sq * 0.78,
       frontBulge: bustAmt * 0.3 + abWall * 0.6,
       backIndent: isClothing ? 0.002 : 0.007,
     },
-    // Bust / Pectoral apex
     {
-      y: height * 0.73,
+      y: height * bustApexT,
       rx: chestW * 1.01 * shapeMul.chest,
       rz: depth * (isFem ? 0.98 : 1.02) + pecBump,
-      zOffset: 0.011 + pecBump * 0.3,
+      zOffset: 0.010 + pecBump * 0.28,
       squareness: sq + (isMasc ? 0.05 : 0.01),
       frontBulge: isFem ? bustAmt * 0.5 : pecBump * 0.45,
-      bustSplit: isFem ? bustAmt * 0.58 : 0,
+      bustSplit: isFem ? bustAmt * 0.56 : 0,
       backIndent: isClothing ? 0.002 : 0.005,
     },
-    // Upper clavicle & gently rounded shoulder yoke (narrowed slightly on sleeveless tanks/vests to clear bare deltoids)
     {
       y: height * 0.85,
       rx: chestW * (isMasc ? 0.93 : 0.89) * shapeMul.chest,
@@ -209,7 +229,6 @@ export function createTorsoGeometry(params: {
       zOffset: 0.004,
       squareness: sq * 0.42,
     },
-    // Sloping deltoid-to-trapezius shoulder ramp
     {
       y: height * 0.93,
       rx: THREE.MathUtils.lerp(chestW * 0.72, neckCollarRx, 0.38),
@@ -217,7 +236,6 @@ export function createTorsoGeometry(params: {
       zOffset: 0.001,
       squareness: 0.12,
     },
-    // Neck base collar seamlessly meeting the neck loft
     {
       y: height * (isClothing ? 1.005 : 1.045),
       rx: neckCollarRx,
@@ -229,7 +247,6 @@ export function createTorsoGeometry(params: {
 
   return createLoftGeometry(rings, segs, true, !isClothing, loftOptions);
 }
-
 
 /**
  * Seamless anatomically tapered neck loft that embeds deep into the trapezius
@@ -250,13 +267,9 @@ export function createSculptedNeckGeometry(params: {
   }
 
   const rings: LoftRing[] = [
-    // Deep trapezius root flare sunk into the torso so there is no collar step.
     { y: -0.085, rx: neckRadius * 1.62, rz: neckRadius * 1.44, zOffset: -0.005, squareness: 0.07 },
-    // Clavicle collar transition
     { y: -0.012, rx: neckRadius * 1.18, rz: neckRadius * 1.1, zOffset: -0.002, squareness: 0.04 },
-    // Graceful mid-neck curve
     { y: neckHeight * 0.5, rx: neckRadius * 0.92, rz: neckRadius * 0.95, zOffset: 0.002, squareness: 0.03 },
-    // Jawline / skull-base socket embed raised to tuck under the jaw (no gap).
     { y: neckHeight + 0.095, rx: neckRadius * 1.1, rz: neckRadius * 1.12, zOffset: 0.005, squareness: 0.03 },
   ];
 

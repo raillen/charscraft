@@ -19,18 +19,18 @@ export const SwitchField: React.FC<SwitchFieldProps> = ({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="w-full flex items-center justify-between gap-2 cursor-pointer select-none py-0.5 text-left"
+      className="w-full flex items-center justify-between gap-2 cursor-pointer select-none py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] rounded"
     >
       <span className="min-w-0">
-        <span className="block text-[11.5px] font-medium text-[#475569] dark:text-[#CBD5E1]">{label}</span>
+        <span className="block text-[11.5px] font-medium text-[#334155] dark:text-[#CBD5E1]">{label}</span>
         {description && (
-          <span className="block text-[10.5px] text-[#8A94A6] leading-tight">{description}</span>
+          <span className="block text-[10.5px] text-[#64748B] dark:text-[#8A94A6] leading-tight">{description}</span>
         )}
       </span>
       <span
         aria-hidden="true"
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-          checked ? 'bg-[#2563EB]' : 'bg-[#CBD5E1] dark:bg-[#333B4A]'
+          checked ? 'bg-[#0F766E] dark:bg-[#14B8A6]' : 'bg-[#CBD5E1] dark:bg-[#333B4A]'
         }`}
       >
         <span

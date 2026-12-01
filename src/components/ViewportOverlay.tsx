@@ -1,15 +1,24 @@
 import React from 'react';
 import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
   ArrowsClockwise,
   ArrowsOut,
+  Bone,
   Camera,
   Crosshair,
+  Cube,
   CubeTransparent,
+  DownloadSimple,
   GridFour,
+  Keyboard,
+  Moon,
   Pause,
   Play,
+  Shuffle,
+  SidebarSimple,
+  Sun,
   SunHorizon,
-  Compass,
 } from '@phosphor-icons/react';
 import { SHADER_CATALOG } from '../core/catalog';
 import {
@@ -34,6 +43,19 @@ interface ViewportOverlayProps {
   isPlaying: boolean;
   animation: AnimationId;
   onTogglePlay: () => void;
+  showSkeleton: boolean;
+  onToggleSkeleton: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  onRandomizeAll: () => void;
+  onOpenExport: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  inspectorOpen: boolean;
+  onToggleInspector: () => void;
+  onOpenShortcuts: () => void;
   uiHidden: boolean;
 }
 
@@ -42,7 +64,6 @@ const CAMERA_VIEWS: Array<{ id: CameraPresetId; label: string }> = [
   { id: 'front', label: 'Frente' },
   { id: 'side', label: 'Lateral' },
   { id: 'back', label: 'Costas' },
-  { id: 'top', label: 'Topo' },
   { id: 'face', label: 'Rosto' },
 ];
 
@@ -67,96 +88,148 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
   isPlaying,
   animation,
   onTogglePlay,
+  showSkeleton,
+  onToggleSkeleton,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onRandomizeAll,
+  onOpenExport,
+  theme,
+  onToggleTheme,
+  inspectorOpen,
+  onToggleInspector,
+  onOpenShortcuts,
   uiHidden,
 }) => {
   if (uiHidden) return null;
 
+  const activeBtnClass =
+    'bg-[#CCFBF1] dark:bg-[#0F766E]/35 text-[#0F766E] dark:text-[#5EEAD4]';
+  const idleBtnClass =
+    'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-[#232936]';
+
   return (
     <>
-      {/* Top-Left Compact Viewport Tool Strip (solid flat surfaces, zero backdrop-blur) */}
-      <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
-        <div className="pointer-events-auto flex items-center bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded p-0.5 shadow-xs">
+      {/* Top-Left: Brand Identity & Compact Mesh Telemetry (zero backdrop-blur over WebGL) */}
+      <div className="absolute top-3.5 left-3.5 z-10 flex items-center gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl px-3 py-1.5 shadow-sm">
+          <span className="w-6 h-6 rounded-lg bg-[#0F766E] text-white flex items-center justify-center shrink-0">
+            <Cube size={14} weight="fill" />
+          </span>
+          <div className="leading-none">
+            <span className="text-[12.5px] font-bold tracking-tight text-[#0F172A] dark:text-[#F8FAFC]">
+              PolyForge
+            </span>
+            <span className="text-[10.5px] font-medium text-[#64748B] dark:text-[#94A3B8] ml-1.5">
+              Estúdio 3D
+            </span>
+          </div>
+        </div>
+
+        <div
+          data-testid="model-stats"
+          className="hidden sm:flex items-center gap-1.5 text-[10.5px] font-mono-num text-[#475569] dark:text-[#94A3B8] bg-white/95 dark:bg-[#161920]/95 border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl px-2.5 py-1.5 shadow-xs"
+        >
+          <span>{stats.triangles.toLocaleString('pt-BR')} tris</span>
+          <span aria-hidden="true">·</span>
+          <span>{stats.meshes} meshes</span>
+          <span aria-hidden="true">·</span>
+          <span>{stats.materials} mats</span>
+        </div>
+      </div>
+
+      {/* Top-Right: Camera Views, Quick Shader, Theme, Shortcuts & Sidebar Toggle */}
+      <div className="absolute top-3.5 right-3.5 z-10 flex flex-wrap items-center justify-end gap-1.5 pointer-events-none">
+        <div className="pointer-events-auto flex items-center bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl p-1 shadow-sm">
           {CAMERA_VIEWS.map((view) => (
             <button
               key={view.id}
               type="button"
               onClick={() => onCameraPreset(view.id)}
-              className="px-2 py-1 text-[11px] font-medium text-[#475569] dark:text-[#CBD5E1] hover:text-[#181A1F] dark:hover:text-white hover:bg-[#F1F3F6] dark:hover:bg-[#232833] rounded-sm transition-colors whitespace-nowrap"
+              className={`px-2 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap ${idleBtnClass}`}
             >
               {view.label}
             </button>
           ))}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-0.5 bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded p-0.5 shadow-xs">
+        <div className="pointer-events-auto hidden lg:flex items-center bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl px-2.5 h-8 shadow-sm">
+          <label htmlFor="vp-shader-select" className="sr-only">
+            Shader ativo
+          </label>
+          <select
+            id="vp-shader-select"
+            value={activeShader}
+            onChange={(e) => onChangeShader(e.target.value as ShaderId)}
+            className="bg-transparent text-[11px] font-semibold text-[#1E293B] dark:text-[#E2E8F0] focus:outline-none cursor-pointer"
+          >
+            {SHADER_CATALOG.map((sh) => (
+              <option key={sh.id} value={sh.id} className="bg-white dark:bg-[#161920]">
+                {sh.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-0.5 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl p-1 shadow-sm">
           <button
             type="button"
-            onClick={() =>
-              onUpdateViewport({
-                projection: viewport.projection === 'perspective' ? 'orthographic' : 'perspective',
-              })
-            }
-            title="Alternar Perspectiva / Ortográfica"
-            className="px-2 py-1 text-[11px] font-medium text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833] rounded-sm whitespace-nowrap"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+            aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
+            className={`p-1.5 rounded-lg transition-colors ${idleBtnClass}`}
           >
-            {viewport.projection === 'perspective' ? 'Persp' : 'Orto'}
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
 
           <button
             type="button"
-            onClick={() => onUpdateViewport({ wireframe: !viewport.wireframe })}
-              aria-pressed={viewport.wireframe}
-            title="Alternar Wireframe (W)"
-            aria-label="Alternar wireframe"
-            className={`p-1.5 rounded-sm transition-colors ${
-              viewport.wireframe
-                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA]'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833]'
-            }`}
+            onClick={onOpenShortcuts}
+            title="Atalhos de teclado"
+            aria-label="Atalhos de teclado"
+            className={`p-1.5 rounded-lg transition-colors ${idleBtnClass}`}
           >
-            <CubeTransparent size={15} />
+            <Keyboard size={15} />
           </button>
 
           <button
             type="button"
-            onClick={() => onUpdateViewport({ showGrid: !viewport.showGrid })}
-              aria-pressed={viewport.showGrid}
-            title="Alternar Grid (G)"
-            aria-label="Alternar grid"
-            className={`p-1.5 rounded-sm transition-colors ${
-              viewport.showGrid
-                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA]'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833]'
+            onClick={onToggleInspector}
+            aria-pressed={inspectorOpen}
+            title={inspectorOpen ? 'Recolher painel de personalização' : 'Abrir painel de personalização'}
+            aria-label={inspectorOpen ? 'Recolher painel de personalização' : 'Abrir painel de personalização'}
+            className={`p-1.5 rounded-lg transition-colors ${
+              inspectorOpen ? activeBtnClass : idleBtnClass
             }`}
           >
-            <GridFour size={15} />
+            <SidebarSimple size={15} />
           </button>
+        </div>
+      </div>
 
+      {/* Bottom-Left: Viewport Inspection Tools & Lighting */}
+      <div className="absolute bottom-3.5 left-3.5 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-0.5 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl p-1 shadow-sm">
           <button
             type="button"
-            onClick={() => onUpdateViewport({ showAxes: !viewport.showAxes })}
-              aria-pressed={viewport.showAxes}
-            title="Exibir eixos XYZ"
-            aria-label="Exibir eixos XYZ"
-            className={`p-1.5 rounded-sm transition-colors ${
-              viewport.showAxes
-                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA]'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833]'
-            }`}
+            onClick={onFrame}
+            title="Enquadrar personagem (F)"
+            aria-label="Enquadrar personagem"
+            className={`p-1.5 rounded-lg transition-colors ${idleBtnClass}`}
           >
-            <Compass size={15} />
+            <Crosshair size={15} />
           </button>
 
           <button
             type="button"
             onClick={() => onUpdateViewport({ autoRotate: !viewport.autoRotate })}
-              aria-pressed={viewport.autoRotate}
+            aria-pressed={viewport.autoRotate}
             title="Rotação automática"
             aria-label="Alternar rotação automática"
-            className={`p-1.5 rounded-sm transition-colors ${
-              viewport.autoRotate
-                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA]'
-                : 'text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833]'
+            className={`p-1.5 rounded-lg transition-colors ${
+              viewport.autoRotate ? activeBtnClass : idleBtnClass
             }`}
           >
             <ArrowsClockwise size={15} />
@@ -164,20 +237,51 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
 
           <button
             type="button"
-            onClick={onFrame}
-            title="Enquadrar personagem (F)"
-            aria-label="Enquadrar personagem"
-            className="p-1.5 rounded-sm text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833] transition-colors"
+            onClick={() => onUpdateViewport({ showGrid: !viewport.showGrid })}
+            aria-pressed={viewport.showGrid}
+            title="Alternar Grid (G)"
+            aria-label="Alternar grid"
+            className={`p-1.5 rounded-lg transition-colors ${
+              viewport.showGrid ? activeBtnClass : idleBtnClass
+            }`}
           >
-            <Crosshair size={15} />
+            <GridFour size={15} />
           </button>
 
           <button
             type="button"
+            onClick={() => onUpdateViewport({ wireframe: !viewport.wireframe })}
+            aria-pressed={viewport.wireframe}
+            title="Alternar Wireframe (W)"
+            aria-label="Alternar wireframe"
+            className={`p-1.5 rounded-lg transition-colors ${
+              viewport.wireframe ? activeBtnClass : idleBtnClass
+            }`}
+          >
+            <CubeTransparent size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSkeleton}
+            aria-pressed={showSkeleton}
+            title="Exibir esqueleto / rig"
+            aria-label="Alternar visualização do esqueleto"
+            className={`p-1.5 rounded-lg transition-colors ${
+              showSkeleton ? activeBtnClass : idleBtnClass
+            }`}
+          >
+            <Bone size={15} />
+          </button>
+
+          <span className="w-px h-4 bg-[#E2E8F0] dark:bg-[#272E3B] mx-0.5" aria-hidden="true" />
+
+          <button
+            type="button"
             onClick={onScreenshot}
-            title="Capturar screenshot PNG"
-            aria-label="Capturar screenshot PNG"
-            className="p-1.5 rounded-sm text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833] transition-colors"
+            title="Capturar PNG"
+            aria-label="Capturar PNG"
+            className={`p-1.5 rounded-lg transition-colors ${idleBtnClass}`}
           >
             <Camera size={15} />
           </button>
@@ -187,16 +291,13 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
             onClick={onToggleFullscreen}
             title="Tela cheia"
             aria-label="Alternar tela cheia"
-            className="p-1.5 rounded-sm text-[#475569] dark:text-[#CBD5E1] hover:bg-[#F1F3F6] dark:hover:bg-[#232833] transition-colors"
+            className={`p-1.5 rounded-lg transition-colors ${idleBtnClass}`}
           >
             <ArrowsOut size={15} />
           </button>
         </div>
-      </div>
 
-      {/* Top-Right Compact Shader & Lighting Quick Selectors */}
-      <div className="absolute top-3 right-3 z-10 hidden md:flex items-center gap-1.5 pointer-events-auto">
-        <div className="flex items-center gap-1 bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded px-2 py-1 shadow-xs">
+        <div className="pointer-events-auto hidden md:flex items-center gap-1.5 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl px-2.5 h-8 shadow-sm">
           <SunHorizon size={14} className="text-[#64748B]" />
           <label htmlFor="vp-lighting-select" className="sr-only">
             Ambiente de iluminação
@@ -208,50 +309,19 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
             className="bg-transparent text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0] focus:outline-none cursor-pointer"
           >
             {LIGHTING_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id} className="bg-white dark:bg-[#171A21]">
-                Luz: {opt.label}
+              <option key={opt.id} value={opt.id} className="bg-white dark:bg-[#161920]">
+                {opt.label}
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="flex items-center bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded px-2 py-1 shadow-xs">
-          <label htmlFor="vp-shader-select" className="sr-only">
-            Shader ativo
-          </label>
-          <select
-            id="vp-shader-select"
-            value={activeShader}
-            onChange={(e) => onChangeShader(e.target.value as ShaderId)}
-            className="bg-transparent text-[11px] font-medium text-[#334155] dark:text-[#E2E8F0] focus:outline-none cursor-pointer"
-          >
-            {SHADER_CATALOG.map((sh) => (
-              <option key={sh.id} value={sh.id} className="bg-white dark:bg-[#171A21]">
-                Shader: {sh.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1 bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded px-1.5 py-0.5 shadow-xs">
-          <input
-            type="color"
-            aria-label="Cor de fundo da viewport"
-            title="Cor de fundo da viewport"
-            value={viewport.backgroundColor}
-            disabled={viewport.transparentBg}
-            onChange={(e) => onUpdateViewport({ backgroundColor: e.target.value })}
-            className="w-4 h-4 bg-transparent border-0 cursor-pointer disabled:opacity-40"
-          />
+          <span className="w-px h-3.5 bg-[#E2E8F0] dark:bg-[#272E3B]" aria-hidden="true" />
           <button
             type="button"
             onClick={() => onUpdateViewport({ transparentBg: !viewport.transparentBg })}
-              aria-pressed={viewport.transparentBg}
+            aria-pressed={viewport.transparentBg}
             title="Fundo transparente"
-            className={`px-1.5 py-0.5 text-[10.5px] font-medium rounded-sm ${
-              viewport.transparentBg
-                ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#2563EB] dark:text-[#60A5FA]'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#181A1F]'
+            className={`px-1.5 py-0.5 text-[10.5px] font-semibold rounded-md transition-colors ${
+              viewport.transparentBg ? activeBtnClass : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A]'
             }`}
           >
             Alpha
@@ -259,32 +329,64 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
         </div>
       </div>
 
-      {/* Bottom-Left Discreet Unboxed Technical Mesh Telemetry (zero pill boxes!) */}
-      <div
-        data-testid="model-stats"
-        className="absolute bottom-3 left-3 z-10 pointer-events-none flex items-center gap-2 text-[11px] font-mono-num text-[#475569] dark:text-[#94A3B8] bg-white/85 dark:bg-[#14171D]/85 border border-[#E2E5EA] dark:border-[#262B35] rounded px-2.5 py-1"
-      >
-        <span>{stats.triangles.toLocaleString('pt-BR')} tris</span>
-        <span aria-hidden="true">·</span>
-        <span>{stats.vertices.toLocaleString('pt-BR')} verts</span>
-        <span aria-hidden="true">·</span>
-        <span>{stats.meshes} meshes</span>
-        <span aria-hidden="true">·</span>
-        <span>{stats.materials} mats</span>
-        <span aria-hidden="true">·</span>
-        <span>{stats.drawCalls} calls</span>
-      </div>
+      {/* Bottom-Right: Playback, History, Randomize & Emerald Primary Export CTA */}
+      <div className="absolute bottom-3.5 right-3.5 z-10 flex items-center gap-1.5 pointer-events-auto">
+        <div className="flex items-center gap-0.5 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            title={isPlaying ? `Pausar (${animation})` : 'Reproduzir animação'}
+            aria-label={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
+            className={`p-1.5 rounded-lg transition-colors ${
+              isPlaying ? activeBtnClass : idleBtnClass
+            }`}
+          >
+            {isPlaying ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
+          </button>
 
-      {/* Bottom-Right Quick Animation Play/Pause Pill-Free Control */}
-      <div className="absolute bottom-3 right-3 z-10 pointer-events-auto flex items-center gap-1.5 bg-white/95 dark:bg-[#171A21]/95 border border-[#DCE0E6] dark:border-[#2A303C] rounded px-2 py-1 shadow-xs">
+          <span className="w-px h-4 bg-[#E2E8F0] dark:bg-[#272E3B] mx-0.5" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Desfazer (Ctrl+Z)"
+            aria-label="Desfazer"
+            className={`p-1.5 rounded-lg transition-colors disabled:opacity-35 disabled:pointer-events-none ${idleBtnClass}`}
+          >
+            <ArrowCounterClockwise size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Refazer (Ctrl+Y)"
+            aria-label="Refazer"
+            className={`p-1.5 rounded-lg transition-colors disabled:opacity-35 disabled:pointer-events-none ${idleBtnClass}`}
+          >
+            <ArrowClockwise size={15} />
+          </button>
+        </div>
+
         <button
           type="button"
-          onClick={onTogglePlay}
-          aria-label={isPlaying ? 'Pausar animação' : 'Reproduzir animação'}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#181A1F] dark:text-[#F1F3F5] hover:text-[#2563EB] transition-colors"
+          onClick={onRandomizeAll}
+          title="Gerar personagem aleatório (R)"
+          className="h-9 px-3 rounded-xl bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] hover:border-[#0F766E] dark:hover:border-[#14B8A6] text-[12px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] shadow-sm inline-flex items-center gap-1.5 transition-colors"
         >
-          {isPlaying ? <Pause size={13} weight="fill" /> : <Play size={13} weight="fill" />}
-          <span>{isPlaying ? `Animando: ${animation}` : 'Reproduzir animação'}</span>
+          <Shuffle size={15} className="text-[#0F766E] dark:text-[#5EEAD4]" />
+          <span>Aleatório</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenExport}
+          title="Exportar modelo 3D (Ctrl+E)"
+          className="h-9 px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#0D665F] text-white text-[12px] font-semibold shadow-sm inline-flex items-center gap-1.5 transition-colors"
+        >
+          <DownloadSimple size={15} weight="bold" />
+          <span>Exportar</span>
         </button>
       </div>
     </>

@@ -1,17 +1,16 @@
 import * as THREE from 'three';
 import { HairStyleContext } from './context';
 import { createParallelTransportHairLockGeometry } from '../hairLocks';
-import { createHairCardGeometry } from '../hairCardGeometry';
-import { resolveLockGradient } from '../palette';
+import { resolveStrandColors } from '../palette';
 import { addMergedCards } from './cardUtils';
 
 export function addSpiky(ctx: HairStyleContext): void {
-  const { style, poly, r, vol, len, fit, hatScale, hairGroup, rng, primary, secondary, hl, hairCardLockMat, hairSolidMat, sampleSkull } = ctx;
+  const { config, style, poly, r, vol, len, fit, hatScale, hairGroup, rng, hairVertMat, hairSolidMat, sampleSkull } = ctx;
   if (fit.suppressTopLocks) return;
 
   const layers = [
-    { count: 10, el: 0.68, hMul: 0.58, wMul: 0.3 },
-    { count: 7, el: 1.08, hMul: 0.68, wMul: 0.26 },
+    { count: 9, el: 0.68, hMul: 0.58, wMul: 0.24 },
+    { count: 6, el: 1.08, hMul: 0.68, wMul: 0.21 },
   ];
 
   if (style === 'voxel') {
@@ -26,7 +25,12 @@ export function addSpiky(ctx: HairStyleContext): void {
         const pMid = anchor.position.clone().addScaledVector(outN, sh * 0.5).add(new THREE.Vector3(0, sh * 0.18, 0));
         const pTip = anchor.position.clone().addScaledVector(outN, sh * 0.92)
           .add(new THREE.Vector3(Math.sin(az) * sh * 0.14, sh * 0.34, Math.cos(az) * sh * 0.12));
-        const grad = resolveLockGradient(primary, secondary, hl, li === 1 ? 0.58 : 0.28);
+        const colors = resolveStrandColors(config.hair, {
+          zone: 'crown',
+          sideX: Math.sin(az),
+          lockIndex: i + li * 10,
+          highlightWeight: li === 1 ? 0.72 : 0.35,
+        });
         const spike = new THREE.Mesh(
           createParallelTransportHairLockGeometry({
             points: [pRoot, pMid, pTip],
@@ -37,7 +41,7 @@ export function addSpiky(ctx: HairStyleContext): void {
             thicknessRatio: 0.56,
             initialNormal: anchor.tangent,
             rootTaper: 0.25,
-            ...grad,
+            ...colors,
           }),
           hairSolidMat
         );
@@ -48,7 +52,7 @@ export function addSpiky(ctx: HairStyleContext): void {
     return;
   }
 
-  const cardGeos: THREE.BufferGeometry[] = [];
+  const lockGeos: THREE.BufferGeometry[] = [];
   for (let li = 0; li < layers.length; li++) {
     const layer = layers[li];
     for (let i = 0; i < layer.count; i++) {
@@ -56,31 +60,38 @@ export function addSpiky(ctx: HairStyleContext): void {
       const anchor = sampleSkull(az, layer.el);
       const outN = anchor.normal;
       const sh = r * (layer.hMul + rng.range(-0.04, 0.14)) * len * hatScale;
-      const pRoot = anchor.position.clone().addScaledVector(outN, r * 0.068);
+      const pRoot = anchor.position.clone().addScaledVector(outN, r * 0.062);
       const pMid = anchor.position.clone().addScaledVector(outN, sh * 0.55).add(new THREE.Vector3(0, sh * 0.18, 0));
       const pTip = anchor.position.clone().addScaledVector(outN, sh * 0.95)
         .add(new THREE.Vector3(Math.sin(az) * sh * 0.16, sh * 0.36, Math.cos(az) * sh * 0.14));
-      const grad = resolveLockGradient(primary, secondary, hl, li === 1 ? 0.56 : 0.24);
-      cardGeos.push(createHairCardGeometry({
+      const nx = Math.sin(az);
+      const nz = Math.cos(az);
+      const colors = resolveStrandColors(config.hair, {
+        zone: li === 1 ? 'crown' : nz > 0.4 ? (nx >= 0 ? 'front_left' : 'front_right') : nz < -0.4 ? 'back' : nx >= 0 ? 'left_side' : 'right_side',
+        sideX: nx,
+        layer: 'outer',
+        lockIndex: i + li * 10,
+        highlightWeight: li === 1 ? 0.72 : 0.32,
+        depthShade: li === 1 ? 1.04 : 0.92,
+        isFront: nz > 0.35,
+      });
+
+      lockGeos.push(createParallelTransportHairLockGeometry({
         points: [pRoot, pMid, pTip],
         baseWidth: r * layer.wMul * vol,
-        tipWidth: r * 0.06,
+        tipWidth: r * 0.02,
+        style,
+        polyDensity: poly * 0.8,
+        thicknessRatio: 0.62,
         initialNormal: anchor.tangent,
-        camber: 0.34,
-        twist: 0.35,
-        polyDensity: poly,
-        // Attenuated texture: spikes keep their silhouette; fiber grain follows
-        // the chosen texture at reduced amplitude (no dead sliders).
+        rootTaper: 0.25,
         hairTexture: ctx.hTex,
-        waveAmount: ctx.config.hair.waveAmount * 0.25,
-        curlAmount: ctx.config.hair.curlAmount * 0.25,
-        strandScale: ctx.config.hair.strandThickness,
-        depthShade: li === 1 ? 1.04 : 0.84,
-        widthSegs: 4,
-        lengthSegs: 5,
-        ...grad,
+        waveAmount: config.hair.waveAmount * 0.22,
+        curlAmount: config.hair.curlAmount * 0.25,
+        strandScale: config.hair.strandThickness,
+        ...colors,
       }));
     }
   }
-  addMergedCards(ctx, cardGeos, hairCardLockMat, 'Spiky_Cards');
+  addMergedCards(ctx, lockGeos, hairVertMat, 'Spiky_Cards');
 }

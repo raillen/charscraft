@@ -48,6 +48,7 @@ const PROFILE_COLS = 72;
 function profileKey(config: CharacterConfig, m: BodyMetrics): string {
   return [
     config.artStyle,
+    config.body.age,
     m.torsoHeight,
     m.hipY,
     m.hipW,
@@ -105,6 +106,7 @@ export function createTorsoRadialProfile(
     bodyFat: config.body.bodyFat,
     torsoShape: config.body.torsoShape,
     gender: config.body.gender,
+    age: config.body.age,
     bodyNeckHeight: m.neckHeight,
     bodyNeckDetail: config.body.neckDefinition,
     radialSegments: PROFILE_COLS,
@@ -188,9 +190,31 @@ export function createTorsoRadialProfile(
     },
   };
 
-  if (profileCache.size > 8) profileCache.clear();
+  if (profileCache.size > 12) profileCache.clear();
   profileCache.set(key, profile);
   return profile;
+}
+
+/**
+ * Samples the exact front (+Z) or back (-Z) surface Z coordinate on the real sculpted
+ * torso at world `y` and lateral offset `x`, plus an outward layer margin.
+ * Guarantees pockets, buttons, lapels, ties, scarves, straps, and backpacks NEVER clip
+ * into busts, pecs, or plus-size bellies!
+ */
+export function sampleTorsoSurfaceZ(
+  profile: TorsoRadialProfile,
+  worldY: number,
+  x: number,
+  margin: number,
+  side: 'front' | 'back' = 'front'
+): number {
+  const approxR = Math.max(0.04, profile.radiusAt(worldY, side === 'front' ? 0 : Math.PI));
+  const clampedX = THREE.MathUtils.clamp(x, -approxR * 0.92, approxR * 0.92);
+  const baseZ = Math.sqrt(Math.max(1e-5, approxR * approxR - clampedX * clampedX)) * (side === 'front' ? 1 : -1);
+  const theta = Math.atan2(clampedX, baseZ);
+  const r = profile.radiusAt(worldY, theta) + margin;
+  const zMag = Math.sqrt(Math.max(0.0004, r * r - clampedX * clampedX));
+  return side === 'front' ? zMag : -zMag;
 }
 
 /**
@@ -233,11 +257,16 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
   const spheres: Sphere[] = [];
   const capsules: Capsule[] = [];
 
+  const fat = THREE.MathUtils.clamp(opts.config?.body.bodyFat ?? 0.25, 0, 1);
+  const musc = THREE.MathUtils.clamp(opts.config?.body.musculature ?? 0.35, 0, 1);
+  const armFatMul = 1.12 + fat * 0.14 + musc * (1 - fat * 0.55) * 0.14;
+  const legFatMul = 1.14 + fat * 0.14 + musc * (1 - fat * 0.55) * 0.08;
+
   if (opts.shoulders) {
     for (const side of [-1, 1] as const) {
       spheres.push({
-        c: new THREE.Vector3(side * m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.2, 0),
-        r: m.armRadius * 1.32 + margin,
+        c: new THREE.Vector3(side * m.shoulderX * 0.92, m.shoulderY - m.armRadius * 0.18, 0),
+        r: m.armRadius * (1.28 + musc * 0.14 + fat * 0.10) + margin,
       });
     }
   }
@@ -246,17 +275,17 @@ export function applyBodyFit(group: THREE.Object3D, m: BodyMetrics, opts: BodyFi
       const shoulder = new THREE.Vector3(side * m.shoulderX, m.shoulderY, 0);
       const elbow = new THREE.Vector3(side * m.shoulderX, m.shoulderY - m.upperArmLen, 0);
       const wrist = new THREE.Vector3(side * m.shoulderX, m.shoulderY - m.upperArmLen - m.forearmLen, 0);
-      capsules.push({ a: shoulder, b: elbow, r: m.armRadius * 1.08 + margin });
-      capsules.push({ a: elbow, b: wrist, r: m.armRadius * 0.9 + margin });
+      capsules.push({ a: shoulder, b: elbow, r: m.armRadius * armFatMul + margin });
+      capsules.push({ a: elbow, b: wrist, r: m.armRadius * (0.92 + fat * 0.08) + margin });
     }
   }
   if (opts.legs) {
     for (const side of [-1, 1] as const) {
-      const hip = new THREE.Vector3(side * m.hipOffsetX, m.hipY, 0);
-      const knee = new THREE.Vector3(side * m.hipOffsetX, m.hipY - m.thighLen, 0);
-      const ankle = new THREE.Vector3(side * m.hipOffsetX, m.hipY - m.thighLen - m.shinLen, 0);
-      capsules.push({ a: hip, b: knee, r: m.legRadius * 1.12 + margin });
-      capsules.push({ a: knee, b: ankle, r: m.legRadius * 0.9 + margin });
+      const hip = new THREE.Vector3(side * m.hipOffsetX, m.hipY - m.legRadius * 0.58, 0);
+      const knee = new THREE.Vector3(side * m.hipOffsetX, m.hipY - 0.01 - m.thighLen, 0);
+      const ankle = new THREE.Vector3(side * m.hipOffsetX, m.hipY - 0.01 - m.thighLen - m.shinLen, 0);
+      capsules.push({ a: hip, b: knee, r: m.legRadius * legFatMul + margin });
+      capsules.push({ a: knee, b: ankle, r: m.legRadius * (0.94 + fat * 0.08) + margin });
     }
   }
 

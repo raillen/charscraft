@@ -17,6 +17,7 @@ import {
   buildSmoothOutlineGeometry,
   createOutlineMaterial,
   createStyledMaterial,
+  createWireframeOverlayMaterial,
   updateShaderUniformsOnTree,
 } from './shaderSystem';
 import { disposeObject3D } from './dispose';
@@ -47,11 +48,57 @@ function disposeGroup(group: THREE.Object3D): void {
 function addOutlineCloneIfNeeded(
   targetGroup: THREE.Object3D,
   config: CharacterConfig,
-  thicknessScale = 1.0
+  thicknessScale = 1.0,
+  wireframeGlobal = false
 ): void {
+  const wantWireframeOverlay =
+    wireframeGlobal || config.shader.activeShader === 'wireframe';
+
+  if (wantWireframeOverlay) {
+    const wireColor = config.shader.activeShader === 'wireframe' ? '#0F766E' : '#1E293B';
+    const wireMat = createWireframeOverlayMaterial(wireColor);
+    const meshes: THREE.Mesh[] = [];
+    const parents = new Map<THREE.Mesh, THREE.Object3D>();
+    targetGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && !obj.userData.isOutline && !obj.userData.isWireframeOverlay) {
+        meshes.push(obj);
+        parents.set(obj, obj.parent ?? targetGroup);
+      }
+    });
+
+    for (const mesh of meshes) {
+      if (mesh instanceof THREE.SkinnedMesh) {
+        const collisionMaterial = (Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+          .find((material) => material.userData.clothCollisionState);
+        const collisionState = collisionMaterial?.userData.clothCollisionState;
+        const hipY = collisionMaterial?.userData.clothCollisionHipY;
+        const matForMesh = collisionState ? wireMat.clone() : wireMat;
+        if (collisionState) {
+          attachClothLegCollision(matForMesh, collisionState, hipY);
+        }
+        const overlay = new THREE.SkinnedMesh(mesh.geometry, matForMesh);
+        overlay.bind(mesh.skeleton, mesh.bindMatrix.clone());
+        overlay.frustumCulled = false;
+        overlay.userData.isWireframeOverlay = true;
+        overlay.userData.isOutline = true;
+        overlay.castShadow = false;
+        overlay.receiveShadow = false;
+        parents.get(mesh)?.add(overlay);
+      } else {
+        const overlay = new THREE.Mesh(mesh.geometry, wireMat);
+        overlay.userData.isWireframeOverlay = true;
+        overlay.userData.isOutline = true;
+        overlay.castShadow = false;
+        overlay.receiveShadow = false;
+        mesh.add(overlay);
+      }
+    }
+    if (config.shader.activeShader === 'wireframe') return;
+  }
+
   const wantOutline =
     config.shader.outlineEnabled || config.shader.activeShader === 'outline';
-  if (!wantOutline || config.shader.activeShader === 'wireframe') return;
+  if (!wantOutline) return;
 
   const outlineMat = createOutlineMaterial(
     config.shader.outlineThickness * thicknessScale,
@@ -61,7 +108,12 @@ function addOutlineCloneIfNeeded(
   const meshes: THREE.Mesh[] = [];
   const parents = new Map<THREE.Mesh, THREE.Object3D>();
   targetGroup.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && !obj.userData.isOutline && !obj.userData.noOutline) {
+    if (
+      obj instanceof THREE.Mesh &&
+      !obj.userData.isOutline &&
+      !obj.userData.isWireframeOverlay &&
+      !obj.userData.noOutline
+    ) {
       meshes.push(obj);
       parents.set(obj, obj.parent ?? targetGroup);
     }
@@ -291,7 +343,7 @@ export class ModularCharacterAssembly {
       makeMat: (spec, materialConfig, materialWireframe) =>
         this.makeMat(spec, materialConfig, materialWireframe),
       addOutline: (group, outlineConfig, scale) =>
-        addOutlineCloneIfNeeded(group, outlineConfig, scale),
+        addOutlineCloneIfNeeded(group, outlineConfig, scale, wireframe),
       register: (parent, group) => this.registerSlotGroup('accessories', parent, group),
     };
 
@@ -315,7 +367,7 @@ export class ModularCharacterAssembly {
       makeMat: (spec, materialConfig, materialWireframe) =>
         this.makeMat(spec, materialConfig, materialWireframe),
       addOutline: (group, outlineConfig, scale) =>
-        addOutlineCloneIfNeeded(group, outlineConfig, scale),
+        addOutlineCloneIfNeeded(group, outlineConfig, scale, wireframe),
       register: (slot, parent, group) => this.registerSlotGroup(slot, parent, group),
       clear: (slot) => this.clearSlot(slot),
     };

@@ -28,8 +28,10 @@ const TOP_PROFILES: Record<TopStyleId, TopProfile> = {
   sweater: { chest: 0.022, waist: 0.02, hip: 0.016, depth: 0.022, flare: 0.016, extend: 0.015 },
   sport_jersey: { chest: 0.016, waist: 0.014, hip: 0.012, depth: 0.016, flare: 0.014, extend: 0.01 },
   tunic: { chest: 0.018, waist: 0.02, hip: 0.024, depth: 0.018, flare: 0.05, extend: 0.14 },
-  armor_chest: { chest: 0.03, waist: 0.028, hip: 0.02, depth: 0.03, flare: 0.012, extend: 0 },
-  overall_top: { chest: 0.018, waist: 0.016, hip: 0.014, depth: 0.018, flare: 0.012, extend: 0.01 },
+  armor_chest: { chest: 0.036, waist: 0.032, hip: 0.024, depth: 0.036, flare: 0.012, extend: 0 },
+  overall_top: { chest: 0.022, waist: 0.019, hip: 0.016, depth: 0.022, flare: 0.012, extend: 0.01 },
+  dress: { chest: 0.016, waist: 0.014, hip: 0.016, depth: 0.016, flare: 0.05, extend: 0 },
+  dress_long: { chest: 0.017, waist: 0.014, hip: 0.018, depth: 0.017, flare: 0.06, extend: 0 },
 };
 
 export interface TopSilhouette {
@@ -76,8 +78,14 @@ export function resolveSleeveEndY(config: CharacterConfig, metrics: BodyMetrics)
   return metrics.shoulderY - upperCovered;
 }
 
-/** Skirt length in metres, shared by geometry generation and body coverage. */
+/** Skirt or unified one-piece dress length below hipY in metres. */
 export function resolveSkirtLength(config: CharacterConfig, metrics: BodyMetrics): number {
+  if (config.top.style === 'dress_long') {
+    return (metrics.thighLen + metrics.shinLen * 0.72) * THREE.MathUtils.clamp(config.bottom.length, 0.55, 1.0);
+  }
+  if (config.top.style === 'dress') {
+    return (metrics.thighLen + metrics.shinLen * 0.14) * THREE.MathUtils.clamp(config.bottom.length, 0.50, 1.0);
+  }
   const style = config.bottom.style;
   if (style === 'skirt_long') {
     return (metrics.thighLen + metrics.shinLen * 0.6) * config.bottom.length;
@@ -91,13 +99,13 @@ export function resolveSkirtLength(config: CharacterConfig, metrics: BodyMetrics
   return 0;
 }
 
-/** Rest-pose world Y of a skirt hem, or null when the bottom is not a skirt. */
+/** Rest-pose world Y of a skirt/dress hem, or null when neither skirt nor dress is active. */
 export function resolveSkirtHemY(config: CharacterConfig, metrics: BodyMetrics): number | null {
   const length = resolveSkirtLength(config, metrics);
   return length > 0 ? metrics.hipY - length : null;
 }
 
-/** Rest-pose cutoff below which body legs may remain visible under the bottom garment. */
+/** Rest-pose cutoff below which body legs may remain visible under the active garment. */
 export function resolveBottomLegCutoff(
   config: CharacterConfig,
   metrics: BodyMetrics

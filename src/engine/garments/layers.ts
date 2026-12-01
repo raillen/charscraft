@@ -5,36 +5,64 @@ import { createTorsoRadialProfile } from './bodyFit';
 import { resolveTopSilhouette } from './fitting';
 
 /**
- * Clothing layer stack.
+ * Monotonic clothing layer stack.
  *
- * Every garment is projected to `body + layer offset`, so two garments can only
- * share a surface when they share an offset. The offsets below guarantee at
- * least 6 mm between the skin, the bottom, the top and outerwear, which is what
- * removes the waistband/shirt z-fighting and the skin bleeding through cloth.
+ * Every garment is projected to `body + layer offset` with at least 8–12 mm
+ * separation between consecutive layers so skin never bleeds through cloth
+ * and overlapping garments (inner shirt, trousers, outerwear, belts, straps)
+ * never interpenetrate across any body fat, musculature, age, or height setting.
  */
 export const GARMENT_LAYER_OFFSETS = {
   /** Skin itself (reference surface). */
   skin: 0,
-  /** Trousers, shorts, overalls. */
-  bottom: 0.01,
-  /** Top tucked into the bottom: bottom garment wins at the waist. */
-  topTucked: 0.004,
-  /** Top hanging over the bottom: top garment wins at the waist. */
-  top: 0.02,
-  /** Skirts and dresses. */
-  skirt: 0.012,
-  /** Jacket / coat / vest sitting above the shirt. */
-  outerwear: 0.026,
+  /** Top tucked into the bottom: sits cleanly outside skin, inside the waistband. */
+  topTucked: 0.010,
+  /** Trousers, shorts, overalls: cleanly outside tucked top. */
+  bottom: 0.019,
+  /** Skirts and unified one-piece dresses. */
+  skirt: 0.022,
+  /** Unified one-piece dress bodice + skirt. */
+  dress: 0.022,
+  /** Untucked top hanging over the bottom waistband. */
+  top: 0.030,
+  /** Jacket / coat / vest / armor sitting outside the inner shirt & bottom. */
+  outerwear: 0.042,
 } as const;
 
-const OUTERWEAR_STYLES: ReadonlySet<TopStyleId> = new Set(['jacket', 'coat', 'vest']);
+const OUTERWEAR_STYLES: ReadonlySet<TopStyleId> = new Set([
+  'jacket',
+  'coat',
+  'vest',
+  'armor_chest',
+]);
+
+const ONE_PIECE_TOP_STYLES: ReadonlySet<TopStyleId> = new Set([
+  'dress',
+  'dress_long',
+]);
 
 export function isOuterwearTop(style: TopStyleId): boolean {
   return OUTERWEAR_STYLES.has(style);
 }
 
+export function isOnePieceTop(style: TopStyleId): boolean {
+  return ONE_PIECE_TOP_STYLES.has(style);
+}
+
+/**
+ * True whenever the active outfit is a unified one-piece dress (either via the
+ * dedicated `dress`/`dress_long` top styles or legacy `bottom.style === 'dress_skirt'`).
+ */
+export function isOnePieceDress(config: CharacterConfig): boolean {
+  return (
+    ONE_PIECE_TOP_STYLES.has(config.top.style) ||
+    config.bottom.style === 'dress_skirt'
+  );
+}
+
 /** Layer offset used when fitting the top shell and sleeves. */
 export function resolveTopLayerOffset(config: CharacterConfig): number {
+  if (isOnePieceDress(config)) return GARMENT_LAYER_OFFSETS.dress;
   if (isOuterwearTop(config.top.style)) return GARMENT_LAYER_OFFSETS.outerwear;
   return config.top.tucked
     ? GARMENT_LAYER_OFFSETS.topTucked
@@ -48,6 +76,25 @@ export function resolveBottomLayerOffset(config: CharacterConfig): number {
     return GARMENT_LAYER_OFFSETS.skirt;
   }
   return GARMENT_LAYER_OFFSETS.bottom;
+}
+
+/**
+ * Returns the outermost active garment clearance over the torso at the waist/chest,
+ * used by belts, scarves, ties, backpacks, and crossbody satchels so accessories
+ * sit cleanly above EVERY active clothing layer without clipping.
+ */
+export function resolveOutermostTorsoLayerOffset(
+  config: CharacterConfig,
+  region: 'waist' | 'chest' = 'waist'
+): number {
+  if (config.rig.showBaseMesh) return 0.004;
+  const fitExtra = config.top.fit * 0.012;
+  if (isOnePieceDress(config)) return GARMENT_LAYER_OFFSETS.dress + fitExtra * 0.7;
+  if (isOuterwearTop(config.top.style)) return GARMENT_LAYER_OFFSETS.outerwear + fitExtra;
+  if (region === 'waist' && config.top.tucked) {
+    return Math.max(resolveBottomLayerOffset(config), GARMENT_LAYER_OFFSETS.bottom) + 0.005;
+  }
+  return resolveTopLayerOffset(config) + fitExtra * 0.8;
 }
 
 /** Body radii around a horizontal ring, sampled from the real torso. */
@@ -70,7 +117,7 @@ export function resolveBodyRadiusRange(
 
 /** Base radius of the bottom waistband, before fitting. */
 export function resolveBottomWaistRadius(config: CharacterConfig, m: BodyMetrics): number {
-  const pad = 0.016 + config.bottom.volume * 0.02;
+  const pad = 0.016 + config.bottom.volume * 0.018;
   return (m.hipW + pad * 0.55) * 1.005;
 }
 
@@ -85,13 +132,11 @@ export function resolveWaistbandLimit(
   m: BodyMetrics,
   y: number
 ): number {
-  if (config.top.tucked) return Number.POSITIVE_INFINITY;
+  if (config.top.tucked || isOnePieceDress(config)) return Number.POSITIVE_INFINITY;
 
   const body = resolveBodyRadiusRange(config, m, y);
   const silhouette = resolveTopSilhouette(config, m);
   const topLayer = resolveTopLayerOffset(config);
-  // Follow the top shell's own hip→waist→chest profile: the skirt waist sits
-  // higher than the trouser waistband and is narrower than the hips.
   const t = Math.min(1, Math.max(0, (y - m.hipY) / Math.max(1e-5, m.torsoHeight)));
   const hipRadius = m.hipW + silhouette.hip;
   const waistRadius = m.waistW + silhouette.waist;
@@ -101,17 +146,17 @@ export function resolveWaistbandLimit(
       ? THREE.MathUtils.lerp(hipRadius, waistRadius, t / 0.45)
       : THREE.MathUtils.lerp(waistRadius, chestRadius, Math.min(1, (t - 0.45) / 0.28));
 
-  // The top's fitted radius varies by angle; use the narrowest ring so the
-  // waistband is inside the shirt all the way around, not just at the belly.
-  const narrowestTop = Math.max(baseTopRadius, body.min + topLayer + 0.006);
-  return Math.max(0, narrowestTop - 0.012);
+  const narrowestTop = Math.max(baseTopRadius, body.min + topLayer + 0.004);
+  return Math.max(0, narrowestTop - 0.010);
 }
 
 /**
  * Maximum radius a tucked top shell may use at the waist so the waistband can
- * sit outside it. Jackets/coats are never tucked and return `Infinity`.
+ * sit outside it. Outerwear & dresses are never tucked and return `Infinity`.
  */
 export function resolveTopWaistLimit(config: CharacterConfig, m: BodyMetrics): number {
-  if (!config.top.tucked) return Number.POSITIVE_INFINITY;
-  return Math.max(0, resolveBottomWaistRadius(config, m) - 0.008);
+  if (!config.top.tucked || isOuterwearTop(config.top.style) || isOnePieceDress(config)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Math.max(0, resolveBottomWaistRadius(config, m) - 0.009);
 }

@@ -22,6 +22,10 @@ export function shaderIdToMode(id: ShaderId): number {
       return 9;
     case 'outline':
       return 10;
+    case 'flat':
+      return 11;
+    case 'wireframe':
+      return 12;
     default:
       return 0;
   }
