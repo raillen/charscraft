@@ -5,4 +5,4 @@
  * one component per accordion section. Imports from this path keep working.
  */
 export { InspectorPanel } from './inspector/InspectorPanel';
-export type { InspectorPanelProps } from './inspector/InspectorPanel';
+export type { InspectorFocusRequest, InspectorPanelProps } from './inspector/InspectorPanel';

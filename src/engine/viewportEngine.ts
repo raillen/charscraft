@@ -272,11 +272,11 @@ export class StudioViewportEngine {
   public updateCharacter(config: CharacterConfig): void {
     this.currentConfig = config;
     const modeChanged = this.syncPs1RenderMode();
-    this.character.syncConfig(config, this.currentViewport.wireframe, this.animTime);
+    const rebuilt = this.character.syncConfig(config, this.currentViewport.wireframe, this.animTime);
     this.evaluatePoseNow();
     this.emitStats();
     this.updateLoopState();
-    if (!this.continuousRunning || modeChanged) {
+    if (!this.continuousRunning || modeChanged || rebuilt) {
       this.controls.update();
       this.renderer.render(this.scene, this.activeCamera);
       this.renderDirty = false;

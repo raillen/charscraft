@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExportModal } from './components/ExportModal';
-import { InspectorPanel } from './components/InspectorPanel';
+import { InspectorFocusRequest, InspectorPanel } from './components/InspectorPanel';
 import { ACCORDION_IDS, AccordionId } from './components/inspector/sectionMeta';
 import { QuickExportFormat } from './components/inspector/types';
 import { ShortcutsModal } from './components/ShortcutsModal';
@@ -78,6 +78,7 @@ export default function App() {
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [focusSectionRequest, setFocusSectionRequest] = useState<InspectorFocusRequest | null>(null);
   const { notice, showNotice } = useNotice();
   const {
     width: inspectorWidth,
@@ -296,6 +297,12 @@ export default function App() {
     [updateConfig]
   );
 
+  const handleCustomizeShader = useCallback(() => {
+    setUiHidden(false);
+    setInspectorOpen(true);
+    setFocusSectionRequest({ tab: 'studio', card: 'shader', nonce: Date.now() });
+  }, []);
+
   const handleApplyPalette = useCallback(
     (palette: ColorPalette) => {
       updateConfig((prev) => applyColorPalette(prev, palette));
@@ -390,6 +397,7 @@ export default function App() {
             onUpdateViewport={handleUpdateViewport}
             activeShader={config.shader.activeShader}
             onChangeShader={handleChangeShader}
+            onCustomizeShader={handleCustomizeShader}
             onCameraPreset={handleCameraPreset}
             onFrame={handleFrame}
             onScreenshot={() => handleQuickExport('png')}
@@ -488,6 +496,7 @@ export default function App() {
                 onChangeShader={handleChangeShader}
                 onOpenExportModal={() => setExportModalOpen(true)}
                 onQuickExportFormat={handleQuickExport}
+                focusSectionRequest={focusSectionRequest}
               />
             </div>
           </>

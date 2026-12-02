@@ -10,6 +10,10 @@ import { getPoseCollisionSettings } from './anatomy/poseCollision';
 import { MaterialSpec } from './shaderSystem';
 import { generateFacialAtlasCanvas } from './textureGenerator';
 import { disposeClonedMaterials } from './dispose';
+import {
+  DynamicBakeSummary,
+  bakeDynamicClothIntoExportClips,
+} from './collision/dynamicSolver';
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -24,9 +28,11 @@ function triggerDownload(blob: Blob, filename: string): void {
 
 /**
  * Clones the character scene into an export-safe standard PBR representation,
- * stripping viewport-only outlines and helpers, converting custom GLSL ShaderMaterials
- * into compatible MeshStandardMaterials (preserving textures/colors), preserving SkinnedMesh
- * bindings via SkeletonUtils.clone, and applying scale / mesh merging / material consolidation.
+ * stripping viewport-only outlines, diagnostic overlays, and helpers, unwrapping
+ * any temporary Clay inspection materials, converting custom GLSL ShaderMaterials
+ * into compatible MeshStandardMaterials (preserving textures/colors), preserving
+ * SkinnedMesh bindings via SkeletonUtils.clone, and applying scale / mesh merging /
+ * material consolidation.
  */
 export function prepareExportScene(
   root: THREE.Group,
@@ -35,11 +41,43 @@ export function prepareExportScene(
   root.updateMatrixWorld(true);
 
   // THREE.SkeletonHelper cannot be cloned via Object3D.clone() (new this.constructor() passes undefined).
-  // Temporarily detach any SkeletonHelpers before SkeletonUtils.clone() and re-attach immediately after.
+  // Temporarily detach any SkeletonHelpers and diagnostic overlays before SkeletonUtils.clone()
+  // and re-attach immediately after. Also temporarily restore pure rest vertices on dynamic cloth
+  // SkinnedMeshes so exported base geometry never carries a single live viewport pose offset.
   const detachedHelpers: Array<{ helper: THREE.Object3D; parent: THREE.Object3D }> = [];
+  const savedLiveClothPositions: Array<{ attr: THREE.BufferAttribute; liveCopy: Float32Array }> = [];
+  const clothMetaByName = new Map<string, { hipY: number }>();
+
   root.traverse((obj) => {
-    if (obj instanceof THREE.SkeletonHelper && obj.parent) {
+    if ((obj instanceof THREE.SkeletonHelper || obj.userData.isDiagnosticOverlay) && obj.parent) {
       detachedHelpers.push({ helper: obj, parent: obj.parent });
+      return;
+    }
+    if (obj instanceof THREE.SkinnedMesh && !obj.userData.isOutline) {
+      const rest = obj.userData.dynamicClothRest as Float32Array | undefined;
+      const posAttr = obj.geometry.attributes.position as THREE.BufferAttribute | undefined;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const clothMat = mats.find(
+        (m) =>
+          m?.userData?.clothLegCollision ||
+          (m?.userData?.originalMaterial as THREE.Material | undefined)?.userData?.clothLegCollision
+      );
+      if (clothMat || obj.userData.clothLegCollision) {
+        const realMat = (clothMat?.userData?.originalMaterial as THREE.Material | undefined) ?? clothMat;
+        const hipY =
+          typeof realMat?.userData?.clothCollisionHipY === 'number'
+            ? realMat.userData.clothCollisionHipY
+            : typeof obj.userData.clothCollisionHipY === 'number'
+              ? obj.userData.clothCollisionHipY
+              : NaN;
+        if (obj.name) clothMetaByName.set(obj.name, { hipY });
+      }
+      if (rest && posAttr && rest.length === posAttr.array.length && options.format !== 'obj') {
+        const liveCopy = new Float32Array(posAttr.array);
+        (posAttr.array as Float32Array).set(rest);
+        posAttr.needsUpdate = true;
+        savedLiveClothPositions.push({ attr: posAttr, liveCopy });
+      }
     }
   });
   for (const item of detachedHelpers) {
@@ -53,6 +91,10 @@ export function prepareExportScene(
     for (const item of detachedHelpers) {
       item.parent.add(item.helper);
     }
+    for (const saved of savedLiveClothPositions) {
+      (saved.attr.array as Float32Array).set(saved.liveCopy);
+      saved.attr.needsUpdate = true;
+    }
   }
   clone.updateMatrixWorld(true);
 
@@ -61,13 +103,28 @@ export function prepareExportScene(
   const consolidatedMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 
   clone.traverse((obj) => {
-    if (obj instanceof THREE.SkeletonHelper || obj.userData.isOutline) {
+    if (
+      obj instanceof THREE.SkeletonHelper ||
+      obj.userData.isOutline ||
+      obj.userData.isDiagnosticOverlay
+    ) {
       toRemove.push(obj);
       return;
     }
 
+    if (obj instanceof THREE.SkinnedMesh && obj.name && clothMetaByName.has(obj.name)) {
+      obj.userData.clothLegCollision = true;
+      obj.userData.clothCollisionHipY = clothMetaByName.get(obj.name)!.hipY;
+    }
+
     if (obj instanceof THREE.Mesh) {
-      const convertMat = (m: THREE.Material): THREE.Material => {
+      const convertMat = (rawMaterial: THREE.Material): THREE.Material => {
+        // Never leak temporary Clay diagnostic override materials into 3D exports
+        const m =
+          rawMaterial.userData?.isClayOverride && rawMaterial.userData?.originalMaterial
+            ? (rawMaterial.userData.originalMaterial as THREE.Material)
+            : rawMaterial;
+
         const spec = m.userData?.spec as MaterialSpec | undefined;
         const isCustom = Boolean(m.userData?.isCustomShader);
         if (isCustom) convertedCustomShaders = true;
@@ -220,6 +277,76 @@ export interface ExportResult {
   success: boolean;
   message: string;
   convertedShaders?: boolean;
+  dynamicBake?: DynamicBakeSummary;
+}
+
+export interface ExportGlbPayload {
+  readonly data: ArrayBuffer | Record<string, unknown>;
+  readonly convertedCustomShaders: boolean;
+  readonly dynamicBake: DynamicBakeSummary;
+  readonly animationCount: number;
+}
+
+/**
+ * Builds an export-ready GLB or glTF payload (including baked dynamic cloth morph
+ * targets & synchronized animation tracks) without triggering browser downloads.
+ * Reused directly by both exportCharacterAsset and automated GLB round-trip tests.
+ */
+export async function buildExportGlbPayload(params: {
+  rig: HumanoidRig;
+  metrics: BodyMetrics;
+  config: CharacterConfig;
+  options: ExportOptions;
+}): Promise<ExportGlbPayload> {
+  const { rig, metrics, config, options } = params;
+  const { scene: exportScene, convertedCustomShaders } = prepareExportScene(rig.root, options);
+
+  const animations =
+    options.includeRig && options.includeAnimations
+      ? buildExportAnimationClips(
+          rig,
+          metrics,
+          {
+            gripLeft: config.rig.gripLeft,
+            gripRight: config.rig.gripRight,
+            collision: getPoseCollisionSettings(config, rig),
+          },
+          config.body.posture,
+          getExtraArmOutward(config)
+        )
+      : [];
+
+  const dynamicBake =
+    options.includeRig && options.includeAnimations
+      ? bakeDynamicClothIntoExportClips(exportScene, metrics, animations, config)
+      : { bakedMeshes: 0, totalMorphTargets: 0, updatedClips: 0 };
+
+  const exporter = new GLTFExporter();
+  const binary = options.format === 'glb';
+
+  return new Promise<ExportGlbPayload>((resolve, reject) => {
+    exporter.parse(
+      exportScene,
+      (result) => {
+        disposeClonedMaterials(exportScene);
+        resolve({
+          data: result as ArrayBuffer | Record<string, unknown>,
+          convertedCustomShaders,
+          dynamicBake,
+          animationCount: animations.length,
+        });
+      },
+      (err) => {
+        disposeClonedMaterials(exportScene);
+        reject(err);
+      },
+      {
+        binary,
+        animations,
+        onlyVisible: true,
+      }
+    );
+  });
 }
 
 export async function exportCharacterAsset(params: {
@@ -261,9 +388,8 @@ export async function exportCharacterAsset(params: {
     return { success: true, message: `Screenshot PNG exportado como ${safeBase}.png.` };
   }
 
-  const { scene: exportScene, convertedCustomShaders } = prepareExportScene(rig.root, options);
-
   if (options.format === 'obj') {
+    const { scene: exportScene, convertedCustomShaders } = prepareExportScene(rig.root, options);
     const exporter = new OBJExporter();
     const objText = exporter.parse(exportScene);
     disposeClonedMaterials(exportScene);
@@ -276,52 +402,36 @@ export async function exportCharacterAsset(params: {
     };
   }
 
-  // GLB or GLTF
-  const animations =
-    options.includeRig && options.includeAnimations
-      ? buildExportAnimationClips(rig, metrics, {
-          gripLeft: config.rig.gripLeft,
-          gripRight: config.rig.gripRight,
-          collision: getPoseCollisionSettings(config, rig),
-        }, config.body.posture, getExtraArmOutward(config))
-      : [];
-
-  const exporter = new GLTFExporter();
-  const binary = options.format === 'glb';
-
-  return new Promise<ExportResult>((resolve) => {
-    exporter.parse(
-      exportScene,
-      (result) => {
-        disposeClonedMaterials(exportScene);
-        if (binary && result instanceof ArrayBuffer) {
-          const blob = new Blob([result], { type: 'model/gltf-binary' });
-          triggerDownload(blob, `${safeBase}.glb`);
-        } else {
-          const json = JSON.stringify(result, null, 2);
-          const blob = new Blob([json], { type: 'model/gltf+json' });
-          triggerDownload(blob, `${safeBase}.gltf`);
-        }
-        resolve({
-          success: true,
-          convertedShaders: convertedCustomShaders,
-          message: `Asset 3D exportado como ${safeBase}.${options.format}${
-            convertedCustomShaders ? ' (shaders customizados convertidos para PBR padrão compatível).' : '.'
-          }`,
-        });
-      },
-      (err) => {
-        disposeClonedMaterials(exportScene);
-        resolve({
-          success: false,
-          message: `Erro na exportação ${options.format.toUpperCase()}: ${String(err)}`,
-        });
-      },
-      {
-        binary,
-        animations,
-        onlyVisible: true,
-      }
-    );
-  });
+  // GLB or GLTF (with dynamic cloth collision morph bake)
+  try {
+    const payload = await buildExportGlbPayload({ rig, metrics, config, options });
+    const binary = options.format === 'glb';
+    if (binary && payload.data instanceof ArrayBuffer) {
+      const blob = new Blob([payload.data], { type: 'model/gltf-binary' });
+      triggerDownload(blob, `${safeBase}.glb`);
+    } else {
+      const json = JSON.stringify(payload.data, null, 2);
+      const blob = new Blob([json], { type: 'model/gltf+json' });
+      triggerDownload(blob, `${safeBase}.gltf`);
+    }
+    const bakeNote =
+      payload.dynamicBake.totalMorphTargets > 0
+        ? ` (${payload.dynamicBake.totalMorphTargets} alvos dinâmicos de tecido gravados)`
+        : '';
+    return {
+      success: true,
+      convertedShaders: payload.convertedCustomShaders,
+      dynamicBake: payload.dynamicBake,
+      message: `Asset 3D exportado como ${safeBase}.${options.format}${bakeNote}${
+        payload.convertedCustomShaders
+          ? ' (shaders customizados convertidos para PBR padrão compatível).'
+          : '.'
+      }`,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: `Erro na exportação ${options.format.toUpperCase()}: ${String(err)}`,
+    };
+  }
 }

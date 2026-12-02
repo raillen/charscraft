@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BodyMetrics } from '../anatomy/bodyMetrics';
 import { FaceLandmarks } from '../anatomy/landmarks';
+import { AnatomicalReferenceSurface } from '../anatomy/referenceSurface';
 import { HumanoidRig } from '../rigSystem';
 import { MaterialSpec } from '../shaderSystem';
 import { CharacterConfig } from '../../types/character';
@@ -27,6 +28,8 @@ export interface ModuleBuildContext {
   rig: HumanoidRig;
   metrics: BodyMetrics;
   landmarks: FaceLandmarks;
+  referenceSurface: AnatomicalReferenceSurface;
+  setReferenceBodyGeometry?: (geometry: THREE.BufferGeometry) => void;
   makeMat: (
     spec: MaterialSpec,
     config: CharacterConfig,

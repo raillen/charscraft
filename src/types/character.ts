@@ -237,19 +237,12 @@ export type EarringId = 'none' | 'studs' | 'hoops' | 'drops' | 'ear_cuff' | 'fea
 export type BeltStyleId = 'none' | 'classic' | 'utility' | 'sash' | 'chain_belt' | 'holster_belt';
 
 export type ShaderId =
+  | 'hand_painted'
   | 'standard'
-  | 'toon'
   | 'cel'
   | 'flat'
-  | 'unlit'
-  | 'pixelart'
   | 'retro_ps1'
-  | 'retro_n64'
-  | 'hand_painted'
-  | 'clay'
-  | 'matcap'
-  | 'wireframe'
-  | 'outline';
+  | 'pixelart';
 
 export type PoseId = 'neutral' | 'tpose' | 'apose' | 'heroic' | 'relaxed' | 'wave' | 'custom';
 export type AnimationId = 'none' | 'idle' | 'walk' | 'run' | 'wave' | 'jump';
@@ -489,6 +482,18 @@ export interface ShaderParams {
   activeShader: ShaderId;
   lightIntensity: number; // 0.3 - 2.2
   shadowSteps: number; // 2 - 6
+  /** Band transition softness (0 = razor-sharp anime cel, 1 = soft cartoon toon). */
+  shadowSoftness: number; // 0 - 1
+  /** Custom tint color applied to shadow regions. */
+  shadowTint: string;
+  /** Blend strength of custom shadow tint (0 = neutral dark, 1 = full chromatic tint). */
+  shadowTintStrength: number; // 0 - 1
+  /** Silhouette rim light intensity. */
+  rimStrength: number; // 0 - 1.5
+  /** Custom silhouette rim light color. */
+  rimColor: string;
+  /** Painterly directional brushstroke intensity (Hand Painted). */
+  brushStrength: number; // 0 - 1
   outlineEnabled: boolean;
   outlineThickness: number; // 0.005 - 0.045
   outlineColor: string;

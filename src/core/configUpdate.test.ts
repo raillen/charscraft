@@ -65,7 +65,13 @@ test('resolveShaderSelection applies retro texture defaults', () => {
   assert.equal(ps1.shader.posterize, 12);
   assert.equal(ps1.shader.dithering >= 0.5, true);
 
-  const n64 = resolveShaderSelection(base, 'retro_n64');
-  assert.equal(n64.materials.textureFilter, 'linear');
-  assert.equal(n64.shader.outlineEnabled, false);
+  const pixel = resolveShaderSelection(base, 'pixelart');
+  assert.equal(pixel.materials.textureResolution, 128);
+  assert.equal(pixel.materials.textureFilter, 'nearest');
+  assert.equal(pixel.shader.outlineEnabled, false);
+
+  const cel = resolveShaderSelection(base, 'cel');
+  assert.equal(cel.shader.activeShader, 'cel');
+  assert.equal(cel.shader.shadowSteps, 3);
+  assert.equal(cel.shader.outlineEnabled, true);
 });

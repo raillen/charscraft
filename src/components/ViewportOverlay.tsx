@@ -17,6 +17,7 @@ import {
   Play,
   Shuffle,
   SidebarSimple,
+  SlidersHorizontal,
   Sun,
   SunHorizon,
 } from '@phosphor-icons/react';
@@ -35,6 +36,7 @@ interface ViewportOverlayProps {
   onUpdateViewport: (patch: Partial<ViewportSettings>) => void;
   activeShader: ShaderId;
   onChangeShader: (shader: ShaderId) => void;
+  onCustomizeShader: () => void;
   onCameraPreset: (preset: CameraPresetId) => void;
   onFrame: () => void;
   onScreenshot: () => void;
@@ -80,6 +82,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
   onUpdateViewport,
   activeShader,
   onChangeShader,
+  onCustomizeShader,
   onCameraPreset,
   onFrame,
   onScreenshot,
@@ -155,7 +158,7 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
           ))}
         </div>
 
-        <div className="pointer-events-auto hidden lg:flex items-center bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl px-2.5 h-8 shadow-sm">
+        <div className="pointer-events-auto hidden lg:flex items-center gap-1 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl pl-2.5 pr-1 h-8 shadow-sm">
           <label htmlFor="vp-shader-select" className="sr-only">
             Shader ativo
           </label>
@@ -171,6 +174,16 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
               </option>
             ))}
           </select>
+          <span className="w-px h-3.5 bg-[#E2E8F0] dark:bg-[#272E3B]" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={onCustomizeShader}
+            title="Personalizar shader"
+            aria-label="Personalizar shader"
+            className={`p-1 rounded-lg transition-colors ${idleBtnClass}`}
+          >
+            <SlidersHorizontal size={14} />
+          </button>
         </div>
 
         <div className="pointer-events-auto flex items-center gap-0.5 bg-white dark:bg-[#161920] border border-[#E2E8F0] dark:border-[#272E3B] rounded-xl p-1 shadow-sm">

@@ -20,6 +20,12 @@ export function updateShaderUniformsOnTree(
         u.uMode.value = mode;
         u.uLightIntensity.value = shader.lightIntensity;
         u.uShadowSteps.value = shader.shadowSteps;
+        if (u.uShadowSoftness) u.uShadowSoftness.value = shader.shadowSoftness;
+        if (u.uShadowTint) (u.uShadowTint.value as THREE.Color).set(shader.shadowTint);
+        if (u.uShadowTintStrength) u.uShadowTintStrength.value = shader.shadowTintStrength;
+        if (u.uRimStrength) u.uRimStrength.value = shader.rimStrength;
+        if (u.uCustomRimColor) (u.uCustomRimColor.value as THREE.Color).set(shader.rimColor);
+        if (u.uBrushStrength) u.uBrushStrength.value = shader.brushStrength;
         u.uSaturation.value = shader.saturation;
         u.uContrast.value = shader.contrast;
         u.uDithering.value = shader.dithering;
@@ -46,16 +52,19 @@ export function updateShaderUniformsOnTree(
           if (u.uFogNear) u.uFogNear.value = lightState.fogNear;
           if (u.uFogFar) u.uFogFar.value = lightState.fogFar;
         }
-      } else if (mat.userData.pbrHairUniforms) {
-        const hu = mat.userData.pbrHairUniforms as {
-          uHairLightDir: { value: THREE.Vector3 };
-          uHairKeyColor: { value: THREE.Color };
-          uHairSpecGain: { value: number };
-        };
-        hu.uHairSpecGain.value = shader.specularStrength;
-        if (lightState) {
-          hu.uHairLightDir.value.copy(lightState.keyDir);
-          hu.uHairKeyColor.value.copy(lightState.keyColor);
+      } else if (mat instanceof THREE.MeshStandardMaterial) {
+        mat.envMapIntensity = 0.55 + shader.specularStrength * 0.9 * Math.max(0.4, shader.lightIntensity * 0.85);
+        if (mat.userData.pbrHairUniforms) {
+          const hu = mat.userData.pbrHairUniforms as {
+            uHairLightDir: { value: THREE.Vector3 };
+            uHairKeyColor: { value: THREE.Color };
+            uHairSpecGain: { value: number };
+          };
+          hu.uHairSpecGain.value = shader.specularStrength;
+          if (lightState) {
+            hu.uHairLightDir.value.copy(lightState.keyDir);
+            hu.uHairKeyColor.value.copy(lightState.keyColor);
+          }
         }
       }
     }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ModuleBuildContext } from './context';
 import { createLimbSegmentGeometry, createSculptedNeckGeometry, createTorsoGeometry, createHandGroup } from '../geometryHelpers';
 import { createFingernails } from '../geometry/articulatedHand';
-import { createBodySurface } from '../geometry/bodySurface';
+import { createBodySurfaceWithReference } from '../geometry/bodySurface';
 import { isLegsCoveredByBottom, areHandsCoveredByGloves } from '../garments/coverage';
 
 export function buildBody(ctx: ModuleBuildContext): void {
@@ -28,7 +28,13 @@ export function buildBody(ctx: ModuleBuildContext): void {
 
   if (style !== 'voxel') {
     const group = new THREE.Group();
-    const mesh = new THREE.SkinnedMesh(createBodySurface(config, m, config.rig.showBaseMesh), skinMat);
+    const { visualGeometry, referenceGeometry } = createBodySurfaceWithReference(
+      config,
+      m,
+      config.rig.showBaseMesh
+    );
+    ctx.setReferenceBodyGeometry?.(referenceGeometry);
+    const mesh = new THREE.SkinnedMesh(visualGeometry, skinMat);
     mesh.name = 'Body_Skinned';
     mesh.castShadow = true;
     mesh.receiveShadow = true;

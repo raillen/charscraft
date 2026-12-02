@@ -49,7 +49,16 @@ function addBareFoot(surface: SkinSurface, m: BodyMetrics, side: -1 | 1, ankle: 
   surface.rows(rows);
 }
 
-export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullSurface = false): THREE.BufferGeometry {
+export interface BodySurfaceBundle {
+  visualGeometry: THREE.BufferGeometry;
+  referenceGeometry: THREE.BufferGeometry;
+}
+
+export function createBodySurfaceWithReference(
+  config: CharacterConfig,
+  m: BodyMetrics,
+  fullSurface = false
+): BodySurfaceBundle {
   const { artStyle: style, body, materials: { polyDensity } } = config;
   const segments = polyDensity < 0.77 ? 16 : polyDensity > 1.24 ? 48 : 32;
   const surface = new SkinSurface();
@@ -121,8 +130,6 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
       blendWeights(armWeights(point, i), rigidWeight(left ? BONE_INDEX.handL : BONE_INDEX.handR),
         includeHands ? 0.55 * (1 - smooth(point.y, wrist.y, wrist.y + m.armRadius * 0.59)) : 0));
     const root = arm[arm.length - 1];
-    // Gently pre-rotate the distal 2 forearm rings toward the hand's natural pronation twist
-    // so the wrist never twists abruptly or pinches between forearm and palm!
     const wristTwist = -side * Math.PI * 0.26;
     for (let rIdx = 0; rIdx < Math.min(2, arm.length); rIdx++) {
       const twistAmt = rIdx === 0 ? 0.45 : 0.20;
@@ -136,7 +143,6 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
         point.z = -dx * sinT + dz * cosT;
       }
     }
-    // Tilt the proximal deltoid loop so its outside rises to follow the shoulder.
     for (let row = arm.length - 5; row < arm.length; row++) {
       const proximal = (row - arm.length + 5) / 5;
       for (const id of arm[row]) {
@@ -196,11 +202,15 @@ export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullS
       for (let id = start + segments * 2; id < start + segments * 4; id++) ankleJunction.add(id);
     } else surface.cap(leg[0], false, includeLegs);
   }
-  // Preserve crisp anatomical joint division (deltoid shelf, pelvis crease, wrist styloid, ankle)
-  // while keeping watertight transitions without over-melting silhouettes into soft rubber tubes.
   surface.smoothArea(shoulderJunction, 3, 0.34);
   surface.smoothArea(pelvisJunction, 4, 0.38);
   surface.smoothArea(wristJunction, 2, 0.26);
   surface.smoothArea(ankleJunction, 2, 0.28);
-  return surface.finish();
+  return surface.finishWithFullReference();
+}
+
+export function createBodySurface(config: CharacterConfig, m: BodyMetrics, fullSurface = false): THREE.BufferGeometry {
+  const { visualGeometry, referenceGeometry } = createBodySurfaceWithReference(config, m, fullSurface);
+  referenceGeometry.dispose();
+  return visualGeometry;
 }

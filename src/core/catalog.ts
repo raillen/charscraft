@@ -509,19 +509,12 @@ export const SHADER_CATALOG: Array<{
   description: string;
   exportCompatible: boolean;
 }> = [
-  { id: 'standard', label: 'Standard PBR', description: 'Iluminação física realista com sombras suaves e reflexo de estúdio.', exportCompatible: true },
-  { id: 'toon', label: 'Toon Shader', description: 'Sombreamento em faixas estilizadas com rim light.', exportCompatible: false },
-  { id: 'cel', label: 'Cel Shading', description: 'Bandas de sombra nítidas, brilho especular recortado e contorno.', exportCompatible: false },
-  { id: 'flat', label: 'Flat Shading', description: 'Normais facetadas destacando cada polígono low poly.', exportCompatible: true },
-  { id: 'unlit', label: 'Unlit', description: 'Cor pura sem sombreamento direcional, ideal para UI e estilização.', exportCompatible: true },
-  { id: 'pixelart', label: 'Pixel Art', description: 'Quantização de cor, dither ordenado e resolução virtual pixelada.', exportCompatible: false },
-  { id: 'retro_ps1', label: 'Retro PS1', description: 'Vertex snapping, affine UV warp e Bayer dithering clássico 32-bit.', exportCompatible: false },
-  { id: 'retro_n64', label: 'Retro N64', description: 'Sombreamento Gouraud suave por vértice e paleta levemente posterizada.', exportCompatible: false },
-  { id: 'hand_painted', label: 'Hand Painted', description: 'Transição quente/fria artística com grão de pincelada e oclusão suave.', exportCompatible: false },
-  { id: 'clay', label: 'Clay Render', description: 'Acabamento escultural fosco monocromático para inspeção de silhueta.', exportCompatible: true },
-  { id: 'matcap', label: 'MatCap', description: 'Captura esférica de material com leitura instantânea de volume.', exportCompatible: false },
-  { id: 'wireframe', label: 'Wireframe', description: 'Visualização técnica da malha triangular sobreposta.', exportCompatible: false },
-  { id: 'outline', label: 'Outline Ink', description: 'Toon estilizado com traço de contorno espesso estilo quadrinhos.', exportCompatible: false },
+  { id: 'hand_painted', label: 'Hand Painted', description: 'Pintura estilizada com transição quente/fria, pinceladas ajustáveis e oclusão suave.', exportCompatible: false },
+  { id: 'standard', label: 'Standard PBR', description: 'Iluminação física realista de estúdio com reflexos suaves e compatível com exportação.', exportCompatible: true },
+  { id: 'cel', label: 'Cel / Toon', description: 'Bandas estilizadas de anime a cartoon suave, brilho recortado, rim light e contorno.', exportCompatible: false },
+  { id: 'flat', label: 'Flat Low Poly', description: 'Normais facetadas destacando cada polígono geométrico com sombras personalizadas.', exportCompatible: true },
+  { id: 'retro_ps1', label: 'Retro PS1', description: 'Vertex snapping, affine UV warp, Gouraud e Bayer dithering clássico 32-bit.', exportCompatible: false },
+  { id: 'pixelart', label: 'Pixel Art', description: 'Blocos de pixel em tela, dithering Bayer ordenado e paleta quantizada.', exportCompatible: false },
 ];
 
 export const HAIR_OPTIONS: CatalogOption<HairStyleId>[] = [
@@ -955,6 +948,12 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     activeShader: 'hand_painted',
     lightIntensity: 1.12,
     shadowSteps: 3,
+    shadowSoftness: 0.14,
+    shadowTint: '#3D4A73',
+    shadowTintStrength: 0.55,
+    rimStrength: 0.48,
+    rimColor: '#DCE8FF',
+    brushStrength: 0.62,
     outlineEnabled: false,
     outlineThickness: 0.012,
     outlineColor: '#1E222B',
@@ -964,7 +963,7 @@ export const DEFAULT_CHARACTER_CONFIG: CharacterConfig = {
     grain: 0.0,
     posterize: 0,
     specularStrength: 0.32,
-    virtualResolution: 256,
+    virtualResolution: 128,
     aoStrength: 0.48,
     ps1VertexSnap: 0.0,
     ps1AffineWarp: 0.0,

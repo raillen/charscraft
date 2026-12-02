@@ -11,7 +11,7 @@ import { shiftHex } from '../colorUtils';
  */
 export function createFaceTexture(config: CharacterConfig): THREE.Texture {
   const { artStyle, body, head, face, eyes, materials, shader } = config;
-  const isRetroShader = shader.activeShader === 'retro_ps1' || shader.activeShader === 'retro_n64';
+  const isRetroShader = shader.activeShader === 'retro_ps1' || shader.activeShader === 'pixelart';
   const pixelMode = artStyle === 'voxel' || materials.textureResolution === 64;
   const size =
     artStyle === 'voxel'

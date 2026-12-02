@@ -61,18 +61,11 @@ function resolveRetroMaterials(
   config: CharacterConfig,
   shader: ShaderId
 ): MaterialSettings | null {
-  if (shader === 'retro_ps1') {
-    return { ...config.materials, textureResolution: 128, textureFilter: 'nearest' };
-  }
-  if (shader === 'retro_n64') {
-    return { ...config.materials, textureResolution: 128, textureFilter: 'linear' };
-  }
-  if (shader === 'pixelart') {
+  if (shader === 'retro_ps1' || shader === 'pixelart') {
     return { ...config.materials, textureResolution: 128, textureFilter: 'nearest' };
   }
   const leavingRetro =
     config.shader.activeShader === 'retro_ps1' ||
-    config.shader.activeShader === 'retro_n64' ||
     config.shader.activeShader === 'pixelart';
   if (leavingRetro) {
     return { ...config.materials, textureResolution: 512, textureFilter: 'linear' };
@@ -83,30 +76,22 @@ function resolveRetroMaterials(
 function resolveShaderParams(config: CharacterConfig, shader: ShaderId): ShaderParams {
   const isRetroPs1 = shader === 'retro_ps1';
   const isPixelArt = shader === 'pixelart';
-  const isComicOutline = shader === 'outline';
   const isCel = shader === 'cel';
   const isCleanNoOutline =
     shader === 'standard' ||
     shader === 'hand_painted' ||
     shader === 'flat' ||
-    shader === 'unlit' ||
-    shader === 'clay' ||
-    shader === 'matcap' ||
     shader === 'retro_ps1' ||
-    shader === 'retro_n64' ||
-    shader === 'pixelart' ||
-    shader === 'wireframe';
+    shader === 'pixelart';
 
   return {
     ...config.shader,
     activeShader: shader,
-    outlineEnabled: isComicOutline || isCel ? true : isCleanNoOutline ? false : config.shader.outlineEnabled,
-    outlineThickness: isComicOutline
-      ? Math.max(0.014, config.shader.outlineThickness)
-      : isCel
-        ? Math.min(0.011, Math.max(0.008, config.shader.outlineThickness))
-        : config.shader.outlineThickness,
-    shadowSteps: isCel ? 3 : isPixelArt ? 4 : shader === 'toon' ? Math.max(3, config.shader.shadowSteps) : config.shader.shadowSteps,
+    outlineEnabled: isCel ? true : isCleanNoOutline ? false : config.shader.outlineEnabled,
+    outlineThickness: isCel
+      ? Math.min(0.012, Math.max(0.008, config.shader.outlineThickness))
+      : config.shader.outlineThickness,
+    shadowSteps: isCel ? 3 : isPixelArt ? 4 : config.shader.shadowSteps,
     ps1VertexSnap: isRetroPs1
       ? Math.max(0.62, config.shader.ps1VertexSnap)
       : config.shader.ps1VertexSnap,
@@ -124,7 +109,7 @@ function resolveShaderParams(config: CharacterConfig, shader: ShaderId): ShaderP
         ? (config.shader.posterize > 1 ? config.shader.posterize : 10)
         : 0,
     virtualResolution: isPixelArt
-      ? Math.min(148, Math.max(96, config.shader.virtualResolution))
+      ? Math.min(184, Math.max(72, config.shader.virtualResolution))
       : config.shader.virtualResolution,
   };
 }

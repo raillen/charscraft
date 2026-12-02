@@ -139,6 +139,12 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uOutlineColor;
   uniform float uLightIntensity;
   uniform float uShadowSteps;
+  uniform float uShadowSoftness;
+  uniform vec3 uShadowTint;
+  uniform float uShadowTintStrength;
+  uniform float uRimStrength;
+  uniform vec3 uCustomRimColor;
+  uniform float uBrushStrength;
   uniform float uSaturation;
   uniform float uContrast;
   uniform float uDithering;
@@ -433,72 +439,51 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
     vec3 linearCol = albedo;
     bool skipToneMap = false;
 
-    if (uMode == 3) {
-      // =========================================================================
-      // MODE 3: UNLIT / COR PURA (100% pure flat albedo, zero shading)
-      // =========================================================================
-      linearCol = albedo;
-      skipToneMap = true;
-    } else if (uMode == 1) {
-      // =========================================================================
-      // MODE 1: TOON ESTILIZADO (Soft-banded warm/cool cartoon look)
-      // =========================================================================
-      float steps = max(2.0, floor(uShadowSteps + 0.5));
-      float scaled = clamp(halfLambert * steps, 0.0, steps - 0.001);
-      float bandIdx = floor(scaled);
-      float bandFrac = fract(scaled);
-      float band = (bandIdx + smoothstep(0.68, 1.0, bandFrac)) / (steps - 1.0);
+    // Shared user-customizable shadow tint & rim light color helpers
+    vec3 skinWarmShadow = mix(vec3(0.56, 0.34, 0.36), uShadowTint * 1.15 + vec3(0.18, 0.08, 0.08), uShadowTintStrength * 0.45);
+    vec3 customShadowFactor = mix(vec3(0.42, 0.44, 0.52), clamp(uShadowTint * 1.35 + vec3(0.12), 0.14, 0.92), uShadowTintStrength);
+    vec3 shadowMood = mix(customShadowFactor, skinWarmShadow, uIsSkin);
+    vec3 activeRimColor = mix(uRimColor, uCustomRimColor, 0.78);
 
-      vec3 shadowShift = mix(vec3(0.42, 0.48, 0.68), vec3(0.68, 0.44, 0.42), uIsSkin);
-      vec3 shadowCol = albedo * shadowShift * (0.68 + hemiEnv * 0.46);
-      vec3 litCol = albedo * (uKeyColor * (0.94 + 0.26 * uLightIntensity) + hemiEnv * 0.18);
-
-      vec3 specCol = uIsHair > 0.5
-        ? computeHairSheen(N, H, sampleUv, albedo, uKeyColor, uRoughness, uSpecular, ndlRaw, false)
-        : mix(uKeyColor, albedo * 1.3 + vec3(0.32), uMetalness)
-          * smoothstep(0.50, 0.68, specRaw) * uSpecular * metalBoost * (1.0 - uRoughness * 0.55)
-          * (uIsSkin > 0.5 ? 0.35 : 0.72);
-
-      float rimGate = smoothstep(-0.18, 0.55, ndlRaw + 0.35);
-      vec3 rimCol = uRimColor * smoothstep(0.38, 0.72, fresnel) * rimGate * 0.26;
-
-      linearCol = mix(shadowCol, litCol, clamp(band, 0.0, 1.0)) * ao + specCol + rimCol;
-    } else if (uMode == 2) {
+    if (uMode == 2) {
       // =========================================================================
-      // MODE 2: CEL SHADING ANIME (Razor-sharp fwidth-AA anime shadow bands)
+      // MODE 2: CEL / TOON (Customizable from razor-sharp Anime Cel to Soft Toon)
       // =========================================================================
-      float steps = max(2.0, min(4.0, floor(uShadowSteps + 0.5)));
-      float fw = max(0.004, fwidth(ndlRaw) * 1.4);
+      float steps = max(2.0, min(5.0, floor(uShadowSteps + 0.5)));
+      float softness = clamp(uShadowSoftness, 0.0, 1.0);
+      float fw = max(0.004, fwidth(ndlRaw) * 1.4) + softness * 0.28;
 
-      // Primary sharp anime key cutoff + crisp deep-core shadow band
+      // Primary key cutoff + deep shadow band + optional 3rd/4th highlight band
       float mainCut = smoothstep(0.06 - fw, 0.06 + fw, ndlRaw);
       float deepCut = smoothstep(-0.34 - fw, -0.34 + fw, ndlRaw);
-      float highCut = steps >= 3.0 ? smoothstep(0.56 - fw, 0.56 + fw, ndlRaw) : 0.0;
+      float highCut = steps >= 3.0 ? smoothstep(0.52 - fw, 0.52 + fw, ndlRaw) : 0.0;
+      float midLift = steps >= 4.0 ? smoothstep(0.28 - fw, 0.28 + fw, ndlRaw) : 0.0;
 
-      vec3 deepShadow = albedo * mix(vec3(0.28, 0.30, 0.50), vec3(0.54, 0.32, 0.35), uIsSkin);
-      vec3 midShadow = albedo * mix(vec3(0.50, 0.50, 0.68), vec3(0.76, 0.50, 0.48), uIsSkin);
-      vec3 baseLit = albedo * (uKeyColor * (0.98 + 0.22 * uLightIntensity));
+      vec3 deepShadow = albedo * shadowMood * 0.68;
+      vec3 midShadow = albedo * mix(shadowMood, vec3(0.84, 0.82, 0.88), 0.32) * (0.86 + hemiEnv * 0.24);
+      vec3 baseLit = albedo * (uKeyColor * (0.98 + 0.24 * uLightIntensity) + hemiEnv * (0.06 + softness * 0.14));
       vec3 brightLit = baseLit * 1.16 + vec3(0.02);
 
       vec3 celBase = mix(deepShadow, midShadow, deepCut);
+      celBase = mix(celBase, mix(midShadow, baseLit, 0.55), midLift * 0.45);
       celBase = mix(celBase, baseLit, mainCut);
-      celBase = mix(celBase, brightLit, highCut * 0.7);
+      celBase = mix(celBase, brightLit, highCut * 0.68);
 
-      // Razor-edged graphic specular cutout / anime angel-ring
+      // Graphic anime specular cutout -> soft cartoon sheen as softness rises
       vec3 specCol;
       if (uIsHair > 0.5) {
-        specCol = computeHairSheen(N, H, sampleUv, albedo, uKeyColor, uRoughness, uSpecular, ndlRaw, true);
+        specCol = computeHairSheen(N, H, sampleUv, albedo, uKeyColor, uRoughness, uSpecular, ndlRaw, softness < 0.35);
       } else {
-        float specFw = max(0.006, fwidth(specRaw) * 1.5);
-        float specCut = smoothstep(0.64 - specFw, 0.64 + specFw, specRaw);
+        float specFw = max(0.006, fwidth(specRaw) * 1.5) + softness * 0.22;
+        float specCut = smoothstep(0.62 - specFw, 0.62 + specFw, specRaw);
         float specGain = uSpecular * metalBoost * (1.0 - uRoughness * 0.5) * (uIsSkin > 0.5 ? 0.38 : 0.82);
         specCol = mix(vec3(1.0), albedo * 1.4 + vec3(0.35), uMetalness) * specCut * specGain;
       }
 
-      // Sharp anime silhouette rim strip
-      float rimFw = max(0.01, fwidth(fresnel) * 1.5);
-      float rimStrip = smoothstep(0.54 - rimFw, 0.54 + rimFw, fresnel) * mainCut;
-      vec3 rimCol = mix(uRimColor, vec3(1.0), 0.35) * rimStrip * 0.42;
+      // Silhouette rim strip (crisp in anime mode, softer glow in toon mode)
+      float rimFw = max(0.01, fwidth(fresnel) * 1.5) + softness * 0.24;
+      float rimStrip = smoothstep(0.52 - rimFw, 0.52 + rimFw, fresnel) * mix(mainCut, smoothstep(-0.2, 0.5, ndlRaw + 0.3), softness);
+      vec3 rimCol = activeRimColor * rimStrip * (0.72 * uRimStrength);
 
       linearCol = celBase * mix(1.0, ao, 0.55) + specCol + rimCol;
     } else if (uMode == 4) {
@@ -510,48 +495,39 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       float snapNdl = dot(snapN, L);
       float snapHL = snapNdl * 0.5 + 0.5;
 
-      float steps = max(3.0, min(6.0, floor(uShadowSteps + 0.5)));
+      float steps = max(2.0, min(6.0, floor(uShadowSteps + 0.5)));
       float d = bayer4(pixelBlock) - 0.5;
-      float ditherSpread = max(0.28, uDithering) * 0.46;
+      float ditherSpread = max(0.0, uDithering) * 0.48;
       float q = floor(clamp(snapHL + d * ditherSpread, 0.0, 0.999) * steps) / (steps - 1.0);
 
-      vec3 shadowTint = albedo * mix(vec3(0.28, 0.32, 0.52), vec3(0.56, 0.34, 0.34), uIsSkin);
+      vec3 shadowTint = albedo * shadowMood * 0.85;
       vec3 litCol = albedo * uKeyColor * (1.04 + 0.24 * uLightIntensity);
       vec3 pxBase = mix(shadowTint, litCol, q);
 
       // Blocky pixel highlight & crisp 1-block rim accent
       float snapSpec = pow(max(dot(snapN, H), 0.0), 24.0);
-      float pxSpec = step(0.68, snapSpec) * uSpecular * 0.45;
-      float pxRim = step(0.62, pow(1.0 - max(dot(snapNv, V), 0.0), 2.8)) * step(0.05, snapNdl) * 0.28;
+      float pxSpec = step(0.68, snapSpec) * uSpecular * 0.48;
+      float pxRim = step(0.60, pow(1.0 - max(dot(snapNv, V), 0.0), 2.8)) * step(0.05, snapNdl) * (0.58 * uRimStrength);
 
-      linearCol = pxBase * mix(1.0, ao, 0.5) + uKeyColor * pxSpec + uRimColor * pxRim;
-    } else if (uMode == 6) {
-      // =========================================================================
-      // MODE 6: RETRO N64 (Smooth Gouraud vertex lighting + soft VI blur warmth)
-      // =========================================================================
-      vec3 smoothGouraud = mix(vVertexLight, vec3(0.88, 0.87, 0.84) * uLightIntensity, 0.18);
-      // Warm N64 VI slight contrast lift and atmospheric sky depth
-      float depthFog = clamp((length(vViewPos) - 3.6) * 0.06, 0.0, 0.18);
-      vec3 n64Col = albedo * smoothGouraud * vec3(1.04, 1.01, 0.95) * mix(1.0, ao, 0.42);
-      linearCol = mix(n64Col, uFillSkyColor * 0.72, depthFog);
+      linearCol = pxBase * mix(1.0, ao, 0.5) + uKeyColor * pxSpec + activeRimColor * pxRim;
     } else if (uMode == 7) {
       // =========================================================================
-      // MODE 7: HAND PAINTED (Visible painterly strokes + warm/cool color ramp + SSS)
+      // MODE 7: HAND PAINTED (Directional brushwork + customizable warm/cool ramp)
       // =========================================================================
-      // Anisotropic directional brushstroke noise across world/UV space
       vec2 strokeUv = vec2(vWorldPos.x * 16.0 + vWorldPos.z * 11.0, vWorldPos.y * 28.0);
       float brush1 = fbmBrush(strokeUv);
       float brush2 = fbmBrush(vec2(vUv.x * 18.0 + 4.2, vUv.y * 32.0));
       float painterNoise = ((brush1 * 0.62 + brush2 * 0.38) - 0.5);
-      float strokeStrength = uIsSkin > 0.5 ? 0.12 : (uIsHair > 0.5 ? 0.20 : 0.24);
+      float brushScale = clamp(uBrushStrength, 0.0, 1.0) * 1.45;
+      float strokeStrength = (uIsSkin > 0.5 ? 0.10 : (uIsHair > 0.5 ? 0.18 : 0.22)) * brushScale;
 
-      // Top-down warm-to-cool artistic gradient (classic Arcane / stylized illustration)
       float verticalGrad = smoothstep(0.05, 1.68, vWorldPos.y);
-      float wrapDiff = clamp((ndlRaw + 0.34) / 1.34 + painterNoise * strokeStrength, 0.0, 1.0);
+      float wrapBias = 0.24 + clamp(uShadowSoftness, 0.0, 1.0) * 0.32;
+      float wrapDiff = clamp((ndlRaw + wrapBias) / (1.0 + wrapBias) + painterNoise * strokeStrength, 0.0, 1.0);
       float paintedT = smoothstep(0.08, 0.92, wrapDiff);
 
-      // Painterly chromatic hue shift: rich violet-teal shadows -> sunlit golden highlights
-      vec3 coolShadow = albedo * mix(vec3(0.32, 0.38, 0.62), vec3(0.60, 0.36, 0.38), uIsSkin) * (0.68 + hemiEnv * 0.45);
+      // Painterly chromatic hue shift driven by user's Shadow Tint
+      vec3 coolShadow = albedo * shadowMood * (0.72 + hemiEnv * 0.42);
       vec3 midTone = albedo * mix(vec3(0.88, 0.88, 0.94), vec3(1.03, 0.97, 0.94), verticalGrad);
       vec3 warmLight = albedo * (uKeyColor * vec3(1.08, 1.01, 0.90)) * (0.98 + 0.28 * uLightIntensity);
 
@@ -560,8 +536,8 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       vec3 sssTint = mix(vec3(0.30, 0.14, 0.08), vec3(0.55, 0.18, 0.10), uIsSkin);
       vec3 sssCol = albedo * sssTint * sssBand * 0.85;
 
-      // Subtle dry-brush value modulation baked into albedo
-      float pigmentVar = 1.0 + painterNoise * (uIsSkin > 0.5 ? 0.07 : 0.14);
+      // Dry-brush pigment variation scaled by brush strength
+      float pigmentVar = 1.0 + painterNoise * (uIsSkin > 0.5 ? 0.06 : 0.13) * brushScale;
       vec3 paintedBody = mix(coolShadow, midTone, smoothstep(0.0, 0.55, paintedT));
       paintedBody = mix(paintedBody, warmLight, smoothstep(0.42, 1.0, paintedT)) * pigmentVar;
 
@@ -570,88 +546,26 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
         : uKeyColor * pow(max(dot(N, H), 0.0), mix(28.0, 10.0, uRoughness))
           * uSpecular * metalBoost * (uIsSkin > 0.5 ? 0.26 : 0.52);
 
-      vec3 rimCol = mix(uRimColor, vec3(1.0, 0.94, 0.82), 0.35) * fresnel * (0.16 + 0.18 * halfLambert);
+      vec3 rimCol = activeRimColor * fresnel * (0.28 + 0.34 * halfLambert) * uRimStrength;
       linearCol = paintedBody * ao + sssCol + specTerm + rimCol;
-    } else if (uMode == 8) {
-      // =========================================================================
-      // MODE 8: CLAY / ESCULTURA (Monochrome warm alabaster sculptor clay + cavity)
-      // =========================================================================
-      // Pure warm studio clay overriding all surface colors so form/anatomy shine
-      vec3 clayWarm = vec3(0.70, 0.63, 0.56);
-      vec3 clayShadow = vec3(0.28, 0.25, 0.24);
-      float wrap = clamp((ndlRaw + 0.28) / 1.28, 0.0, 1.0);
-      // Screen-space normal curvature highlights crevices & sharp folds like real clay
-      float curv = clamp(length(fwidth(N)) * 2.2, 0.0, 0.42);
-      float clayAo = clamp(ao * (1.0 - curv * 0.45), 0.42, 1.0);
-      vec3 studioLit = mix(clayShadow, clayWarm, wrap) * (uKeyColor * 0.86 * uLightIntensity + hemiEnv * 0.36);
-      float matteSheen = pow(max(dot(N, H), 0.0), 16.0) * 0.11;
-      float edgeRim = fresnel * 0.22;
-      linearCol = studioLit * clayAo + vec3(matteSheen + edgeRim * 0.95);
-    } else if (uMode == 9) {
-      // =========================================================================
-      // MODE 9: MATCAP ESCULTURA (Pure spherical view-space MatCap reflection)
-      // =========================================================================
-      vec2 mUv = clamp(Nv.xy * 0.49 + 0.5, vec2(0.01), vec2(0.99));
-      vec3 mc = texture2D(uMatCap, mUv).rgb;
-      // Subtle 18% tint from character albedo keeps identity while showcasing true MatCap luster
-      vec3 subtleTint = mix(vec3(1.0), normalize(albedo + vec3(0.32)) * 1.48, 0.18);
-      linearCol = mc * subtleTint * (0.76 + 0.26 * uLightIntensity) * mix(1.0, ao, 0.55);
-    } else if (uMode == 10) {
-      // =========================================================================
-      // MODE 10: QUADRINHOS / INK (High-contrast comic shading + angled crosshatching)
-      // =========================================================================
-      float fw = max(0.005, fwidth(ndlRaw) * 1.4);
-      float litBand = smoothstep(0.14 - fw, 0.14 + fw, ndlRaw);
-      float midBand = smoothstep(-0.22 - fw, -0.22 + fw, ndlRaw);
-
-      // Angled comic pen crosshatching in screen space
-      vec2 sc = gl_FragCoord.xy;
-      float diag1 = sin((sc.x + sc.y) * 1.08);
-      float diag2 = sin((sc.x - sc.y) * 1.08);
-      float hatch1 = smoothstep(0.38, 0.62, diag1);
-      float hatch2 = smoothstep(0.46, 0.68, diag2);
-
-      // Halftone dot screen right along the mid-shadow transition
-      vec2 cell = fract(sc / 5.5) - 0.5;
-      float dotMask = step(0.30, length(cell));
-
-      vec3 paperLit = albedo * (uKeyColor * (1.04 + 0.22 * uLightIntensity));
-      vec3 midToneCol = albedo * mix(vec3(0.62, 0.62, 0.72), vec3(0.80, 0.58, 0.54), uIsSkin);
-      vec3 inkShadow = mix(albedo * 0.26, uOutlineColor, 0.52);
-
-      // Apply single-hatch to mid shadow, cross-hatch to deep shadow
-      vec3 hatchedMid = mix(inkShadow, midToneCol, mix(0.35, 1.0, hatch1 * dotMask));
-      vec3 hatchedDeep = mix(uOutlineColor, inkShadow, hatch1 * hatch2 * 0.65);
-
-      vec3 comicCol = mix(hatchedDeep, hatchedMid, midBand);
-      comicCol = mix(comicCol, paperLit, litBand);
-
-      // Sharp comic white highlight flash
-      float specCut = smoothstep(0.68, 0.74, specRaw) * uSpecular * (uIsSkin > 0.5 ? 0.35 : 0.85);
-      linearCol = comicCol * mix(1.0, ao, 0.45) + vec3(specCut);
     } else if (uMode == 11) {
       // =========================================================================
-      // MODE 11: LOW POLY FACETADO (True crisp geometric triangle faces)
+      // MODE 11: FLAT LOW POLY (Crisp geometric triangle faces + custom shadows)
       // =========================================================================
       vec3 faceN = normalize(cross(dFdx(vWorldPos), dFdy(vWorldPos)));
       float fNdl = dot(faceN, L);
-      float fWrap = clamp((fNdl + 0.16) / 1.16, 0.0, 1.0);
+      float fWrapBias = 0.08 + clamp(uShadowSoftness, 0.0, 1.0) * 0.36;
+      float fWrap = clamp((fNdl + fWrapBias) / (1.0 + fWrapBias), 0.0, 1.0);
       float fHemi = faceN.y * 0.5 + 0.5;
       vec3 fEnv = mix(uFillGroundColor, uFillSkyColor, fHemi);
 
-      vec3 facetShadow = albedo * (0.34 + fEnv * 0.44);
+      vec3 facetShadow = albedo * shadowMood * (0.68 + fEnv * 0.42);
       vec3 facetLit = albedo * (uKeyColor * (0.94 + 0.28 * uLightIntensity) + fEnv * 0.14);
       float facetSpec = pow(max(dot(faceN, H), 0.0), mix(34.0, 12.0, uRoughness))
-        * uSpecular * metalBoost * (1.0 - uRoughness * 0.55) * 0.48;
+        * uSpecular * metalBoost * (1.0 - uRoughness * 0.55) * 0.52;
+      vec3 facetRim = activeRimColor * smoothstep(0.42, 0.85, fresnel) * (0.45 * uRimStrength);
 
-      linearCol = mix(facetShadow, facetLit, fWrap) * ao + uKeyColor * facetSpec;
-    } else if (uMode == 12) {
-      // =========================================================================
-      // MODE 12: MALHA / WIREFRAME CORE (Opaque matte studio core behind edges)
-      // =========================================================================
-      vec3 coreBase = mix(vec3(0.84, 0.87, 0.90), albedo, 0.16);
-      float wrap = clamp((ndlRaw + 0.35) / 1.35, 0.0, 1.0);
-      linearCol = coreBase * (0.48 + wrap * 0.52) * mix(1.0, ao, 0.45);
+      linearCol = mix(facetShadow, facetLit, fWrap) * ao + uKeyColor * facetSpec + facetRim;
     }
 
     // Tone map linear -> sRGB (Unlit uses direct sRGB albedo for true color accuracy)
@@ -665,11 +579,6 @@ export const CUSTOM_FRAGMENT_SHADER = /* glsl */ `
       // Pixel Art crisp palette posterization aligned to pixel blocks
       float levels = uPosterize >= 2.0 ? clamp(uPosterize, 3.0, 16.0) : 10.0;
       srgbCol = floor(clamp(srgbCol, 0.0, 1.0) * levels + 0.5) / levels;
-    } else if (uMode == 6) {
-      // N64 gentle 16-bit precision quantization
-      float levels = 24.0;
-      float d = (bayer4(gl_FragCoord.xy) - 0.5) * 0.03;
-      srgbCol = floor(clamp(srgbCol + d, 0.0, 1.0) * levels + 0.5) / levels;
     } else if (uPosterize >= 2.0) {
       float d = (bayer4(gl_FragCoord.xy) - 0.5) * uDithering * 0.1;
       srgbCol = floor(clamp(srgbCol + d, 0.0, 1.0) * uPosterize + 0.5) / uPosterize;

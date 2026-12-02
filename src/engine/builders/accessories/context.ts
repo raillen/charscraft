@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BodyMetrics } from '../../anatomy/bodyMetrics';
 import { FaceLandmarks } from '../../anatomy/landmarks';
+import { AnatomicalReferenceSurface } from '../../anatomy/referenceSurface';
 import { HumanoidRig } from '../../rigSystem';
 import { MaterialSpec } from '../../shaderSystem';
 import { ArtStyleId, CharacterConfig } from '../../../types/character';
@@ -17,6 +18,7 @@ export interface AccessoryBuildContext {
   rig: HumanoidRig;
   metrics: BodyMetrics;
   landmarks: FaceLandmarks;
+  referenceSurface: AnatomicalReferenceSurface;
   style: ArtStyleId;
   poly: number;
   radius: number;

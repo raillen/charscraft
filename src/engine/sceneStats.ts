@@ -13,7 +13,13 @@ export function computeMeshStats(root: THREE.Object3D, outlineEnabled: boolean):
   const materialIds = new Set<string>();
 
   root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || object.userData.isOutline) return;
+    if (
+      !(object instanceof THREE.Mesh) ||
+      object.userData.isOutline ||
+      object.userData.isDiagnosticOverlay
+    ) {
+      return;
+    }
 
     meshes++;
     const geometry = object.geometry;

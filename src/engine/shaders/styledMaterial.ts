@@ -22,8 +22,8 @@ export function createStyledMaterial(
   const active = shader.activeShader;
 
   // Optical glass / sunglasses visor handling:
-  // Clay, MatCap, Wireframe, and Retro PS1 override glass into their active style pipeline so sculpture, topology, and PS1 RGB555 rasterization stay uniform.
-  if (spec.isGlass && active !== 'clay' && active !== 'matcap' && active !== 'wireframe' && active !== 'retro_ps1') {
+  // Retro PS1 overrides glass into its RGB555 rasterization pipeline so the retro aesthetic stays uniform.
+  if (spec.isGlass && active !== 'retro_ps1') {
     const glassMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(spec.color),
       roughness: 0.12,
@@ -46,6 +46,7 @@ export function createStyledMaterial(
       bumpScale: spec.bumpScale ?? 0.015,
       roughness: spec.roughness ?? 0.64,
       metalness: spec.metalness ?? 0.05,
+      envMapIntensity: (0.55 + shader.specularStrength * 0.9) * THREE.MathUtils.clamp(shader.lightIntensity / 1.12, 0.45, 1.8),
       flatShading: Boolean(spec.flatShading),
       transparent: Boolean(spec.transparent),
       opacity: spec.opacity ?? 1.0,
@@ -60,7 +61,7 @@ export function createStyledMaterial(
       const hairUniforms = {
         uHairLightDir: { value: lightState.keyDir.clone() },
         uHairKeyColor: { value: lightState.keyColor.clone() },
-        uHairSpecGain: { value: shader.specularStrength },
+        uHairSpecGain: { value: shader.specularStrength * THREE.MathUtils.clamp(shader.lightIntensity / 1.12, 0.5, 1.8) },
       };
       mat.userData.pbrHairUniforms = hairUniforms;
       mat.customProgramCacheKey = () => 'pbr-hair-angel-ring-v2';
@@ -131,6 +132,12 @@ export function createStyledMaterial(
     uOutlineColor: { value: new THREE.Color(shader.outlineColor) },
     uLightIntensity: { value: shader.lightIntensity },
     uShadowSteps: { value: shader.shadowSteps },
+    uShadowSoftness: { value: shader.shadowSoftness },
+    uShadowTint: { value: new THREE.Color(shader.shadowTint) },
+    uShadowTintStrength: { value: shader.shadowTintStrength },
+    uRimStrength: { value: shader.rimStrength },
+    uCustomRimColor: { value: new THREE.Color(shader.rimColor) },
+    uBrushStrength: { value: shader.brushStrength },
     uSaturation: { value: shader.saturation },
     uContrast: { value: shader.contrast },
     uDithering: { value: shader.dithering },
@@ -154,7 +161,7 @@ export function createStyledMaterial(
     uFogFar: { value: lightState.fogFar },
   };
 
-  const needsWireOffset = active === 'wireframe' || wireframeGlobal;
+  const needsWireOffset = wireframeGlobal;
   const mat = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: CUSTOM_VERTEX_SHADER,
@@ -167,7 +174,6 @@ export function createStyledMaterial(
     polygonOffsetUnits: needsWireOffset ? 2 : 0,
     // PropCraft PS1 outputs final RGB555 sRGB directly without Three.js ACES tone mapping
     toneMapped: !isRetroPs1,
-    // Wireframe mode uses opaque matte core + separate wireframe overlay for crisp hidden-line readability
     wireframe: false,
   });
 

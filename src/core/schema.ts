@@ -16,6 +16,7 @@ import {
   MAX_DECALS_PER_GARMENT,
 } from './catalog';
 import { enforceCompatibility } from './prng';
+import { migrateLegacyShaderId } from './shaderPresets';
 import { FabricBlendMode, FabricDecal } from '../types/character';
 import { isValidDecalSource } from './decalValidation';
 
@@ -248,6 +249,16 @@ export function mergeCharacterConfig(value: unknown): CharacterConfig {
 
   if (isLegacyRetro(partial.artStyle) && !isPlainObject(partial.shader)) {
     merged.shader = { ...merged.shader, activeShader: 'retro_ps1' };
+  } else {
+    const rawShader = isPlainObject(partial.shader) ? partial.shader.activeShader : merged.shader.activeShader;
+    const migrated = migrateLegacyShaderId(rawShader);
+    if (migrated.shaderId !== merged.shader.activeShader || migrated.patch) {
+      merged.shader = {
+        ...merged.shader,
+        ...(migrated.patch ?? {}),
+        activeShader: migrated.shaderId,
+      };
+    }
   }
 
   return enforceCompatibility(merged);

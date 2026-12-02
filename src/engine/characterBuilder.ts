@@ -4,6 +4,10 @@ import { CharacterConfig } from '../types/character';
 import { BodyMetrics, computeBodyMetrics } from './anatomy/bodyMetrics';
 import { FaceLandmarks, computeFaceLandmarks } from './anatomy/landmarks';
 import {
+  AnatomicalReferenceSurface,
+  buildAnatomicalReferenceSurface,
+} from './anatomy/referenceSurface';
+import {
   HumanoidRig,
   captureRigPose,
   createHumanoidRig,
@@ -51,11 +55,10 @@ function addOutlineCloneIfNeeded(
   thicknessScale = 1.0,
   wireframeGlobal = false
 ): void {
-  const wantWireframeOverlay =
-    wireframeGlobal || config.shader.activeShader === 'wireframe';
+  const wantWireframeOverlay = wireframeGlobal;
 
   if (wantWireframeOverlay) {
-    const wireColor = config.shader.activeShader === 'wireframe' ? '#0F766E' : '#1E293B';
+    const wireColor = '#1E293B';
     const wireMat = createWireframeOverlayMaterial(wireColor);
     const meshes: THREE.Mesh[] = [];
     const parents = new Map<THREE.Mesh, THREE.Object3D>();
@@ -93,11 +96,9 @@ function addOutlineCloneIfNeeded(
         mesh.add(overlay);
       }
     }
-    if (config.shader.activeShader === 'wireframe') return;
   }
 
-  const wantOutline =
-    config.shader.outlineEnabled || config.shader.activeShader === 'outline';
+  const wantOutline = config.shader.outlineEnabled;
   if (!wantOutline) return;
 
   const outlineMat = createOutlineMaterial(
@@ -152,6 +153,7 @@ export class ModularCharacterAssembly {
   public readonly rig: HumanoidRig;
   public metrics: BodyMetrics;
   public faceLandmarks: FaceLandmarks;
+  public referenceSurface: AnatomicalReferenceSurface;
   private slotGroups: Map<ModuleSlot, THREE.Group[]> = new Map();
   private lastSignature: Record<string, string> = {};
   private lastWireframe = false;
@@ -166,6 +168,11 @@ export class ModularCharacterAssembly {
     this.lightState = lightState;
     this.metrics = computeBodyMetrics(initialConfig);
     this.faceLandmarks = computeFaceLandmarks(initialConfig, this.metrics.headRadius);
+    this.referenceSurface = buildAnatomicalReferenceSurface(
+      initialConfig,
+      this.metrics,
+      this.faceLandmarks
+    );
     this.lastWireframe = wireframe;
     resetRigToRestPose(this.rig, this.metrics);
     this.rebuildAll(initialConfig, wireframe);
@@ -187,8 +194,25 @@ export class ModularCharacterAssembly {
   }
 
   private registerSlotGroup(slot: ModuleSlot, parent: THREE.Object3D, group: THREE.Group): void {
-    parent.add(group);
     const list = this.slotGroups.get(slot) ?? [];
+    const groupIndex = list.length;
+    group.userData.moduleSlot = slot;
+    const basePart =
+      typeof group.userData.accessoryPart === 'string'
+        ? `accessory:${group.userData.accessoryPart}`
+        : group.name || `${slot}_${groupIndex}`;
+    let meshIndex = 0;
+    group.traverse((object) => {
+      if (!object.userData.moduleSlot) {
+        object.userData.moduleSlot = slot;
+      }
+      if (object instanceof THREE.Mesh && !object.userData.participantId) {
+        const meshTag = object.name || `mesh_${meshIndex}`;
+        object.userData.participantId = `${slot}:${basePart}:${meshTag}:${meshIndex}`;
+        meshIndex++;
+      }
+    });
+    parent.add(group);
     list.push(group);
     this.slotGroups.set(slot, list);
   }
@@ -206,7 +230,8 @@ export class ModularCharacterAssembly {
     } : config;
     const bodyKey = `${styleKey}|${baseMesh}|${JSON.stringify(config.body)}|${config.footwear.style}|${config.footwear.soleHeight}|${config.materials.skinRoughness}|${config.bottom.style}|${config.bottom.length}|${config.top.style}|${config.top.sleeveLength}|${config.accessories.hands}`;
     const headKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.face)}|${JSON.stringify(config.eyes)}|${config.accessories.facewear}`;
-    const hairKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.hair)}|${config.eyes.eyeHeight}|${config.accessories.headwear}|${config.seed}`;
+    // Fix A10: hair clearance depends on config.top.fit and config.accessories.back as well as headwear
+    const hairKey = `${bodyKey}|${JSON.stringify(config.head)}|${JSON.stringify(config.hair)}|${config.eyes.eyeHeight}|${config.accessories.headwear}|${config.accessories.back}|${config.top.fit}|${config.seed}`;
     const topKey = `${bodyKey}|${JSON.stringify(config.top)}|${config.bottom.style}`;
     const bottomKey = `${bodyKey}|${JSON.stringify(config.bottom)}|${config.top.style}|${config.top.fit}`;
     const footKey = `${bodyKey}|${JSON.stringify(config.footwear)}`;
@@ -245,6 +270,16 @@ export class ModularCharacterAssembly {
       if (needBody) {
         this.buildBody(config, wireframe);
         anyRebuilt = true;
+      } else if (needHead) {
+        const previousGeo = this.referenceSurface.bodyGeometry.clone();
+        this.referenceSurface.dispose();
+        this.referenceSurface = buildAnatomicalReferenceSurface(
+          config,
+          this.metrics,
+          this.faceLandmarks,
+          previousGeo
+        );
+        previousGeo.dispose();
       }
       if (needHead) {
         this.buildHead(headConfig, wireframe);
@@ -329,6 +364,7 @@ export class ModularCharacterAssembly {
       rig: this.rig,
       metrics,
       landmarks: this.faceLandmarks,
+      referenceSurface: this.referenceSurface,
       style: config.artStyle,
       poly: config.materials.polyDensity,
       radius: metrics.headRadius,
@@ -364,6 +400,17 @@ export class ModularCharacterAssembly {
       rig: this.rig,
       metrics: this.metrics,
       landmarks: this.faceLandmarks,
+      referenceSurface: this.referenceSurface,
+      setReferenceBodyGeometry: (geometry) => {
+        this.referenceSurface.dispose();
+        this.referenceSurface = buildAnatomicalReferenceSurface(
+          config,
+          this.metrics,
+          this.faceLandmarks,
+          geometry
+        );
+        geometry.dispose();
+      },
       makeMat: (spec, materialConfig, materialWireframe) =>
         this.makeMat(spec, materialConfig, materialWireframe),
       addOutline: (group, outlineConfig, scale) =>
@@ -381,6 +428,7 @@ export class ModularCharacterAssembly {
       }
     }
     this.slotGroups.clear();
+    this.referenceSurface.dispose();
     this.rig.skeletonHelper.dispose();
   }
 }

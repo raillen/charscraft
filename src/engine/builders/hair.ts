@@ -28,7 +28,6 @@ export function buildHair(ctx: ModuleBuildContext): void {
     });
 
     if (!hairGroup) return;
-    ctx.addOutline(hairGroup, config, 0.78);
     if (config.artStyle !== 'voxel') {
       applyHairClearance(hairGroup, {
         metrics: ctx.metrics,
@@ -43,6 +42,7 @@ export function buildHair(ctx: ModuleBuildContext): void {
         faceWidth: surfaceParams.head.faceWidth * (config.body.gender === 'feminine' ? 0.96 : 1.0),
       });
     }
+    ctx.addOutline(hairGroup, config, 0.78);
     const dynamicMeshes: THREE.Mesh[] = [];
     hairGroup.traverse((object) => {
       if (object instanceof THREE.Mesh && object.userData.secondaryFlex) dynamicMeshes.push(object);

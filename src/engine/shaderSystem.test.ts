@@ -8,14 +8,9 @@ import { ShaderId } from '../types/character';
 test('createStyledMaterial isolates uVertexSnap, uAffineWarp, and uJitter strictly to retro_ps1', () => {
   const nonPs1Shaders: ShaderId[] = [
     'hand_painted',
-    'toon',
     'cel',
-    'unlit',
+    'flat',
     'pixelart',
-    'retro_n64',
-    'clay',
-    'matcap',
-    'outline',
   ];
 
   for (const activeShader of nonPs1Shaders) {
@@ -115,4 +110,85 @@ test('PropCraft PS1 RGB555 quantization and nocash PSX-SPX 4x4 dither matrix mat
   assert.equal(quantizeChannelRgb555(125, 0, 0), Math.round((15 / 31) * 255));
   assert.equal(quantizeChannelRgb555(125, 2, 1), Math.round((16 / 31) * 255));
 });
+
+test('custom shader parameters initialize and live-sync via updateShaderUniformsOnTree', () => {
+  const initialParams = {
+    ...DEFAULT_CHARACTER_CONFIG.shader,
+    activeShader: 'cel' as const,
+    shadowSoftness: 0.12,
+    shadowTint: '#2b1d52',
+    shadowTintStrength: 0.72,
+    rimStrength: 0.65,
+    rimColor: '#ffe0a3',
+    brushStrength: 0.45,
+  };
+
+  const mat = createStyledMaterial(
+    { color: '#ef4444', roughness: 0.6, metalness: 0.05 },
+    initialParams,
+    false
+  ) as THREE.ShaderMaterial;
+
+  assert.equal(mat.uniforms.uShadowSoftness.value, 0.12);
+  assert.equal(mat.uniforms.uShadowTintStrength.value, 0.72);
+  assert.equal(mat.uniforms.uRimStrength.value, 0.65);
+  assert.equal(mat.uniforms.uBrushStrength.value, 0.45);
+  assert.equal((mat.uniforms.uShadowTint.value as THREE.Color).getHexString(), '2b1d52');
+  assert.equal((mat.uniforms.uCustomRimColor.value as THREE.Color).getHexString(), 'ffe0a3');
+
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+
+  updateShaderUniformsOnTree(
+    root,
+    {
+      ...initialParams,
+      shadowSoftness: 0.85,
+      shadowTint: '#114466',
+      shadowTintStrength: 0.35,
+      rimStrength: 0.9,
+      rimColor: '#a8f0ff',
+      brushStrength: 0.88,
+    },
+    0.5
+  );
+
+  assert.equal(mat.uniforms.uShadowSoftness.value, 0.85);
+  assert.equal(mat.uniforms.uShadowTintStrength.value, 0.35);
+  assert.equal(mat.uniforms.uRimStrength.value, 0.9);
+  assert.equal(mat.uniforms.uBrushStrength.value, 0.88);
+  assert.equal((mat.uniforms.uShadowTint.value as THREE.Color).getHexString(), '114466');
+  assert.equal((mat.uniforms.uCustomRimColor.value as THREE.Color).getHexString(), 'a8f0ff');
+  mat.dispose();
+});
+
+test('standard PBR material live-syncs envMapIntensity when specularStrength or lightIntensity changes', () => {
+  const pbrParams = {
+    ...DEFAULT_CHARACTER_CONFIG.shader,
+    activeShader: 'standard' as const,
+    lightIntensity: 1.0,
+    specularStrength: 0.2,
+  };
+  const mat = createStyledMaterial(
+    { color: '#64748b', roughness: 0.5, metalness: 0.1 },
+    pbrParams,
+    false
+  ) as THREE.MeshStandardMaterial;
+
+  assert.ok(mat instanceof THREE.MeshStandardMaterial);
+  const initialEnv = mat.envMapIntensity;
+
+  const root = new THREE.Group();
+  root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat));
+
+  updateShaderUniformsOnTree(
+    root,
+    { ...pbrParams, lightIntensity: 1.6, specularStrength: 0.9 },
+    0
+  );
+
+  assert.ok(mat.envMapIntensity > initialEnv, 'expected PBR envMapIntensity to increase with specular & light intensity');
+  mat.dispose();
+});
+
 

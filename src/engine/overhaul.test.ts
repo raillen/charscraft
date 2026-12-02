@@ -188,8 +188,8 @@ test('garment layer stack is strictly monotonic and one-piece dresses unify top 
   assert.ok(resolveOutermostTorsoLayerOffset(fatCfg, 'chest') >= GARMENT_LAYER_OFFSETS.top);
 });
 
-test('all 13 rebuilt shaders produce valid materials without throwing', () => {
-  assert.equal(SHADER_CATALOG.length, 13, 'expected all 13 shaders in SHADER_CATALOG');
+test('all 6 curated shaders produce valid materials without throwing', () => {
+  assert.equal(SHADER_CATALOG.length, 6, 'expected all 6 curated shaders in SHADER_CATALOG');
 
   for (const entry of SHADER_CATALOG) {
     const cfg = makeConfig((c) => {
@@ -202,7 +202,7 @@ test('all 13 rebuilt shaders produce valid materials without throwing', () => {
         metalness: 0.1,
       },
       cfg.shader,
-      entry.id === 'wireframe'
+      false
     );
     assert.ok(mat, `shader ${entry.id} must produce a material`);
     mat.dispose();

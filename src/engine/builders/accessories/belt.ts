@@ -4,7 +4,7 @@ import { getRadialSegments, createBeveledBox, createHairLockGeometry } from '../
 import { BONE_INDEX } from '../../anatomy/skinWeights';
 import { applyTorsoSkinning, skinRigidGroup } from '../../riggedGeometry';
 import { createTorsoRadialProfile, sampleTorsoSurfaceZ } from '../../garments/bodyFit';
-import { resolveOutermostTorsoLayerOffset } from '../../garments/layers';
+import { resolveAccessorySockets } from '../../accessories/sockets';
 import { shiftHex } from '../../colorUtils';
 
 /**
@@ -14,6 +14,7 @@ import { shiftHex } from '../../colorUtils';
  */
 function createConformedBeltGeometry(
   profile: ReturnType<typeof createTorsoRadialProfile>,
+  referenceRadiusAtAngle: (theta: number) => number,
   hipY: number,
   beltBottomLocalY: number,
   beltHeight: number,
@@ -35,7 +36,9 @@ function createConformedBeltGeometry(
     for (let c = 0; c <= cols; c++) {
       const u = c / cols;
       const theta = u * Math.PI * 2;
-      const surfaceR = profile.radiusAt(worldY, theta) + layerClearance + bulge;
+      const clampedY = THREE.MathUtils.clamp(worldY, profile.yMin, profile.yMax);
+      const baseR = Math.max(profile.radiusAt(clampedY, theta), referenceRadiusAtAngle(theta));
+      const surfaceR = baseR + layerClearance + bulge;
       positions.push(Math.sin(theta) * surfaceR, localY, Math.cos(theta) * surfaceR);
       uvs.push(u, v);
     }
@@ -70,12 +73,14 @@ export function buildBelt(ctx: AccessoryBuildContext): void {
 
   if (acc.belt === 'none') return;
 
+  const beltSockets = resolveAccessorySockets(config, ctx.referenceSurface).belt;
   const beltGrp = new THREE.Group();
   beltGrp.name = 'Belt';
   beltGrp.userData.accessoryPart = 'belt';
+  beltGrp.userData.socketId = beltSockets.waistFront.id;
 
-  const profile = createTorsoRadialProfile(config, m);
-  const waistLayer = resolveOutermostTorsoLayerOffset(config, 'waist') + 0.011;
+  const profile = ctx.referenceSurface.torsoProfile;
+  const waistLayer = beltSockets.layerClearance;
   const segs = getRadialSegments(style, poly, 22);
   const wScale = m.widthScale;
   const hScale = m.heightScale;
@@ -108,11 +113,12 @@ export function buildBelt(ctx: AccessoryBuildContext): void {
 
   const beltH = (acc.belt === 'sash' ? 0.105 : 0.078) * hScale;
   const beltY = m.torsoHeight * 0.14;
-  const midY = beltY + beltH * 0.5;
+  const midY = beltSockets.waistYLocal;
   const beltThickness = (acc.belt === 'sash' ? 0.013 : 0.010) * wScale;
 
   const beltGeo = createConformedBeltGeometry(
     profile,
+    beltSockets.radiusAtAngle,
     m.hipY,
     beltY,
     beltH,
@@ -124,7 +130,10 @@ export function buildBelt(ctx: AccessoryBuildContext): void {
   belt.castShadow = true;
   beltGrp.add(belt);
 
-  const frontZ = sampleTorsoSurfaceZ(profile, m.hipY + midY, 0, waistLayer + beltThickness + 0.002, 'front');
+  const frontZ = Math.max(
+    beltSockets.waistFront.position.z + beltThickness + 0.002,
+    sampleTorsoSurfaceZ(profile, m.hipY + midY, 0, waistLayer + beltThickness + 0.002, 'front')
+  );
 
   if (acc.belt === 'sash') {
     const knot = new THREE.Mesh(

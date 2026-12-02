@@ -41,6 +41,12 @@ import { ExportSection } from './sections/ExportSection';
 
 export type InspectorTabId = 'body' | 'face' | 'hair' | 'outfit' | 'studio';
 
+export interface InspectorFocusRequest {
+  tab: InspectorTabId;
+  card?: AccordionId;
+  nonce: number;
+}
+
 interface TabDef {
   id: InspectorTabId;
   label: string;
@@ -97,6 +103,7 @@ export interface InspectorPanelProps {
   onChangeShader: (shader: ShaderId) => void;
   onOpenExportModal: () => void;
   onQuickExportFormat: (format: QuickExportFormat) => void;
+  focusSectionRequest?: InspectorFocusRequest | null;
 }
 
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({
@@ -118,6 +125,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onChangeShader,
   onOpenExportModal,
   onQuickExportFormat,
+  focusSectionRequest,
 }) => {
   const [activeTab, setActiveTab] = useState<InspectorTabId>('body');
   const [openCards, setOpenCards] = useState<Record<AccordionId, boolean>>(INITIAL_OPEN_CARDS);
@@ -126,6 +134,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   useEffect(() => {
     setSeedDraft(config.seed);
   }, [config.seed]);
+
+  useEffect(() => {
+    if (!focusSectionRequest) return;
+    setActiveTab(focusSectionRequest.tab);
+    if (focusSectionRequest.card) {
+      setOpenCards((prev) => ({ ...prev, [focusSectionRequest.card!]: true }));
+    }
+  }, [focusSectionRequest]);
 
   const { patch, patchJoint, patchExpression } = useSectionPatches(onUpdateConfig);
   const onePieceKind: 'dress' | 'overall' | null = isOnePieceDress(config)

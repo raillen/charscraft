@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { shiftHex } from '../../colorUtils';
 import { areEarringsVisible } from '../../accessories/placement';
-import { resolveEarLobePoint, resolveEarPlacement, createLoftGeometry, createHairLockGeometry } from '../../geometryHelpers';
+import { resolveAccessorySockets } from '../../accessories/sockets';
+import { createLoftGeometry, createHairLockGeometry } from '../../geometryHelpers';
 
 export function buildEarrings(ctx: AccessoryBuildContext): void {
   const { config, wireframe } = ctx;
@@ -10,7 +11,6 @@ export function buildEarrings(ctx: AccessoryBuildContext): void {
   const poly = ctx.poly;
   const acc = config.accessories;
   const r = ctx.radius;
-  const lm = ctx.landmarks;
 
   if (acc.earrings === 'none' || !areEarringsVisible(acc.headwear)) return;
 
@@ -49,35 +49,19 @@ export function buildEarrings(ctx: AccessoryBuildContext): void {
     wireframe
   );
 
-  const earPairs: Array<[-1 | 1, typeof lm.rightEar]> = [
-    [-1, lm.rightEar],
-    [1, lm.leftEar],
-  ];
-  // Tight flush earlobe anchor (no artificial hair drift) so earrings genuinely pierce the lobe
+  const earringSockets = resolveAccessorySockets(config, ctx.referenceSurface).earrings;
   const earSize = config.head.earSize;
-  const earOutOffset = r * (style === 'voxel' ? 0.075 * earSize : 0.015 * earSize);
+  const earPairs: Array<[-1 | 1, typeof earringSockets.lobeRight]> = [
+    [-1, earringSockets.lobeRight],
+    [1, earringSockets.lobeLeft],
+  ];
 
-  for (const [side, earAnchor] of earPairs) {
-    const placement = resolveEarPlacement({
-      anchor: earAnchor,
-      radius: r,
-      side,
-      earForward: config.head.earForward,
-      earTilt: config.head.earTilt,
-      style,
-    });
-    const lobePos = resolveEarLobePoint({
-      placement,
-      earStyle: config.head.earStyle,
-      earSize,
-      radius: r,
-      side,
-      style,
-      outward: earOutOffset,
-    });
+  for (const [side, lobeSocket] of earPairs) {
+    const lobePos = lobeSocket.position.clone();
 
     const sideGrp = new THREE.Group();
     sideGrp.position.copy(lobePos);
+    sideGrp.userData.socketId = lobeSocket.id;
 
     // Subtle piercing post entering slightly inward into the earlobe so nothing looks detached
     const post = new THREE.Mesh(

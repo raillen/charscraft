@@ -147,7 +147,16 @@ export class SkinSurface {
     }
   }
 
-  finish(): THREE.BufferGeometry {
+  /**
+   * Produces both the coverage-masked visual geometry and the complete, unmasked
+   * anatomical reference geometry from the exact same sculpted vertices and normals.
+   * Fitting, sockets, collision detection, and diagnostics consume `referenceGeometry`
+   * so hidden skin masks never blind downstream systems.
+   */
+  finishWithFullReference(): {
+    visualGeometry: THREE.BufferGeometry;
+    referenceGeometry: THREE.BufferGeometry;
+  } {
     const positions = new Float32Array(this.points.length * 3);
     const uvs = new Float32Array(this.points.length * 2);
     this.points.forEach((p, i) => {
@@ -155,19 +164,23 @@ export class SkinSurface {
       uvs[i * 2] = p.x + 0.5;
       uvs[i * 2 + 1] = p.y * 0.5;
     });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geometry.setIndex(this.triangles);
-    geometry.computeVertexNormals();
+
+    const referenceGeometry = new THREE.BufferGeometry();
+    referenceGeometry.setAttribute('position', new THREE.BufferAttribute(positions.slice(), 3));
+    referenceGeometry.setAttribute('uv', new THREE.BufferAttribute(uvs.slice(), 2));
+    referenceGeometry.setIndex(this.triangles.slice());
+    referenceGeometry.computeVertexNormals();
+    applySkinWeights(referenceGeometry, (_, i) => this.weights[i]);
+
     const used = new Set(this.visibleTriangles);
-    if (used.size === this.points.length) {
-      geometry.setIndex(this.visibleTriangles);
-      applySkinWeights(geometry, (_, i) => this.weights[i]);
-      return geometry;
+    if (used.size === this.points.length && this.visibleTriangles.length === this.triangles.length) {
+      return {
+        visualGeometry: referenceGeometry.clone(),
+        referenceGeometry,
+      };
     }
 
-    const normals = geometry.getAttribute('normal').array;
+    const normals = referenceGeometry.getAttribute('normal').array;
     const remap = new Uint32Array(this.points.length);
     const outputPositions = new Float32Array(used.size * 3);
     const outputNormals = new Float32Array(used.size * 3);
@@ -180,12 +193,19 @@ export class SkinSurface {
       outputNormals.set(normals.subarray(id * 3, id * 3 + 3), next * 3);
       outputUvs.set(uvs.subarray(id * 2, id * 2 + 2), next * 2);
     }
-    geometry.setAttribute('position', new THREE.BufferAttribute(outputPositions, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(outputNormals, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(outputUvs, 2));
-    geometry.setIndex(this.visibleTriangles.map((id) => remap[id]));
-    applySkinWeights(geometry, (_, i) => outputWeights[i]);
-    return geometry;
+    const visualGeometry = new THREE.BufferGeometry();
+    visualGeometry.setAttribute('position', new THREE.BufferAttribute(outputPositions, 3));
+    visualGeometry.setAttribute('normal', new THREE.BufferAttribute(outputNormals, 3));
+    visualGeometry.setAttribute('uv', new THREE.BufferAttribute(outputUvs, 2));
+    visualGeometry.setIndex(this.visibleTriangles.map((id) => remap[id]));
+    applySkinWeights(visualGeometry, (_, i) => outputWeights[i]);
+    return { visualGeometry, referenceGeometry };
+  }
+
+  finish(): THREE.BufferGeometry {
+    const { visualGeometry, referenceGeometry } = this.finishWithFullReference();
+    referenceGeometry.dispose();
+    return visualGeometry;
   }
 }
 

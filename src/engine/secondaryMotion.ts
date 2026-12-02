@@ -14,6 +14,20 @@ export function createMotionState(): MotionState {
   return { hairX: 0, hairZ: 0, hairVX: 0, hairVZ: 0 };
 }
 
+/**
+ * Deterministic phase in [0, 2π) derived solely from config.seed and a stable
+ * semantic participantId — never from runtime Object3D.id (Fix A09).
+ */
+export function computeDeterministicPhase(seed: string, participantId: string): number {
+  const input = `${seed}::${participantId}`;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return ((hash % 3600) / 3600) * Math.PI * 2;
+}
+
 /** Captures rest vertices after outlines exist, keeping the large buffer out of exported userData. */
 export function captureSecondaryMotion(root: THREE.Object3D): void {
   let source: THREE.Mesh | undefined;
@@ -24,6 +38,12 @@ export function captureSecondaryMotion(root: THREE.Object3D): void {
   });
   if (!source) return;
   const metadata = source;
+  const sourceParticipantId =
+    typeof metadata.userData.participantId === 'string' && metadata.userData.participantId.length > 0
+      ? metadata.userData.participantId
+      : metadata.name || 'hair:secondary';
+  metadata.userData.participantId = sourceParticipantId;
+
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     if (object !== metadata && (!object.userData.isOutline || object.userData.outlineSource !== metadata.uuid)) return;
@@ -31,6 +51,7 @@ export function captureSecondaryMotion(root: THREE.Object3D): void {
     object.userData.secondaryPivotY = metadata.userData.secondaryPivotY;
     object.userData.secondaryLength = metadata.userData.secondaryLength;
     object.userData.secondaryMinY = metadata.userData.secondaryMinY;
+    object.userData.participantId = sourceParticipantId;
     Object.defineProperty(object.userData, 'secondaryRest', {
       value: new Float32Array(object.geometry.attributes.position.array),
       enumerable: false,
@@ -102,7 +123,11 @@ export function applySecondaryMotion(
     if (settled && object.userData.secondaryAtRest === true) return;
 
     const span = Math.max(metrics.headRadius * 0.2, pivotY - minY);
-    const phase = (object.id % 7) * 0.9;
+    const participantId =
+      typeof object.userData.participantId === 'string' && object.userData.participantId.length > 0
+        ? object.userData.participantId
+        : object.name || 'hair:secondary';
+    const phase = computeDeterministicPhase(config.seed, participantId);
     const live = isAnimated ? 1 : 0;
     for (let i = 0; i < position.count; i++) {
       const offset = i * 3;

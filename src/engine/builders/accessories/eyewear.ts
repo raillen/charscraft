@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AccessoryBuildContext } from './context';
 import { createBeveledBox, createHairLockGeometry } from '../../geometryHelpers';
 import { areEyewearVisible } from '../../accessories/placement';
+import { resolveAccessorySockets } from '../../accessories/sockets';
 import { shiftHex } from '../../colorUtils';
 
 function createFrontTorusArc(
@@ -60,15 +61,15 @@ export function buildEyewear(ctx: AccessoryBuildContext): void {
 
   if (acc.eyewear === 'none' || !areEyewearVisible(acc.headwear)) return;
 
+  const sockets = resolveAccessorySockets(config, ctx.referenceSurface).eyewear;
   const ewGrp = new THREE.Group();
   ewGrp.name = 'Eyewear';
   ewGrp.userData.accessoryPart = 'eyewear';
+  ewGrp.userData.socketId = sockets.noseBridge.id;
 
-  const ex = Math.max(r * 0.24, Math.abs(lm.leftEye.position.x));
-  const ey = (lm.leftEye.position.y + lm.rightEye.position.y) * 0.5;
-  const frontClearZ =
-    Math.max(lm.leftEye.position.z, lm.noseBridge.position.z) +
-    r * (style === 'voxel' ? 0.085 : 0.12);
+  const ex = sockets.opticalHalfSpanX;
+  const ey = sockets.opticalCenterY;
+  const frontClearZ = sockets.lensFrontZ;
   const ez = frontClearZ;
   const lensR = Math.min(ex * 0.74, r * 0.22 * THREE.MathUtils.lerp(1.0, config.eyes.eyeScale, 0.35));
 
@@ -428,17 +429,18 @@ export function buildEyewear(ctx: AccessoryBuildContext): void {
         chain.userData.noOutline = true;
         ewGrp.add(chain);
       } else if (acc.eyewear !== 'goggles') {
-        const earPos = side > 0 ? lm.leftEar.position : lm.rightEar.position;
-        const templePos = side > 0 ? lm.leftTemple.position : lm.rightTemple.position;
-        const templeClearX = side * (Math.max(Math.abs(templePos.x), Math.abs(earPos.x)) + r * 0.055);
+        const templeSocket = side > 0 ? sockets.templeLeft : sockets.templeRight;
+        const templeClear = templeSocket.supportPoints[0].position;
+        const earTopRest = templeSocket.supportPoints[1].position;
+        const earHook = templeSocket.supportPoints[2].position;
         const startX = side * outerEdgeX;
         const arm = new THREE.Mesh(
           createHairLockGeometry(
             [
               new THREE.Vector3(startX, hingeY, ez),
-              new THREE.Vector3(templeClearX, hingeY, Math.max(templePos.z, r * 0.38)),
-              new THREE.Vector3(earPos.x + side * r * 0.045, earPos.y + r * 0.16, earPos.z + r * 0.02),
-              new THREE.Vector3(earPos.x + side * r * 0.035, earPos.y + r * 0.01, earPos.z - r * 0.095),
+              new THREE.Vector3(templeClear.x, hingeY, templeClear.z),
+              earTopRest.clone(),
+              earHook.clone(),
             ],
             r * (isAviator ? 0.019 : 0.024),
             r * 0.016,
