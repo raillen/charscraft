@@ -676,6 +676,8 @@ export function verifySurfaceConsistency(
   let torsoChecked = 0;
   let invertedNormals = 0;
 
+  const skinIndexAttr = surface.bodyGeometry.attributes.skinIndex as THREE.BufferAttribute | undefined;
+
   for (let i = 0; i < vertexCount; i++) {
     const x = positions[i * 3];
     const y = positions[i * 3 + 1];
@@ -688,10 +690,12 @@ export function verifySurfaceConsistency(
       continue;
     }
 
+    const primaryBone = skinIndexAttr ? skinIndexAttr.getX(i) : 1;
+    const isTorsoBone = primaryBone === 0 || primaryBone === 1 || primaryBone === 2;
     if (
+      isTorsoBone &&
       y > metrics.hipY + metrics.torsoHeight * 0.15 &&
-      y < metrics.hipY + metrics.torsoHeight * 0.82 &&
-      Math.abs(x) < metrics.chestW * 0.92
+      y < metrics.hipY + metrics.torsoHeight * 0.82
     ) {
       const radialLen = Math.hypot(x, z);
       if (radialLen > 0.03) {

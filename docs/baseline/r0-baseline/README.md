@@ -48,6 +48,37 @@ Medido via `npx tsx scripts/pilotBaselineReport.ts`:
 - `npm run measure:cloth`: nos casos `pear+fat` e `tunic+skirt`, `skinAhead: 0` (medição atual por vértice proxy sobre malha mascarada — limitação registrada que será substituída por narrow-phase real contra a superfície completa em R2/R4).
 - `npm run measure:hair`: executa sem erros; orçamento atual varia de ~2,746 tris (`curly_afro` straight) a ~13,398 tris (`wolf_cut` coily).
 
-## 5. Validação Visual Baseline (R0 → R5)
+## 5. Validação Visual e Telemetria Pós-Ciclo R0–R5
 
-As capturas comparativas em **modo Clay neutro** (sem texturas e sem outlines) e **render final** serão executadas via harness do navegador ao final do ciclo R0–R5 e documentadas na seção de evidências abaixo.
+### 5.1 Resumo de Testes Automatizados e Build (R0 → R5)
+
+| Métrica | Pré-R0 | Pós-R0 | Pós-R5 (Atual) |
+| --- | ---: | ---: | ---: |
+| Arquivos de teste executados | 30 (lista manual) | 34 (auto-descoberta A14) | **38** (auto-descoberta) |
+| Testes passando / falhas | 162 / 0 (3 suítes omitidas) | 176 / 0 | **188 / 0** |
+| Erros `tsc --noEmit` | 0 | 0 | **0** |
+| Build produção Vite (`npm run build`) | OK | OK | **OK** |
+| Round-trip GLB (`GLTFExporter` + `GLTFLoader`) | Não existia (colisão sumia no GLB) | Não existia | **Validado (`<= 2.5 mm` em `P02` vestido+capa e `skirt_long`)** |
+
+### 5.2 Bugs Estruturais Resolvidos no Ciclo R0–R5
+
+- **A14** (`scripts/runTests.ts`): descoberta automática de `src/**/*.test.ts` — resolvido em R0.
+- **A18** (`src/engine/builders/hair.ts`): outline gerado após clearance e normal transfer — resolvido e testado em R1 (`referenceSurface.test.ts`).
+- **A10** (`src/engine/characterBuilder.ts`): `hairKey` invalida em mudanças de `top.fit` e `accessories.back` — resolvido e testado em R1 (`referenceSurface.test.ts`).
+- **A12** (`skinSurface.ts` + `referenceSurface.ts`): superfície anatômica completa não mascarada preservada e consistente em `P01`–`P11` — resolvido em R2.
+- **A09** (`src/engine/secondaryMotion.ts`): fase determinística FNV-1a (`seed + participantId`) independente de `Object3D.id` — resolvido e testado em R5 (`exportRoundTrip.test.ts`).
+- **A06 / A07** (`dynamicSolver.ts` + `clothCollision.ts` + `exporters.ts`): colisão dinâmica de vestido/saia/capa migrada para CPU + morph targets glTF 2.0 exportáveis — resolvido e validado em round-trip GLB em R5.
+
+### 5.3 Auditoria Estática e Temporal em `P01`–`P12` (Pós-R5)
+
+Executada via `runFullDiagnosticScan` sobre a superfície anatômica completa não mascarada (R2) e cápsulas dinâmicas (R5):
+- **Penetração dinâmica adicional (`walk`, `run`, `jump`, `idle`, `wave`)**: **0.0 mm acima do estático em todos os 12 pilotos** (incluindo `P02` vestido longo + capa em corrida plena).
+- **Achados estáticos reais expostos pela nova superfície não mascarada (insumo direto para R7/R10/R11)**: malhas legadas de calças (`Trouser_L/R_Skinned`) e costuras internas de mangas/ombros ainda apresentam sobreposição estática de 22–107 mm em repouso na área do quadril/axila (anteriormente invisíveis porque a máscara de pele ocultava o corpo). Essas malhas serão reconstruídas modularmente com fitting real nas fases R7, R10 e R11.
+
+### 5.4 Validação Visual em Navegador Real (Chromium Headless — Gate G10)
+
+Executada contra `http://localhost:3000` (1440×900, 0 erros e 0 avisos de console):
+- **`P01` (Render Final + Drawer de Diagnóstico)**: painel recolhível à esquerda sem sobrepor o personagem central, botões rápidos `Clay` e `Diagnóstico` operacionais, relatório em mm e marcadores 3D funcionais.
+- **`P02` em Corrida (`run` stride) — Render Final vs Modo Clay Neutro**: saia do vestido e capa acompanham a passada sem clipping nas pernas em ambos os modos; Clay neutro desativa texturas e outlines sem alterar a receita nem a contagem de materiais.
+- **`P08` (Afro + Brincos + Óculos + Cinto) — Modo Clay + Overlays de Sockets e Colliders**: sockets semânticos apoiados com precisão na ponte nasal, têmporas, lóbulos das orelhas e contorno real da cintura; cápsulas de perna e tronco alinhadas ao rig.
+

@@ -11,7 +11,12 @@ import {
   resolveSocketWorldPosition,
   SocketSupportMeasurement,
 } from '../accessories/sockets';
-import { HumanoidRig } from '../rigSystem';
+import {
+  captureRigPose,
+  HumanoidRig,
+  resetRigToRestPose,
+  restoreRigPose,
+} from '../rigSystem';
 import {
   classifyMeshParticipantCategory,
   CollisionParticipantCategory,
@@ -82,6 +87,8 @@ export function detectStaticCollisions(
   options: { maxSamplesPerMesh?: number; clipId?: AnimationId; timeSec?: number } = {}
 ): StaticCollisionReport {
   const maxSamplesPerMesh = options.maxSamplesPerMesh ?? 220;
+  const poseSnapshot = captureRigPose(rig);
+  resetRigToRestPose(rig, referenceSurface.metrics);
   rig.root.updateMatrixWorld(true);
   _invRoot.copy(rig.root.matrixWorld).invert();
 
@@ -92,6 +99,7 @@ export function detectStaticCollisions(
   let testedMeshes = 0;
   let maxPenetrationMm = 0;
 
+  try {
   // 1. Evaluate active garment & accessory meshes against complete unmasked anatomy
   rig.root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
@@ -277,6 +285,9 @@ export function detectStaticCollisions(
     socketMeasurements,
     diagnostics,
   };
+  } finally {
+    restoreRigPose(rig, poseSnapshot);
+  }
 }
 
 /**

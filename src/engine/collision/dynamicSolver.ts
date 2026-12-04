@@ -7,7 +7,7 @@ import { classifyMeshParticipantCategory } from './contactMatrix';
 
 export interface PoseCapsule {
   readonly id: string;
-  readonly region: 'leftThigh' | 'leftShin' | 'rightThigh' | 'rightShin' | 'torso';
+  readonly region: 'thighL' | 'shinL' | 'thighR' | 'shinR' | 'back';
   readonly start: THREE.Vector3;
   readonly end: THREE.Vector3;
   readonly radius: number;
@@ -26,8 +26,8 @@ export interface DynamicBakeSummary {
   readonly updatedClips: number;
 }
 
-const CLOTH_CLEARANCE_METERS = 0.014;
-const MAX_CORRECTION_METERS = 0.18;
+const CLOTH_CLEARANCE_METERS = 0.016;
+const MAX_CORRECTION_METERS = 0.50;
 
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
@@ -120,8 +120,8 @@ export function buildPoseCapsulesFromHierarchy(
   const capsules: PoseCapsule[] = [];
   if (thighL && shinL) {
     capsules.push({
-      id: 'leg:leftThigh',
-      region: 'leftThigh',
+      id: 'leg:thighL',
+      region: 'thighL',
       start: toLocal(thighL),
       end: toLocal(shinL),
       radius: metrics.legRadius * 1.28,
@@ -129,8 +129,8 @@ export function buildPoseCapsulesFromHierarchy(
   }
   if (shinL && footL) {
     capsules.push({
-      id: 'leg:leftShin',
-      region: 'leftShin',
+      id: 'leg:shinL',
+      region: 'shinL',
       start: toLocal(shinL),
       end: toLocal(footL),
       radius: metrics.legRadius * 1.08,
@@ -138,8 +138,8 @@ export function buildPoseCapsulesFromHierarchy(
   }
   if (thighR && shinR) {
     capsules.push({
-      id: 'leg:rightThigh',
-      region: 'rightThigh',
+      id: 'leg:thighR',
+      region: 'thighR',
       start: toLocal(thighR),
       end: toLocal(shinR),
       radius: metrics.legRadius * 1.28,
@@ -147,8 +147,8 @@ export function buildPoseCapsulesFromHierarchy(
   }
   if (shinR && footR) {
     capsules.push({
-      id: 'leg:rightShin',
-      region: 'rightShin',
+      id: 'leg:shinR',
+      region: 'shinR',
       start: toLocal(shinR),
       end: toLocal(footR),
       radius: metrics.legRadius * 1.08,
@@ -157,10 +157,10 @@ export function buildPoseCapsulesFromHierarchy(
   if (hips && chest) {
     capsules.push({
       id: 'torso:backCore',
-      region: 'torso',
+      region: 'back',
       start: toLocal(hips),
       end: toLocal(chest),
-      radius: Math.max(metrics.torsoDepth * 0.62, metrics.hipWidth * 0.36),
+      radius: Math.max(metrics.torsoDepth * 0.62, metrics.hipOffsetX * 1.15),
     });
   }
   return capsules;
@@ -236,6 +236,8 @@ function accumulateSkinMatrix(
   }
 }
 
+const _vAxis = new THREE.Vector3();
+
 function pushPointOutsideCapsule(
   point: THREE.Vector3,
   restPosition: THREE.Vector3,
@@ -257,8 +259,8 @@ function pushPointOutsideCapsule(
   if (dist >= minAllowed) return false;
 
   if (isCape) {
-    // Capes must always stay on the exterior posterior (-Z) side of torso and legs.
-    _vRadial.set(restPosition.x * 0.35, 0, -1).normalize();
+    // Capes must always drape posteriorly (-Z) and slightly upward over backward-kicked legs.
+    _vRadial.set(restPosition.x * 0.35, 0.35, -1).normalize();
   } else {
     _vRadial.set(restPosition.x + 1e-5, 0, restPosition.z).normalize();
   }
@@ -272,7 +274,26 @@ function pushPointOutsideCapsule(
   if (_vDir.dot(_vRadial) < 0.14) {
     _vDir.copy(_vRadial);
   }
-  _vDir.lerp(_vRadial, isCape ? 0.85 : 0.76).normalize();
+  _vDir.lerp(_vRadial, isCape ? 0.72 : 0.65);
+
+  // Along the cylinder shaft (0 < t < 1), project the push direction strictly perpendicular
+  // to the capsule axis so a horizontal kicking shin never slides the vertex along its shaft.
+  if (t > 1e-3 && t < 1 - 1e-3) {
+    const abLen = Math.sqrt(abLenSq);
+    _vAxis.copy(_vAb).divideScalar(abLen);
+    _vDir.addScaledVector(_vAxis, -_vDir.dot(_vAxis));
+    if (_vDir.lengthSq() < 1e-5) {
+      // Fallback guaranteed perpendicular outward vector
+      _vDir.set(0, 1, 0);
+      _vDir.addScaledVector(_vAxis, -_vDir.dot(_vAxis));
+      if (_vDir.lengthSq() < 1e-5) {
+        _vDir.set(1, 0, 0);
+        _vDir.addScaledVector(_vAxis, -_vDir.dot(_vAxis));
+      }
+    }
+  }
+
+  _vDir.normalize();
   point.copy(_vClosest).addScaledVector(_vDir, minAllowed);
   return true;
 }
@@ -318,7 +339,7 @@ export function computeDynamicClothRestDeltas(
   const boneMatrices = computeBoneRootMatrices(mesh, invRoot);
   const relevantCapsules = isCape
     ? capsules
-    : capsules.filter((c) => c.region !== 'torso');
+    : capsules.filter((c) => c.region !== 'back');
 
   let maxDeltaMeters = 0;
   let movedVertices = 0;
@@ -339,7 +360,7 @@ export function computeDynamicClothRestDeltas(
 
     _vResolved.copy(_vSkinned);
     let pushed = false;
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       for (const capsule of relevantCapsules) {
         if (pushPointOutsideCapsule(_vResolved, _vRest, capsule, CLOTH_CLEARANCE_METERS, isCape)) {
           pushed = true;
@@ -461,7 +482,7 @@ export function measureDynamicClothPenetration(
     const meta = hasClothCollisionMetadata(object);
     const hipY = Number.isFinite(meta.hipY) ? meta.hipY : metrics.hipY;
     const isCape = meta.isCape;
-    const relevantCapsules = isCape ? capsules : capsules.filter((c) => c.region !== 'torso');
+    const relevantCapsules = isCape ? capsules : capsules.filter((c) => c.region !== 'back');
 
     const boneMatrices = computeBoneRootMatrices(object, _invRoot);
     const morphPosList = object.geometry.morphAttributes.position as THREE.BufferAttribute[] | undefined;
@@ -472,7 +493,7 @@ export function measureDynamicClothPenetration(
     let meshPenCount = 0;
     let worstPoint = new THREE.Vector3();
     let worstNormal = new THREE.Vector3(0, 0, 1);
-    let worstCapsuleRegion: PoseCapsule['region'] = 'leftThigh';
+    let worstCapsuleRegion: PoseCapsule['region'] = 'thighL';
 
     for (let i = 0; i < posAttr.count; i++) {
       _vRest.fromBufferAttribute(posAttr, i);
@@ -548,8 +569,8 @@ export function measureDynamicClothPenetration(
         participantB: participantId,
         categoryA: 'anatomy',
         categoryB: category,
-        policy: 'dynamic-collision',
-        region: worstCapsuleRegion === 'torso' ? 'back' : worstCapsuleRegion,
+        policy: 'forbidden',
+        region: worstCapsuleRegion,
         penetrationMm: meshPenMm,
         clearanceMm: -meshPenMm,
         point: [

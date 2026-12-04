@@ -22,6 +22,18 @@ import { computeMeshStats } from './sceneStats';
 import { applySecondaryMotion, createMotionState, hairMotionTarget, stepHairMotion } from './secondaryMotion';
 import { updateRegisteredClothCollisions } from './garments/clothCollision';
 import { updateBlinkLids } from './animation/faceAnimation';
+import {
+  DEFAULT_DIAGNOSTIC_SETTINGS,
+  DiagnosticDisplaySettings,
+  DiagnosticSessionReport,
+} from './diagnostics/types';
+import {
+  applyClayModeOverride,
+  restoreClayModeOverride,
+  syncDiagnosticOverlays,
+} from './diagnostics/overlays';
+import { runFullDiagnosticScan } from './diagnostics/inspector';
+import { PilotCharacterId } from '../core/pilotCharacters';
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -60,6 +72,9 @@ export class StudioViewportEngine {
   private currentConfig: CharacterConfig;
   private currentViewport: ViewportSettings;
   private poseObstacles: readonly PoseObstacle[] = [];
+  private diagnosticGroup: THREE.Group;
+  private diagnosticSettings: DiagnosticDisplaySettings = { ...DEFAULT_DIAGNOSTIC_SETTINGS };
+  private lastDiagnosticReport: DiagnosticSessionReport | null = null;
 
   private isSoftwareGl: boolean;
   private frameId = 0;
@@ -244,6 +259,11 @@ export class StudioViewportEngine {
     );
     this.scene.add(this.character.rig.root);
 
+    this.diagnosticGroup = new THREE.Group();
+    this.diagnosticGroup.name = 'DiagnosticOverlays';
+    this.diagnosticGroup.userData.isDiagnosticOverlay = true;
+    this.scene.add(this.diagnosticGroup);
+
     this.applyViewportSettings(initialViewport);
     this.syncPs1RenderMode();
     this.evaluatePoseNow();
@@ -270,10 +290,17 @@ export class StudioViewportEngine {
   }
 
   public updateCharacter(config: CharacterConfig): void {
+    if (this.lastDiagnosticReport && this.lastDiagnosticReport.seed !== config.seed) {
+      this.lastDiagnosticReport = null;
+    }
     this.currentConfig = config;
     const modeChanged = this.syncPs1RenderMode();
     const rebuilt = this.character.syncConfig(config, this.currentViewport.wireframe, this.animTime);
+    if (this.diagnosticSettings.clayMode) {
+      applyClayModeOverride(this.character.rig.root, true);
+    }
     this.evaluatePoseNow();
+    this.syncDiagnosticVisuals();
     this.emitStats();
     this.updateLoopState();
     if (!this.continuousRunning || modeChanged || rebuilt) {
@@ -347,7 +374,11 @@ export class StudioViewportEngine {
   public refreshCharacter(): void {
     this.syncPs1RenderMode();
     this.character.rebuildAll(this.currentConfig, this.currentViewport.wireframe);
+    if (this.diagnosticSettings.clayMode) {
+      applyClayModeOverride(this.character.rig.root, true);
+    }
     this.evaluatePoseNow();
+    this.syncDiagnosticVisuals();
     this.emitStats();
     this.updateLoopState();
     if (!this.continuousRunning) {
@@ -357,6 +388,62 @@ export class StudioViewportEngine {
     } else {
       this.requestRender();
     }
+  }
+
+  public getDiagnosticSettings(): DiagnosticDisplaySettings {
+    return { ...this.diagnosticSettings };
+  }
+
+  public setDiagnosticSettings(patch: Partial<DiagnosticDisplaySettings>): DiagnosticDisplaySettings {
+    const prevClay = this.diagnosticSettings.clayMode;
+    this.diagnosticSettings = { ...this.diagnosticSettings, ...patch };
+    if (prevClay !== this.diagnosticSettings.clayMode) {
+      applyClayModeOverride(this.character.rig.root, this.diagnosticSettings.clayMode);
+    }
+    this.syncDiagnosticVisuals();
+    this.controls.update();
+    this.renderer.render(this.scene, this.activeCamera);
+    return { ...this.diagnosticSettings };
+  }
+
+  public runDiagnosticScan(pilotId?: PilotCharacterId): DiagnosticSessionReport {
+    const report = runFullDiagnosticScan(this.character, this.currentConfig, pilotId);
+    this.lastDiagnosticReport = report;
+    this.syncDiagnosticVisuals();
+    this.controls.update();
+    this.renderer.render(this.scene, this.activeCamera);
+    return report;
+  }
+
+  public focusWorldPoint(point: [number, number, number], distance = 0.72): void {
+    const target = new THREE.Vector3(point[0], point[1], point[2]);
+    const dir = new THREE.Vector3().subVectors(this.activeCamera.position, this.controls.target);
+    if (dir.lengthSq() < 1e-4) dir.set(0.45, 0.2, 1);
+    dir.normalize();
+
+    this.camTargetLook.copy(target);
+    this.camTargetPos.copy(target).addScaledVector(dir, Math.max(0.45, distance));
+
+    if (this.isSoftwareGl) {
+      this.activeCamera.position.copy(this.camTargetPos);
+      this.controls.target.copy(this.camTargetLook);
+      this.controls.update();
+      this.camTransitionActive = false;
+      this.renderer.render(this.scene, this.activeCamera);
+    } else {
+      this.camTransitionActive = true;
+      this.requestRender();
+    }
+  }
+
+  private syncDiagnosticVisuals(): void {
+    syncDiagnosticOverlays(
+      this.diagnosticGroup,
+      this.character,
+      this.currentConfig,
+      this.diagnosticSettings,
+      this.lastDiagnosticReport
+    );
   }
 
   /** Read-only development inspection of mesh ownership and current world bounds. */
@@ -491,6 +578,7 @@ export class StudioViewportEngine {
       this.animTime,
       this.lightState
     );
+    this.syncDiagnosticVisuals();
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
   }
@@ -509,12 +597,19 @@ export class StudioViewportEngine {
     renderTimeMs: number;
     stats: ModelStats;
   } {
+    if (this.lastDiagnosticReport && this.lastDiagnosticReport.seed !== config.seed) {
+      this.lastDiagnosticReport = null;
+    }
     this.currentConfig = config;
     this.syncPs1RenderMode();
     this.motionState = createMotionState();
     const t0 = performance.now();
     this.character.rebuildAll(config, this.currentViewport.wireframe);
+    if (this.diagnosticSettings.clayMode) {
+      applyClayModeOverride(this.character.rig.root, true);
+    }
     this.evaluatePoseNow();
+    this.syncDiagnosticVisuals();
     const t1 = performance.now();
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
@@ -952,6 +1047,8 @@ export class StudioViewportEngine {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.controls.dispose();
+    restoreClayModeOverride(this.character.rig.root);
+    disposeObject3D(this.diagnosticGroup);
     this.character.dispose();
     disposeObject3D(this.contactShadow);
     disposeObject3D(this.shadowCatcher);

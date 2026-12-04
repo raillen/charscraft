@@ -15,8 +15,8 @@ const savedOutlineVisibility = new WeakMap<THREE.Object3D, boolean>();
 
 function createNeutralClayMaterial(source: THREE.Material): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#C7C1B8'),
-    roughness: 0.84,
+    color: new THREE.Color('#ADA599'),
+    roughness: 0.78,
     metalness: 0.0,
     side: source.side,
     wireframe: false,
@@ -163,7 +163,7 @@ export function syncDiagnosticOverlays(
 
   // 1. Complete Unmasked Anatomical Reference Surface (R2)
   if (settings.showReferenceSurface && character.referenceSurface) {
-    const refGeo = character.referenceSurface.geometry.clone();
+    const refGeo = character.referenceSurface.bodyGeometry.clone();
     const refMat = new THREE.MeshBasicMaterial({
       color: 0x0ea5e9,
       wireframe: true,
@@ -275,7 +275,7 @@ export function syncDiagnosticOverlays(
         worldStart,
         worldEnd,
         cap.radius,
-        cap.region === 'torso' ? 0x38bdf8 : 0x14b8a6
+        cap.region === 'back' ? 0x38bdf8 : 0x14b8a6
       );
       colliderGroup.add(capMesh);
     }

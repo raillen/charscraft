@@ -6,6 +6,11 @@ import {
   HAIR_TEXTURE_CONTROLS,
 } from '../core/catalog';
 import { enforceCompatibility, randomizeCharacter } from '../core/prng';
+import { clonePilotConfig, PilotCharacterId } from '../core/pilotCharacters';
+import {
+  DiagnosticDisplaySettings,
+  DiagnosticSessionReport,
+} from '../engine/diagnostics/types';
 import { StudioViewportEngine } from '../engine/viewportEngine';
 import {
   CameraPresetId,
@@ -57,6 +62,9 @@ export interface StudioTestHarness {
   } | null;
   loadSeed(seed: string, camera?: CameraPresetId): ReturnType<StudioTestHarness['loadConfig']>;
   loadPreset(presetId: string, camera?: CameraPresetId): ReturnType<StudioTestHarness['loadConfig']>;
+  loadPilot(pilotId: PilotCharacterId, camera?: CameraPresetId): ReturnType<StudioTestHarness['loadConfig']>;
+  setDiagnosticSettings(patch: Partial<DiagnosticDisplaySettings>): DiagnosticDisplaySettings | null;
+  runDiagnosticScan(pilotId?: PilotCharacterId): DiagnosticSessionReport | null;
   setView(camera: CameraPresetId): CameraPresetId;
   focus(part: 'head' | 'neck' | 'handL' | 'handR' | 'torso' | 'armL', distance?: number): void;
   setShader(
@@ -177,6 +185,9 @@ export function createStudioTestHarness(context: HarnessContext): StudioTestHarn
       const preset = BUILTIN_PRESETS.find((entry) => entry.id === presetId || entry.name === presetId);
       return preset ? loadConfig(preset.config, camera) : null;
     },
+    loadPilot: (pilotId, camera = 'threeQuarter') => loadConfig(clonePilotConfig(pilotId), camera),
+    setDiagnosticSettings: (patch) => context.getEngine()?.setDiagnosticSettings(patch) ?? null,
+    runDiagnosticScan: (pilotId) => context.getEngine()?.runDiagnosticScan(pilotId) ?? null,
     setView: (camera) => {
       context.getEngine()?.setCameraPresetImmediate(camera);
       return camera;

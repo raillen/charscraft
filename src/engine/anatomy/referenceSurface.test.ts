@@ -67,6 +67,7 @@ test('R2: projectPointOntoAnatomy distinguishes exterior vs interior (penetratio
 
 test('R1/A18: hair outline vertices match cleared hair geometry (outline created after clearance)', () => {
   const config = clonePilotConfig('P02'); // long hair + cape + outlineEnabled
+  config.hair.style = 'braids';
   config.shader.outlineEnabled = true;
   const assembly = new ModularCharacterAssembly(config, false);
   try {

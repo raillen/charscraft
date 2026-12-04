@@ -34,7 +34,11 @@ export function computeMeshStats(root: THREE.Object3D, outlineEnabled: boolean):
 
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
-      materialIds.add(material.uuid);
+      const underlying =
+        material.userData?.isClayOverride && material.userData?.originalMaterial
+          ? (material.userData.originalMaterial as THREE.Material)
+          : material;
+      materialIds.add(underlying.uuid);
     }
   });
 

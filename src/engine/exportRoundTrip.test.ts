@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader, GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEFAULT_CHARACTER_CONFIG, DEFAULT_EXPORT_OPTIONS } from '../core/catalog';
-import { createPilotConfig } from '../core/pilotCharacters';
+import { DEFAULT_CHARACTER_CONFIG } from '../core/catalog';
+import { createDefaultExportOptions } from '../core/exportDefaults';
+import { clonePilotConfig } from '../core/pilotCharacters';
 import { ModularCharacterAssembly } from './characterBuilder';
 import { buildExportGlbPayload } from './exporters';
 import { measureDynamicClothPenetration } from './collision/dynamicSolver';
@@ -61,7 +62,7 @@ test('R5/A09: secondary motion phase is strictly deterministic across different 
   assert.equal(pA, pB);
   assert.notEqual(pA, pDifferentSeed);
 
-  const cfgA = createPilotConfig('P07');
+  const cfgA = clonePilotConfig('P07');
   cfgA.rig.isPlaying = true;
   cfgA.rig.animation = 'walk';
   const assemblyA = new ModularCharacterAssembly(cfgA);
@@ -70,7 +71,7 @@ test('R5/A09: secondary motion phase is strictly deterministic across different 
   const decoys = Array.from({ length: 19 }, () => new THREE.Object3D());
   assert.equal(decoys.length, 19);
 
-  const cfgB = createPilotConfig('P07');
+  const cfgB = clonePilotConfig('P07');
   cfgB.rig.isPlaying = true;
   cfgB.rig.animation = 'walk';
   const assemblyB = new ModularCharacterAssembly(cfgB);
@@ -106,7 +107,7 @@ test('R5/A09: secondary motion phase is strictly deterministic across different 
 });
 
 test('R5/G6: live CPU dynamic cloth collision resolves P02 dress + cape leg clipping during walk & run', () => {
-  const config = createPilotConfig('P02');
+  const config = clonePilotConfig('P02');
   config.rig.isPlaying = true;
   config.rig.animation = 'run';
   const assembly = new ModularCharacterAssembly(config);
@@ -140,7 +141,7 @@ test('R5/G6: live CPU dynamic cloth collision resolves P02 dress + cape leg clip
 });
 
 test('R5/G6: GLB export + GLTFLoader reimport round-trip preserves dynamic cloth collision clearance', async () => {
-  const config = createPilotConfig('P02');
+  const config = clonePilotConfig('P02');
   const assembly = new ModularCharacterAssembly(config);
 
   const payload = await buildExportGlbPayload({
@@ -148,7 +149,7 @@ test('R5/G6: GLB export + GLTFLoader reimport round-trip preserves dynamic cloth
     metrics: assembly.metrics,
     config,
     options: {
-      ...DEFAULT_EXPORT_OPTIONS,
+      ...createDefaultExportOptions('p02-roundtrip'),
       format: 'glb',
       includeRig: true,
       includeAnimations: true,
@@ -222,7 +223,7 @@ test('R5/G6: GLB export + GLTFLoader reimport round-trip preserves dynamic cloth
     metrics: skirtAssembly.metrics,
     config: skirtConfig,
     options: {
-      ...DEFAULT_EXPORT_OPTIONS,
+      ...createDefaultExportOptions('skirt-roundtrip'),
       format: 'glb',
       includeRig: true,
       includeAnimations: true,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DiagnosticDrawer } from './components/DiagnosticDrawer';
 import { ExportModal } from './components/ExportModal';
 import { InspectorFocusRequest, InspectorPanel } from './components/InspectorPanel';
 import { ACCORDION_IDS, AccordionId } from './components/inspector/sectionMeta';
@@ -6,6 +7,13 @@ import { QuickExportFormat } from './components/inspector/types';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { ViewportOverlay } from './components/ViewportOverlay';
 import { ColorPalette, DEFAULT_CHARACTER_CONFIG } from './core/catalog';
+import { clonePilotConfig, getPilotCharacterById, PilotCharacterId } from './core/pilotCharacters';
+import {
+  DEFAULT_DIAGNOSTIC_SETTINGS,
+  DiagnosticDisplaySettings,
+  DiagnosticSessionReport,
+} from './engine/diagnostics/types';
+import { ContactDiagnostic } from './engine/collision/staticSolver';
 import {
   canRedo,
   canUndo,
@@ -78,6 +86,12 @@ export default function App() {
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [diagnosticDrawerOpen, setDiagnosticDrawerOpen] = useState(false);
+  const [diagnosticSettings, setDiagnosticSettings] = useState<DiagnosticDisplaySettings>({
+    ...DEFAULT_DIAGNOSTIC_SETTINGS,
+  });
+  const [diagnosticReport, setDiagnosticReport] = useState<DiagnosticSessionReport | null>(null);
+  const [activePilotId, setActivePilotId] = useState<PilotCharacterId | null>(null);
   const [focusSectionRequest, setFocusSectionRequest] = useState<InspectorFocusRequest | null>(null);
   const { notice, showNotice } = useNotice();
   const {
@@ -345,6 +359,83 @@ export default function App() {
     [config.seed, handleExport, showNotice]
   );
 
+  const handleUpdateDiagnosticSettings = useCallback(
+    (patch: Partial<DiagnosticDisplaySettings>) => {
+      setDiagnosticSettings((prev) => {
+        const next = { ...prev, ...patch };
+        engineRef.current?.setDiagnosticSettings(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleToggleClayMode = useCallback(() => {
+    setDiagnosticSettings((prev) => {
+      const next = { ...prev, clayMode: !prev.clayMode };
+      engineRef.current?.setDiagnosticSettings(next);
+      return next;
+    });
+  }, []);
+
+  const handleSelectPilot = useCallback(
+    (pilotId: PilotCharacterId) => {
+      const pilot = getPilotCharacterById(pilotId);
+      const nextConfig = clonePilotConfig(pilotId);
+      setActivePilotId(pilotId);
+      setDiagnosticReport(null);
+      setHistory((prev) => pushHistory(prev, nextConfig));
+      showNotice(`Piloto ${pilot.id} carregado: ${pilot.name}`);
+    },
+    [showNotice]
+  );
+
+  const handleRunDiagnosticScan = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const report = engine.runDiagnosticScan(activePilotId ?? undefined);
+    setDiagnosticReport(report);
+    if (report.totalCritical > 0 || report.totalWarnings > 0) {
+      setDiagnosticSettings((prev) => {
+        const next = { ...prev, showContacts: true };
+        engine.setDiagnosticSettings(next);
+        return next;
+      });
+    }
+    showNotice(
+      `Auditoria concluída: máx ${report.worstPenetrationMm.toFixed(1)} mm (${report.totalCritical} críticos, ${report.totalWarnings} avisos).`
+    );
+  }, [activePilotId, showNotice]);
+
+  const handleExportDiagnosticJson = useCallback(() => {
+    if (!diagnosticReport) return;
+    const blob = new Blob([JSON.stringify(diagnosticReport, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `diagnostico-${diagnosticReport.pilotId ?? diagnosticReport.seed}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showNotice('Relatório de diagnóstico JSON exportado.');
+  }, [diagnosticReport, showNotice]);
+
+  const handleFocusDiagnostic = useCallback((diag: ContactDiagnostic) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (diag.clipId && typeof diag.timeSec === 'number') {
+      updateConfig((prev) => ({
+        ...prev,
+        rig: { ...prev.rig, animation: diag.clipId!, isPlaying: true },
+      }));
+      engine.setAnimTimeImmediate(diag.timeSec);
+    }
+    engine.focusWorldPoint(diag.point, 0.72);
+  }, [updateConfig]);
+
   const handleToggleFullscreen = useCallback(() => {
     const el = viewportAreaRef.current;
     if (!el) return;
@@ -436,8 +527,27 @@ export default function App() {
             inspectorOpen={inspectorOpen}
             onToggleInspector={() => setInspectorOpen((v) => !v)}
             onOpenShortcuts={() => setShortcutsModalOpen(true)}
+            clayMode={diagnosticSettings.clayMode}
+            onToggleClay={handleToggleClayMode}
+            diagnosticOpen={diagnosticDrawerOpen}
+            onToggleDiagnostic={() => setDiagnosticDrawerOpen((v) => !v)}
             uiHidden={uiHidden}
           />
+
+          {!uiHidden && (
+            <DiagnosticDrawer
+              isOpen={diagnosticDrawerOpen}
+              onClose={() => setDiagnosticDrawerOpen(false)}
+              settings={diagnosticSettings}
+              onUpdateSettings={handleUpdateDiagnosticSettings}
+              activePilotId={activePilotId}
+              onSelectPilot={handleSelectPilot}
+              report={diagnosticReport}
+              onRunScan={handleRunDiagnosticScan}
+              onExportReportJson={handleExportDiagnosticJson}
+              onFocusDiagnostic={handleFocusDiagnostic}
+            />
+          )}
 
           {/* Discrete restore UI button in Zen mode */}
           {uiHidden && (

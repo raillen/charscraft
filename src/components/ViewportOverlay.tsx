@@ -12,12 +12,14 @@ import {
   DownloadSimple,
   GridFour,
   Keyboard,
+  MagnifyingGlass,
   Moon,
   Pause,
   Play,
   Shuffle,
   SidebarSimple,
   SlidersHorizontal,
+  Sphere,
   Sun,
   SunHorizon,
 } from '@phosphor-icons/react';
@@ -58,6 +60,10 @@ interface ViewportOverlayProps {
   inspectorOpen: boolean;
   onToggleInspector: () => void;
   onOpenShortcuts: () => void;
+  clayMode: boolean;
+  onToggleClay: () => void;
+  diagnosticOpen: boolean;
+  onToggleDiagnostic: () => void;
   uiHidden: boolean;
 }
 
@@ -104,6 +110,10 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
   inspectorOpen,
   onToggleInspector,
   onOpenShortcuts,
+  clayMode,
+  onToggleClay,
+  diagnosticOpen,
+  onToggleDiagnostic,
   uiHidden,
 }) => {
   if (uiHidden) return null;
@@ -285,6 +295,38 @@ export const ViewportOverlay: React.FC<ViewportOverlayProps> = ({
             }`}
           >
             <Bone size={15} />
+          </button>
+
+          <span className="w-px h-4 bg-[#E2E8F0] dark:bg-[#272E3B] mx-0.5" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={onToggleClay}
+            aria-pressed={clayMode}
+            data-testid="toggle-clay-btn"
+            title="Modo Clay neutro (sem texturas e sem outlines)"
+            aria-label="Alternar modo Clay neutro"
+            className={`px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+              clayMode ? activeBtnClass : idleBtnClass
+            }`}
+          >
+            <Sphere size={14} weight={clayMode ? 'fill' : 'regular'} />
+            <span>Clay</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleDiagnostic}
+            aria-pressed={diagnosticOpen}
+            data-testid="toggle-diagnostic-btn"
+            title="Painel de diagnóstico geométrico, pilotos e colisões"
+            aria-label="Alternar painel de diagnóstico"
+            className={`px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+              diagnosticOpen ? activeBtnClass : idleBtnClass
+            }`}
+          >
+            <MagnifyingGlass size={14} weight={diagnosticOpen ? 'bold' : 'regular'} />
+            <span>Diagnóstico</span>
           </button>
 
           <span className="w-px h-4 bg-[#E2E8F0] dark:bg-[#272E3B] mx-0.5" aria-hidden="true" />
